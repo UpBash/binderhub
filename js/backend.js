@@ -8,6 +8,7 @@
   const CARD_FIELDS = ['game', 'card_key', 'card_name', 'set_code', 'set_name', 'number', 'version'];
   const pick = (o, ks) => Object.fromEntries(ks.filter(k => o[k] !== undefined).map(k => [k, o[k]]));
   const USER_RE = /^[A-Za-z0-9_]{3,20}$/;
+  const API_BASE = cfg.apiUrl || (cfg.supabaseUrl ? cfg.supabaseUrl.replace(/\/$/, '') + '/functions/v1/api/v1' : 'https://<your-project>.supabase.co/functions/v1/api/v1');
   const fail = m => { throw new Error(m) };
   const checkSignup = ({ email, password, username }) => {
     if (!USER_RE.test(username || '')) fail('Username: 3 to 20 letters, numbers or _');
@@ -45,7 +46,7 @@
       }));
     }
     const api = {
-      mode: 'supabase', LANGS, providers: cfg.providers || [],
+      mode: 'supabase', LANGS, providers: cfg.providers || [], apiBase: API_BASE,
       async init(onChange) {
         await load();
         sb.auth.onAuthStateChange((ev, session) => {
@@ -110,6 +111,9 @@
       async purchases() { return q(sb.from('orders').select('*, seller:profiles!orders_seller_id_fkey(username,country)').eq('buyer_id', uid()).order('created_at', { ascending: false }).limit(500)) },
       async sales() { return q(sb.from('orders').select('*, buyer:profiles!orders_buyer_id_fkey(username,country)').eq('seller_id', uid()).order('created_at', { ascending: false }).limit(500)) },
       async setStatus(id, status) { return q(sb.rpc('set_order_status', { p_order: id, p_status: status })) },
+      async listKeys() { uid(); return q(sb.from('api_keys').select('id,name,prefix,scopes,third_party,created_at,last_used_at').is('revoked_at', null).order('created_at', { ascending: false })) },
+      async createKey(name, scopes, thirdParty) { uid(); return q(sb.rpc('create_api_key', { p_name: name, p_scopes: scopes, p_third_party: !!thirdParty })) },
+      async revokeKey(id) { await q(sb.rpc('revoke_api_key', { p_id: id })) },
     };
     return api;
   }
@@ -133,7 +137,7 @@
     const set = u => { const was = me && me.id; me = u ? { id: u.id, email: u.email } : null; try { u ? localStorage.setItem(SES, u.id) : localStorage.removeItem(SES) } catch (e) { } return was };
     const fresh = () => { db = read() || db };
     const api = {
-      mode: 'demo', LANGS, providers: cfg.providers || [],
+      mode: 'demo', LANGS, providers: cfg.providers || [], apiBase: API_BASE,
       async init(onChange) {
         cb = onChange; let id = null; try { id = localStorage.getItem(SES) } catch (e) { }
         const u = db.users.find(x => x.id === id); set(u || null); return me;
@@ -216,6 +220,16 @@
         if (status === 'cancelled') { const l = db.listings.find(x => x.id === o.listing_id); if (l) l.quantity += o.quantity }
         o.status = status; o.updated_at = now(); save(); return o;
       },
+      async listKeys() { fresh(); const me_ = uid(); return (db.keys || []).filter(k => k.user_id === me_ && !k.revoked_at).sort((a, b) => b.id - a.id) },
+      async createKey(name, scopes, thirdParty) {
+        fresh(); const me_ = uid(); db.keys = db.keys || [];
+        if (db.keys.filter(k => k.user_id === me_ && !k.revoked_at).length >= 20) fail('You can have 20 active keys. Revoke one first');
+        const b = new Uint8Array(20); crypto.getRandomValues(b);
+        const token = 'bh_live_' + [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+        const k = { id: db.seq++, user_id: me_, name: name || 'Untitled key', prefix: token.slice(0, 14), key_hash: await hash('', token), scopes: [...new Set(scopes)], third_party: !!thirdParty, created_at: now(), last_used_at: null, revoked_at: null };
+        db.keys.push(k); save(); return { ...k, token };
+      },
+      async revokeKey(id) { fresh(); const k = (db.keys || []).find(x => x.id === id && x.user_id === uid()); if (k) { k.revoked_at = now(); save() } },
     };
     return api;
   }

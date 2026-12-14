@@ -6,5 +6,7 @@ window.BH_CONFIG = {
   supabaseUrl: '',
   supabaseAnonKey: '',
   // Sign-in buttons to show. Switch each one on in Supabase first: Authentication -> Sign In / Providers.
-  providers: ['google', 'facebook']
+  providers: ['google', 'facebook'],
+  // Seller API address, if you put it behind your own domain. Empty: <supabaseUrl>/functions/v1/api/v1
+  apiUrl: ''
 };

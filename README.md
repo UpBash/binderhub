@@ -68,3 +68,25 @@ provider's settings page. Accounts made this way get a username from the person'
 
 Orders are placed without payment for now: the buyer and seller arrange it. Card payments (for example Stripe Connect)
 are the next step before real trading.
+
+## Seller API
+
+Sellers make keys on the Seller API page (More → Seller API). A key is shown once; the database keeps only its SHA-256
+fingerprint. Each key has scopes (`listings:read`, `listings:write`, `orders:read`, `orders:write`), a limit of 600
+requests a minute, and can be revoked at any time. Third-party tools are allowed.
+
+- `supabase/functions/api/`: the API, a Supabase Edge Function. `handler.ts` checks the key, its scope and the rate
+  limit, then calls one `api_*` database function. Only the function's own database connection can run those.
+- Base address: `https://<your-project>.supabase.co/functions/v1/api/v1` (set `apiUrl` in `config.js` if you put it
+  behind your own domain, for example `https://api.binderhouse.com/v1`).
+
+Deploy (needs the Supabase CLI and your project ref):
+
+```
+supabase login
+supabase link --project-ref <your-project-ref>
+supabase functions deploy api --no-verify-jwt
+```
+
+`--no-verify-jwt` is needed because callers send Binderhouse API keys, not Supabase sign-in tokens.
+The endpoint list and examples are on the Seller API page.

@@ -109,6 +109,7 @@ label{display:block;font-size:14px;font-weight:500;color:var(--mut);margin:12px 
 .chk input{min-height:auto;width:20px;height:20px}
 pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px;overflow-x:auto}
 code{overflow-wrap:anywhere}
+td .key{white-space:nowrap}
 .key{font:14px ui-monospace,Menlo,monospace;background:var(--soft);padding:6px 8px;border-radius:6px;display:inline-block;overflow-wrap:anywhere}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;display:flex;gap:12px;align-items:center;z-index:50;max-width:calc(100% - 32px)}
 .toast button{background:var(--bg);color:var(--ink);min-height:34px}
@@ -164,7 +165,7 @@ textarea.plain{min-height:80px;font:inherit}
 <a class="logo" href="#cards" aria-label="Binderhouse"><i></i><span>Binderhouse</span></a>
 <div id="games" class="seg" role="group" aria-label="Card game"></div>
 <nav id="nav"><a href="#cards">Cards</a><a href="#stock">Stock</a><a href="#orders">Orders</a>
-<details class="more" id="more2"><summary>More</summary><div><a href="#import">Import CSV</a><a href="#pricing">Repricing</a><a href="#api">API keys</a><a href="#fees">Fees</a></div></details><a href="#account" class="acct" id="acct">Sign in</a></nav>
+<details class="more" id="more2"><summary>More</summary><div><a href="#import">Import CSV</a><a href="#pricing">Repricing</a><a href="#api">Seller API</a><a href="#fees">Fees</a></div></details><a href="#account" class="acct" id="acct">Sign in</a></nav>
 </div></header>
 <main>
 <section id="v-cards">
@@ -258,24 +259,39 @@ textarea.plain{min-height:80px;font:inherit}
 </section>
 
 <section id="v-api" class="hide">
-<h1>API keys, self-serve</h1>
-<p>Create a key in one click, give it only the access it needs, and hand it to any tool you trust. Revoke it any time without touching your other keys.</p>
+<h1>Seller API</h1>
+<p>Connect your own scripts or any tool you trust: repricers, stock sync, order export. Make a key here, give it only the access it needs, and revoke it any time. Third-party tools are welcome, and there is no approval queue.</p>
 <div class="two">
 <div class="pn">
 <h3>New key</h3>
-<label for="kName">Name</label><input id="kName" value="Stock sync script">
+<label for="kName">Name</label><input id="kName" value="Stock sync" maxlength="60" style="width:100%">
 <label>Access</label>
 <div id="scopes"></div>
-<label class="chk"><input type="checkbox" id="k3p"> This key is for a third-party app</label>
+<label class="chk"><input type="checkbox" id="k3p"> This key is for a third-party tool</label>
 <div class="bar" style="margin-top:12px"><button class="pri" id="kMake">Create key</button></div>
 <div id="kNew"></div>
 </div>
 <div class="pn"><h3>Your keys</h3><div class="scroll"><table class="stack" id="keys"></table></div>
-<p class="note">Limit: 600 requests a minute per key. The API itself is not live yet; keys made here are for trying the flow.</p></div>
+<p class="note">600 requests a minute per key. Keys are stored only as a fingerprint, so each one is shown once.</p></div>
 </div>
-<h2 style="margin-top:22px">Try it</h2>
+<h2 style="margin-top:28px">Quick start</h2>
+<p class="st" id="apiBase"></p>
 <div class="bar"><button class="sm" id="copyCurl">Copy</button></div>
 <pre id="curl"></pre>
+<h2 style="margin-top:28px">Endpoints</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Request</th><th>Access</th><th>What it does</th></tr></thead><tbody>
+<tr><td><code>GET /me</code></td><td>any</td><td>Your account and this key's access</td></tr>
+<tr><td><code>GET /listings</code></td><td>listings:read</td><td>Your listings. Filters: <code>game</code>, <code>status</code> (active, removed, all), <code>updated_since</code>, <code>limit</code> (up to 500), <code>cursor</code></td></tr>
+<tr><td><code>POST /listings</code></td><td>listings:write</td><td>Create up to 500 listings in one call. All or nothing</td></tr>
+<tr><td><code>PATCH /listings</code></td><td>listings:write</td><td>Change price, quantity or status of up to 500 listings in one call</td></tr>
+<tr><td><code>PATCH /listings/{id}</code></td><td>listings:write</td><td>Change one listing</td></tr>
+<tr><td><code>DELETE /listings/{id}</code></td><td>listings:write</td><td>Take a listing down</td></tr>
+<tr><td><code>GET /orders</code></td><td>orders:read</td><td>Orders for your listings, or your purchases with <code>role=buyer</code>. Filters: <code>status</code>, <code>updated_since</code>, <code>limit</code>, <code>cursor</code></td></tr>
+<tr><td><code>POST /orders/{id}/ship</code></td><td>orders:write</td><td>Mark an order shipped</td></tr>
+<tr><td><code>POST /orders/{id}/cancel</code></td><td>orders:write</td><td>Cancel an order that has not shipped; the cards go back on sale</td></tr>
+<tr><td><code>POST /orders/{id}/received</code></td><td>orders:write</td><td>Confirm a purchase arrived</td></tr>
+</tbody></table></div>
+<p class="note">Answers are JSON. Lists come as <code>{"data": [...], "next_cursor": 123}</code>; pass <code>cursor</code> to get the next page. Errors come as <code>{"error": {"code", "message"}}</code> with status 401, 403, 404, 409, 422 or 429. Every answer carries <code>X-RateLimit-Remaining</code>. A <code>card_key</code> names one printing as <code>set code|number|rarity|version|n</code>, where <code>n</code> is 0 unless a set prints the same number twice, for example <code>OP-13|OP13-001|L||0</code>. Open a card and its printings table shows each printing; the catalogue files under <code>data/</code> hold them all.</p>
 </section>
 
 <section id="v-fees" class="hide">
@@ -711,31 +727,51 @@ function renderRule(){
 $('#rApply').onclick=()=>{const plan=rulePlan();if(!plan.length){toast('Nothing to change',false);return}snap(`Repriced ${plan.length} rows`);plan.forEach(o=>o.x.price=o.p);save();renderRule();renderStock()};
 
 /* ---------- api keys ---------- */
-const SCOPES=[['catalog:read','Read the card catalogue'],['stock:read','Read stock'],['stock:write','Change stock and prices'],['orders:read','Read orders'],['orders:write','Mark orders shipped']];
-$('#scopes').innerHTML=SCOPES.map(([k,t],i)=>`<label class="chk"><input type="checkbox" value="${k}" ${i<3?'checked':''}> ${t} <span class="st">${k}</span></label>`).join('');
-function renderKeys(){
-  $('#keys').innerHTML=S.keys.length?`<thead><tr><th>Name</th><th>Access</th><th>Key</th><th></th></tr></thead><tbody>${S.keys.map(k=>`<tr><td>${esc(k.name)}${k.tp?' <span class="tag">Third-party</span>':''}<div class="st">Created ${esc(k.created)}</div></td><td>${k.scopes.map(s=>`<span class="tag">${esc(s)}</span>`).join(' ')}</td><td><span class="key">${esc(k.pre)}…</span></td><td><button class="sm" data-k="${esc(k.id)}">Revoke</button></td></tr>`).join('')}</tbody>`:'<tbody><tr><td class="st">No keys yet. Create one on the left.</td></tr></tbody>';
+const SCOPES=[['listings:read','Read your listings'],['listings:write','Create and change listings'],['orders:read','Read orders'],['orders:write','Ship and cancel orders']];
+$('#scopes').innerHTML=SCOPES.map(([k,t],i)=>`<label class="chk"><input type="checkbox" value="${k}" ${i<2?'checked':''}> ${t} <span class="st">${k}</span></label>`).join('');
+const API=BH.apiBase;
+$('#apiBase').innerHTML=`Base address: <code>${esc(API)}</code>${BH.mode==='demo'?' (shown once the site is connected to its database)':''}`;
+const ago=t=>{if(!t)return 'never';const m=(Date.now()-new Date(t))/6e4;return m<2?'just now':m<120?Math.round(m)+' min ago':m<2880?Math.round(m/60)+' h ago':new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
+let keysTok=0;
+async function renderKeys(){
+  $('#kMake').textContent=ME?'Create key':'Sign in to create a key';
+  if(!ME){$('#keys').innerHTML='<tbody><tr><td class="st">Sign in to see your keys.</td></tr></tbody>';return}
+  const t=++keysTok;let ks;
+  try{ks=await BH.listKeys()}catch(e){if(t===keysTok)$('#keys').innerHTML=`<tbody><tr><td class="dn">${esc(e.message)}</td></tr></tbody>`;return}
+  if(t!==keysTok)return;
+  $('#keys').innerHTML=ks.length?`<thead><tr><th>Name</th><th>Access</th><th>Key</th><th>Last used</th><th></th></tr></thead><tbody>${ks.map(k=>`<tr><td>${esc(k.name)}${k.third_party?' <span class="tag">Third-party</span>':''}<div class="st">Created ${new Date(k.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</div></td><td>${k.scopes.map(s=>`<span class="tag">${esc(s)}</span>`).join(' ')}</td><td><span class="key">${esc(k.prefix)}…</span></td><td>${ago(k.last_used_at)}</td><td><button class="sm" data-k="${k.id}">Revoke</button></td></tr>`).join('')}</tbody>`:'<tbody><tr><td class="st">No keys yet. Create one on the left.</td></tr></tbody>';
 }
-$('#keys').addEventListener('click',e=>{const id=e.target.dataset.k;if(!id)return;snap('Key revoked');S.keys=S.keys.filter(k=>k.id!==id);save();renderKeys()});
-$('#kMake').onclick=()=>{
+$('#keys').addEventListener('click',async e=>{const b=e.target.closest('[data-k]');if(!b)return;
+  if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirm revoke';return}
+  try{await BH.revokeKey(+b.dataset.k);toast('Key revoked. Tools using it stop working now',false)}catch(err){toast(err.message,false)}renderKeys()});
+$('#kMake').onclick=async()=>{
+  if(!needAuth('Sign in to create API keys.',()=>renderKeys()))return;
   const sc=$$('#scopes input:checked').map(i=>i.value);if(!sc.length){toast('Pick at least one access level',false);return}
-  const b=new Uint8Array(18);crypto.getRandomValues(b);const tok='bh_live_'+[...b].map(x=>x.toString(36).padStart(2,'0')).join('').slice(0,32);
-  S.keys.unshift({id:'k'+Date.now(),name:$('#kName').value.trim()||'Untitled key',scopes:sc,tp:$('#k3p').checked,pre:tok.slice(0,12),created:localDate()});save();renderKeys();
-  $('#kNew').innerHTML=`<p><b>Copy this key now.</b> It is shown only once.</p><span class="key" id="tok"></span> <button class="sm" id="cpTok">Copy</button>`;
-  $('#tok').textContent=tok;$('#cpTok').onclick=()=>navigator.clipboard.writeText(tok).then(()=>toast('Key copied',false),()=>toast('Copy blocked: select the key instead',false));
-  setCurl(tok);
+  const b=$('#kMake');b.disabled=true;
+  try{
+    const k=await BH.createKey($('#kName').value.trim(),sc,$('#k3p').checked);
+    $('#kNew').innerHTML=`<p><b>Copy this key now.</b> It is shown only this once.</p><span class="key" id="tok"></span> <button class="sm" id="cpTok">Copy</button>`;
+    $('#tok').textContent=k.token;$('#cpTok').onclick=()=>navigator.clipboard.writeText(k.token).then(()=>toast('Key copied',false),()=>toast('Copy blocked: select the key instead',false));
+    setCurl(k.token);renderKeys();
+  }catch(err){toast(err.message,false)}finally{b.disabled=false}
 };
-function setCurl(t){$('#curl').textContent=`# Find a printing in the catalogue
-curl "https://api.binderhouse.example/v1/catalog/onepiece/cards?number=OP01-001" \\
-  -H "Authorization: Bearer ${t}"
+function setCurl(t){$('#curl').textContent=`# Who am I, and what can this key do?
+curl ${API}/me -H "Authorization: Bearer ${t}"
 
-# List your stock changed since a date
-curl "https://api.binderhouse.example/v1/stock?game=yugioh&updated_since=2026-12-01" \\
-  -H "Authorization: Bearer ${t}"
+# List your active Magic listings, 100 at a time
+curl "${API}/listings?game=magic&limit=100" -H "Authorization: Bearer ${t}"
 
-# Change one price
-curl -X PATCH https://api.binderhouse.example/v1/stock/1042 \\
-  -H "Authorization: Bearer ${t}" -d '{"price": 4.49}'`}
+# Put cards up for sale (up to 500 in one call)
+curl -X POST ${API}/listings -H "Authorization: Bearer ${t}" -H "Content-Type: application/json" -d '{"listings": [
+  {"game": "onepiece", "card_key": "OP-13|OP13-001|L||0", "card_name": "Monkey.D.Luffy", "condition": "NM", "language": "EN", "price": 4.49, "quantity": 2}
+]}'
+
+# Reprice many listings at once
+curl -X PATCH ${API}/listings -H "Authorization: Bearer ${t}" -H "Content-Type: application/json" -d '{"listings": [{"id": 1042, "price": 3.99}, {"id": 1043, "quantity": 0}]}'
+
+# Orders waiting to ship, then mark one shipped
+curl "${API}/orders?status=placed" -H "Authorization: Bearer ${t}"
+curl -X POST ${API}/orders/77/ship -H "Authorization: Bearer ${t}"`}
 setCurl('bh_live_your_key');
 $('#copyCurl').onclick=()=>navigator.clipboard.writeText($('#curl').textContent).then(()=>toast('Copied',false),()=>toast('Copy blocked',false));
 
@@ -763,7 +799,7 @@ function refreshMe(){return rP||(rP=(async()=>{
 })().finally(()=>{rP=null;renderMe()}))}
 function renderMe(){
   ME=BH.user();const a=$('#acct');a.textContent=ME?(PROFILE?PROFILE.username:'Account'):'Sign in';
-  renderOrders();if(curView()==='account')renderAccount();if(dc){setWishBtn();loadOffers()}
+  renderOrders();renderKeys();if(curView()==='account')renderAccount();if(dc){setWishBtn();loadOffers()}
 }
 BH.init((ev,u,changed)=>{ME=u;if(ev==='PASSWORD_RECOVERY')openAuth('newpass');if(changed)refreshMe();else renderMe()})
   .then(u=>{ME=u;return refreshMe()}).then(afterOAuth).catch(e=>{console.warn(e);renderMe()});

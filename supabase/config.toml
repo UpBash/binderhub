@@ -1,0 +1,3 @@
+# Used by the Supabase CLI when deploying the seller API Edge Function.
+[functions.api]
+verify_jwt = false
