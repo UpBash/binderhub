@@ -3,9 +3,13 @@
 A trading card seller hub with the full catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece.
 
 - `index.html`: the whole app (catalogue browser, stock, orders, CSV import, repricing, API keys, fee calculator).
-- `data/<game>.json`: compact catalogues, one printing per row: `[name, set index, number, rarity, version, image id, reference price, type]`.
-- `data/history/<game>.json`: daily reference prices, keyed by `set|number|version|image`.
-- `tools/build_catalogue.py`: downloads the sources and rebuilds `data/`. Run it once a day to refresh cards and add a price point to every trend chart.
+- `data/<game>/first.json`: the newest set only, so the first screen shows in a fraction of a second.
+- `data/<game>/cat.json`: the compact full catalogue (names, types, rarities and versions stored once; rows as indexes; sets as runs).
+- `data/<game>/img.json`: image ids, loaded only where remote images can show.
+- `data/<game>/hist/<n>.json`: daily reference prices for sets whose index % 32 == n, loaded when a card opens.
+- `data/img/`: WebP sprite sheets of 60 cards for the newest sets (`tools/build_sprites.py`).
+- `history/<game>.json`: the master price history the build appends to (not served).
+- `tools/build_catalogue.py`: downloads the sources and rebuilds `data/`; run `tools/build_sprites.py` after it. Run it once a day to refresh cards and add a price point to every trend chart.
 
 ```
 python3 tools/build_catalogue.py            # all games
