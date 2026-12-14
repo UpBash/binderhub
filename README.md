@@ -91,6 +91,21 @@ supabase functions deploy api --no-verify-jwt
 `--no-verify-jwt` is needed because callers send Binderhouse API keys, not Supabase sign-in tokens.
 The endpoint list and examples are on the Seller API page.
 
+## Cart and “Buy a deck”
+
+- **Cart** (header icon, or More → Cart): add listings from any card's “For sale” list, or a whole playset. The cart is
+  kept in the browser and grouped by seller. Each time it opens, prices and stock are checked again; changes are shown
+  and sold-out listings are marked. “Buy all” buys everything; with payments on it is one card payment.
+- **Buy a deck** (More → Buy a deck): paste a decklist. Understood: `3 Name`, `3x Name`, `Name x3`, card numbers
+  (`4x OP01-016`, `LOB-EN001`), Moxfield/Arena (`1 Sol Ring (CMM) 400`), Pokémon TCG Live (`4 Pikachu ex SVI 57`);
+  headings and comments are skipped. Spelling slips get a “Did you mean …?”. `.ydk` files (card passwords) are not
+  supported; export the deck as names.
+  - It finds the cheapest copies of each card, in any printing, at or above the chosen condition, from all sellers
+    (`offers_for_names`).
+  - When it can, it also offers a **fewer sellers** plan: sellers who have several of the cards at no more than 25%
+    above the lowest price get them as a group, which saves shipping.
+  - Missing cards go to the wishlist with one click, so you are told when they go on sale.
+
 ## Seller ratings and notifications
 
 - **Ratings:** once an order is received, the buyer can rate the seller (1 to 5 stars and a comment) from Account →

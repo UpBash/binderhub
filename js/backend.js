@@ -131,6 +131,20 @@
       async listKeys() { uid(); return q(sb.from('api_keys').select('id,name,prefix,scopes,third_party,created_at,last_used_at').is('revoked_at', null).order('created_at', { ascending: false })) },
       async createKey(name, scopes, thirdParty) { uid(); return q(sb.rpc('create_api_key', { p_name: name, p_scopes: scopes, p_third_party: !!thirdParty })) },
       async revokeKey(id) { await q(sb.rpc('revoke_api_key', { p_id: id })) },
+      /* cart and decks */
+      async listingsByIds(ids) {
+        ids = [...new Set(ids)].map(Number).filter(Number.isInteger).slice(0, 500); const out = [];
+        for (let i = 0; i < ids.length; i += 100) out.push(...await q(sb.from('listings').select('*, seller:profiles(username,country)').in('id', ids.slice(i, i + 100)).eq('status', 'active')));
+        return out;
+      },
+      async offersForNames(game, names) {
+        names = [...new Set(names)]; const out = [];
+        for (let i = 0; i < names.length; i += 300) {
+          const rows = await q(sb.rpc('offers_for_names', { p_game: game, p_names: names.slice(i, i + 300) }));
+          rows.forEach(r => out.push({ ...r, price: +r.price, seller: { username: r.seller_username, country: r.seller_country } }));
+        }
+        return out;
+      },
       /* ratings */
       async sellerStats(ids) {
         const out = {}; ids = [...new Set(ids)].filter(Boolean).slice(0, 200);
@@ -288,6 +302,12 @@
         db.keys.push(k); save(); return { ...k, token };
       },
       async revokeKey(id) { fresh(); const k = (db.keys || []).find(x => x.id === id && x.user_id === uid()); if (k) { k.revoked_at = now(); save() } },
+      async listingsByIds(ids) { fresh(); const want = new Set(ids.map(Number)); return db.listings.filter(l => want.has(l.id) && l.status === 'active').map(l => ({ ...l, seller: prof(l.seller_id) })) },
+      async offersForNames(game, names) {
+        fresh(); const want = new Set(names);
+        return db.listings.filter(l => l.game === game && want.has(l.card_name) && l.status === 'active' && l.quantity > 0)
+          .sort((a, b) => a.price - b.price || a.id - b.id).map(l => ({ ...l, seller: prof(l.seller_id) }));
+      },
       async sellerStats(ids) {
         fresh(); const out = {};
         new Set(ids).forEach(id => {

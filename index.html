@@ -170,6 +170,15 @@ textarea.plain{min-height:80px;font:inherit}
 .notes .ni.new b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:99px;background:var(--red);margin-right:6px;vertical-align:1px}
 @media(max-width:700px){.top .row{position:relative}.bellw{position:static}.notes{left:8px;right:8px;width:auto;top:calc(100% - 4px)}}
 .rate{font-size:12px;font-weight:600;white-space:nowrap}
+.more div a.narrow{display:none}@media(max-width:480px){nav a.wide{display:none}.more div a.narrow{display:block}}
+nav a.cartl{position:relative;display:grid;place-items:center;width:40px;min-height:40px;padding:0;border-radius:99px;color:var(--mut)}
+nav a.cartl:hover,nav a.cartl.on{background:var(--soft);color:var(--ink)}
+.cartl svg{width:20px;height:20px}
+.cartl b{position:absolute;top:3px;right:0;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--ink);color:var(--bg);font-size:11px;line-height:17px;text-align:center}
+.total{border-top:1px solid var(--ln);margin-top:18px;padding-top:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.total strong{display:block;font-size:26px}
+.changed{background:var(--soft);border-radius:12px;padding:12px 14px;margin:12px 0}
+h3.sec .rate{margin-left:6px}
 .stars{display:flex;gap:4px;margin:8px 0}
 .stars button{min-height:44px;width:44px;padding:0;font-size:24px;background:var(--soft);color:var(--mut)}
 .stars button.on{color:#e0a100}
@@ -182,8 +191,8 @@ textarea.plain{min-height:80px;font:inherit}
 <header class="top"><div class="row">
 <a class="logo" href="#cards" aria-label="Binderhouse"><i></i><span>Binderhouse</span></a>
 <div id="games" class="seg" role="group" aria-label="Card game"></div>
-<nav id="nav"><a href="#cards">Cards</a><a href="#stock">Stock</a><a href="#orders">Orders</a>
-<details class="more" id="more2"><summary>More</summary><div><a href="#import">Import CSV</a><a href="#pricing">Repricing</a><a href="#api">Seller API</a><a href="#fees">Fees</a></div></details><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
+<nav id="nav"><a href="#cards">Cards</a><a href="#stock" class="wide">Stock</a><a href="#orders" class="wide">Orders</a>
+<details class="more" id="more2"><summary>More</summary><div><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><a href="#import">Import CSV</a><a href="#pricing">Repricing</a><a href="#api">Seller API</a><a href="#fees">Fees</a></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
 </div></header>
 <main>
 <section id="v-cards">
@@ -235,6 +244,22 @@ textarea.plain{min-height:80px;font:inherit}
 <div class="bar" style="margin-top:14px"><button id="pickBtn">Show pick list</button></div>
 <div class="pn hide" id="pick"></div>
 <div class="cols" id="board"></div>
+</section>
+
+<section id="v-cart" class="hide">
+<h1>Cart</h1>
+<nav class="tabs" id="cartTabs" aria-label="Cart"><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a></nav>
+<div id="cartBody"></div>
+<div id="deckBody" class="hide">
+<form id="dkF">
+<p class="st" style="margin-top:0">Paste a decklist and get the cheapest copies on sale. Lines like “3 Ash Blossom &amp; Joyous Spring”, “4x OP01-016”, “1 Sol Ring (CMM) 400” or “4 Pikachu ex SVI 57” work; headings such as “Main deck” are skipped.</p>
+<div class="addf" style="max-width:420px"><div><label for="dkG">Game</label><select id="dkG"></select></div><div><label for="dkC">Condition at least</label><select id="dkC"><option value="6">Any</option><option value="4">LP</option><option value="2">EX</option><option value="1">NM</option></select></div></div>
+<label for="dkT">Decklist</label><textarea id="dkT" class="plain" spellcheck="false" style="width:100%;min-height:220px" placeholder="3 Ash Blossom &amp; Joyous Spring&#10;3 Maxx &quot;C&quot;&#10;2 Called by the Grave"></textarea>
+<p class="msg" id="dkMsg" role="status"></p>
+<div class="bar" style="margin-top:10px"><button class="pri" type="submit" id="dkGo">Find the cards</button></div>
+</form>
+<div id="dkOut"></div>
+</div>
 </section>
 
 <section id="v-account" class="hide">
@@ -864,7 +889,7 @@ function refreshMe(){return rP||(rP=(async()=>{
 function renderMe(){
   ME=BH.user();const a=$('#acct');a.textContent=ME?(PROFILE?PROFILE.username:'Account'):'Sign in';
   $('#bellw').classList.toggle('hide',!ME);$('#payTab').classList.toggle('hide',!BH.payments);if(ME)pollNotes();else{clearTimeout(nT);NOTES=[];paintBell();closeNotes()}
-  renderOrders();renderKeys();if(curView()==='account')renderAccount();if(dc){setWishBtn();loadOffers()}
+  renderOrders();renderKeys();if(curView()==='account')renderAccount();if(curView()==='cart'&&!location.hash.includes('/deck'))renderCart();if(dc){setWishBtn();loadOffers()}
 }
 BH.init((ev,u,changed)=>{ME=u;if(ev==='PASSWORD_RECOVERY')openAuth('newpass');if(changed)refreshMe();else renderMe()})
   .then(u=>{ME=u;return refreshMe()}).then(afterOAuth).catch(e=>{console.warn(e);renderMe()});
@@ -966,17 +991,18 @@ async function toggleWish(g,i){
   catch(e){toast(e.message,false)}
   setWishBtn();
 }
-let PLAN=null;
+let PLAN=null,OFFERS=new Map();
 async function loadOffers(){
   if(!dc)return;const {g,i}=dc,box=$('#offers');if(!box)return;
   try{
     const ls=await BH.cardListings(g,ck(CAT[g],i));if(!dc||dc.g!==g||dc.i!==i)return;
     const st=ls.length?await BH.sellerStats(ls.map(l=>l.seller_id)).catch(()=>({})):{};if(!dc||dc.g!==g||dc.i!==i)return;
+    OFFERS=new Map(ls.map(l=>[l.id,{...l,game:g}]));
     const N=PLAY[g],plan=[];let need=N,tot=0;
     for(const l of ls){if(!need)break;if(ME&&l.seller_id===ME.id)continue;const q=Math.min(need,l.quantity);plan.push([l.id,q,+l.price]);need-=q;tot+=q*l.price}
     PLAN=need?null:plan;
-    const setBar=PLAN?`<div class="bar" style="margin:0 0 10px"><button class="pri" id="buySet" data-total="${tot.toFixed(2)}">Buy a playset · ${N}× for ${eur(tot)}</button><span class="st">${PLAN.length===1?'from one seller':`cheapest copies from ${PLAN.length} sellers`}</span></div>`:'';
-    box.innerHTML=ls.length?setBar+`<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Condition</th><th class="num">Available</th><th class="num">Price</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr data-l="${l.id}"><td><button class="lk" data-seller="${esc(l.seller_id)}"><b>${esc(l.seller?.username||'—')}</b></button>${l.seller?.country?` <span class="st">${esc(l.seller.country)}</span>`:''}<div>${rateChip(st[l.seller_id])}</div></td><td>${vers(l)}</td><td class="num">${l.quantity}</td><td class="num"><b>${eur(l.price)}</b></td><td>${ME&&l.seller_id===ME.id?'<span class="st">Your listing</span>':`<span class="buy">${l.quantity>1?`<input class="ed q" type="number" min="1" max="${l.quantity}" value="1" aria-label="Quantity to buy">`:''}<button class="sm pri" data-buy="${l.id}" data-p="${l.price}">Buy</button></span>`}</td></tr>`).join('')}</tbody></table></div>`
+    const setBar=PLAN?`<div class="bar" style="margin:0 0 10px"><button class="pri" id="buySet" data-total="${tot.toFixed(2)}">Buy a playset · ${N}× for ${eur(tot)}</button><button id="cartSet">Add playset to cart</button><span class="st">${PLAN.length===1?'from one seller':`cheapest copies from ${PLAN.length} sellers`}</span></div>`:'';
+    box.innerHTML=ls.length?setBar+`<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Condition</th><th class="num">Available</th><th class="num">Price</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr data-l="${l.id}"><td><button class="lk" data-seller="${esc(l.seller_id)}"><b>${esc(l.seller?.username||'—')}</b></button>${l.seller?.country?` <span class="st">${esc(l.seller.country)}</span>`:''}<div>${rateChip(st[l.seller_id])}</div></td><td>${vers(l)}</td><td class="num">${l.quantity}</td><td class="num"><b>${eur(l.price)}</b></td><td>${ME&&l.seller_id===ME.id?'<span class="st">Your listing</span>':`<span class="buy">${l.quantity>1?`<input class="ed q" type="number" min="1" max="${l.quantity}" value="1" aria-label="Quantity to buy">`:''}<button class="sm pri" data-buy="${l.id}" data-p="${l.price}">Buy</button><button class="sm" data-cart="${l.id}">Add to cart</button></span>`}</td></tr>`).join('')}</tbody></table></div>`
       :`<p class="st">Nobody is selling this printing yet. Add it to your wishlist to find it later.</p>`;
   }catch(e){box.innerHTML=`<p class="dn">${esc(e.message)}</p>`}
 }
@@ -1010,6 +1036,172 @@ async function sellRows(xs){
   for(const x of ok){try{await BH.addListing({game:x.g,card_key:x.k,card_name:x.name,set_code:x.set,set_name:x.setName,number:x.no,version:x.v||null,condition:x.cond,language:x.lang||'EN',foil:!!x.foil,price:+x.price.toFixed(2),quantity:x.qty});n++}catch(e){err=e.message}}
   toast(`Put ${n} of ${xs.length} rows up for sale${xs.length>ok.length?' (rows without a price or quantity were skipped)':''}${err?'. '+err:''}`,false);
 }
+
+/* ---------- cart: listings from any sellers, bought together ---------- */
+let CART=[];try{CART=JSON.parse(localStorage.getItem('bh-cart'))||[]}catch(e){}
+function paintCartN(){const n=CART.reduce((a,x)=>a+(x.gone?0:x.qty),0);$('#cartN').textContent=n>99?'99+':n;$('#cartN').classList.toggle('hide',!n);
+  $('#cartL').classList.toggle('hide',!CART.length&&curView()!=='cart');$('#cartL').setAttribute('aria-label',n?`Cart, ${n} card${n===1?'':'s'}`:'Cart')}
+const saveCart=()=>{try{localStorage.setItem('bh-cart',JSON.stringify(CART))}catch(e){}paintCartN()};
+function addToCart(l,qty){
+  if(ME&&l.seller_id===ME.id)return 'own';
+  const ex=CART.find(x=>x.id===l.id);if(!ex&&CART.length>=100)return 'full';
+  const want=(ex?ex.qty:0)+qty,q=Math.min(want,l.quantity);
+  const it={id:l.id,qty:q,price:+l.price,avail:l.quantity,game:l.game,card_key:l.card_key,card_name:l.card_name,set_name:l.set_name,set_code:l.set_code,number:l.number,version:l.version,condition:l.condition,language:l.language,foil:!!l.foil,seller_id:l.seller_id,seller:l.seller?.username||'—',gone:false};
+  if(ex)Object.assign(ex,it);else CART.push(it);saveCart();return q<want?'capped':'ok';
+}
+const cartMsg=(r,l,qty)=>r==='full'?'Your cart is full (100 listings). Buy or remove some first':r==='capped'?`Your cart has all ${l.quantity} available of ${l.card_name}`:r==='own'?'That is your own listing':`Added ${qty}× ${l.card_name} to your cart`;
+$('#dbox').addEventListener('click',e=>{
+  const b=e.target.closest('[data-cart]');
+  if(b){const l=OFFERS.get(+b.dataset.cart);if(!l)return;const qi=b.parentElement.querySelector('input'),qty=Math.max(1,Math.round(+(qi?qi.value:1)||1));toast(cartMsg(addToCart(l,qty),l,qty),false);return}
+  if(e.target.closest('#cartSet')&&PLAN){let r='ok';PLAN.forEach(([id,q])=>{const l=OFFERS.get(id);if(l){const x=addToCart(l,q);if(x!=='ok')r=x}});toast(r==='full'?cartMsg(r):`Added a playset (${PLAY[dc.g]}×) to your cart`,false)}
+});
+let cartTok=0;
+async function renderCart(){
+  const box=$('#cartBody');paintCartN();
+  if(!CART.length){box.innerHTML=`<div class="empty"><h3>Your cart is empty</h3>Add cards from any card's “For sale” list, or <a href="#cart/deck">buy a whole deck</a> by pasting a decklist.</div>`;return}
+  const tok=++cartTok;if(!box.innerHTML)box.innerHTML='<p class="st">Loading…</p>';
+  // check prices and stock again: listings change while they wait in a cart
+  let live=null,st={};
+  try{live=new Map((await BH.listingsByIds(CART.map(x=>x.id))).map(l=>[l.id,l]))}catch(e){}
+  if(tok!==cartTok)return;
+  const notes=[];
+  if(live)for(const x of CART){const l=live.get(x.id);
+    if(!l||l.quantity<1){if(!x.gone)notes.push(`${x.card_name}: no longer for sale`);x.gone=true;continue}
+    x.gone=false;if(+l.price!==x.price){notes.push(`${x.card_name}: now ${eur(l.price)} (was ${eur(x.price)})`);x.price=+l.price}
+    x.avail=l.quantity;if(x.qty>l.quantity){notes.push(`${x.card_name}: only ${l.quantity} left`);x.qty=l.quantity}}
+  saveCart();
+  const groups=new Map();CART.forEach(x=>{if(!groups.has(x.seller_id))groups.set(x.seller_id,[]);groups.get(x.seller_id).push(x)});
+  st=await BH.sellerStats([...groups.keys()]).catch(()=>({}));if(tok!==cartTok)return;
+  const ok=CART.filter(x=>!x.gone),tot=ok.reduce((a,x)=>a+x.price*x.qty,0),n=ok.reduce((a,x)=>a+x.qty,0),sel=new Set(ok.map(x=>x.seller_id)).size;
+  box.innerHTML=(notes.length?`<div class="changed" role="status"><b>Changed since you added them</b>${notes.slice(0,20).map(t=>`<div class="st">${esc(t)}</div>`).join('')}</div>`:'')
+    +[...groups].map(([sid,xs])=>`<h3 class="sec"><button class="lk" data-seller="${esc(sid)}">${esc(xs[0].seller)}</button>${rateChip(st[sid])} <span class="st">· ${eur(xs.filter(x=>!x.gone).reduce((a,x)=>a+x.price*x.qty,0))}</span></h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th><th></th></tr></thead><tbody>${xs.map(x=>`<tr data-ci="${x.id}"><td>${cardCell(x)}${x.gone?'<div><span class="dn">No longer for sale</span></div>':''}</td><td>${vers(x)}</td><td class="num">${x.gone?'—':`<input class="ed q" type="number" min="1" max="${x.avail}" value="${x.qty}" data-cq aria-label="Quantity">`}</td><td class="num">${eur(x.price)}</td><td class="num"><b>${x.gone?'—':eur(x.price*x.qty)}</b></td><td><button class="sm" data-crm="${x.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>`).join('')
+    +`<div class="total"><div><small class="st">${n} card${n===1?'':'s'} from ${sel} seller${sel===1?'':'s'}</small><strong>${eur(tot)}</strong></div><div class="bar" style="margin:0">${CART.some(x=>x.gone)?'<button id="cartClean">Remove unavailable</button>':''}<button id="cartEmpty">Empty cart</button><button class="pri" id="cartGo" ${n?'':'disabled'}>${BH.payments?`Pay ${eur(tot)} by card`:`Buy all · ${eur(tot)}`}</button></div></div>
+<p class="note">${BH.payments?'One card payment for everything. Each seller ships their part and is paid once you confirm it arrived.':BH.mode==='demo'?'Demo mode: no money changes hands.':'Each seller arranges payment with you.'} Shipping is arranged with each seller.</p>`;
+}
+$('#cartBody').addEventListener('change',e=>{const t=e.target;if(!t.matches('[data-cq]'))return;const x=CART.find(y=>y.id===+t.closest('[data-ci]').dataset.ci);if(!x)return;
+  x.qty=Math.max(1,Math.min(x.avail||1,Math.round(+t.value)||1));saveCart();renderCart()});
+$('#cartBody').addEventListener('click',async e=>{
+  const rm=e.target.closest('[data-crm]');if(rm){CART=CART.filter(x=>x.id!==+rm.dataset.crm);saveCart();renderCart();return}
+  if(e.target.closest('#cartClean')){CART=CART.filter(x=>!x.gone);saveCart();renderCart();return}
+  const em=e.target.closest('#cartEmpty');if(em){if(!em.dataset.c){em.dataset.c=1;em.textContent='Confirm: empty cart';return}CART=[];saveCart();renderCart();return}
+  const b=e.target.closest('#cartGo');if(!b)return;
+  if(!needAuth('Sign in to buy the cards in your cart.',()=>{location.hash='cart';renderCart()}))return;
+  const items=CART.filter(x=>!x.gone&&x.qty>0);if(!items.length)return;
+  if(items.some(x=>x.seller_id===ME.id)){CART=CART.filter(x=>x.seller_id!==ME.id);saveCart();toast('Your own listings were taken out of the cart',false);renderCart();return}
+  if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirm: '+b.textContent;setTimeout(()=>{if(b.isConnected&&b.dataset.c)renderCart()},6000);return}
+  b.disabled=true;
+  if(BH.payments){try{const r=await BH.checkout(items.map(x=>({listing_id:x.id,qty:x.qty})));CART=CART.filter(x=>!items.includes(x));saveCart();toast('Opening secure checkout…',false);location.href=r.url}catch(x){toast(x.message,false);renderCart()}return}
+  let got=0;const fails=[];
+  for(const x of items){try{await BH.buy(x.id,x.qty);got++;CART=CART.filter(y=>y!==x);saveCart()}catch(err){fails.push(`${x.card_name}: ${err.message}`)}}
+  toast(fails.length?`Bought ${got} of ${items.length}. Not bought: ${fails.slice(0,3).join('; ')}`:`Bought ${got} listing${got===1?'':'s'}. See Account → Purchases`,false);
+  if(!fails.length&&got){location.hash='account/purchases'}else renderCart();
+});
+
+/* ---------- buy a whole deck from a pasted decklist ---------- */
+const normN=t=>t.normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function nameIdx(d){if(d.byNorm)return d.byNorm;ensureIdx(d);const m=new Map();
+  for(const n of d.byName.keys()){const k=normN(n);if(!m.has(k))m.set(k,n);if(n.includes(' // ')){const f=normN(n.split(' // ')[0]);if(!m.has(f))m.set(f,n)}}
+  return d.byNorm=m}
+const DK_HEAD=/^(main|main ?deck|extra|extra ?deck|side|side ?deck|sideboard|deck|commander|companion|maybeboard|considering|pok[eé]mon|trainers?|energy|energies|leaders?|characters?|events?|stages?|monsters?|spells?|traps?|creatures?|instants?|sorcer(y|ies)|artifacts?|enchantments?|planeswalkers?|lands?|battles?)\b[^a-z0-9]*(\d+)?[^a-z0-9]*$/i;
+function parseDeck(txt){
+  const out=[];
+  for(const raw of txt.split(/\r?\n/)){const l=raw.trim().replace(/\s+/g,' ');
+    if(!l||/^(#|!|\/\/)/.test(l)||DK_HEAD.test(l)||/^\d+$/.test(l))continue;
+    let qty=1,name=l,m;
+    if(m=l.match(/^(\d{1,3})\s*[xX×]?\s*(\S.*)$/)){qty=+m[1];name=m[2]}
+    else if(m=l.match(/^(.+?)\s*[xX×]\s*(\d{1,3})$/)){qty=+m[2];name=m[1]}
+    name=name.replace(/\s+\*[A-Z]\*$/,'').replace(/\s+\[[^\]]*\]$/,'').trim();
+    if(qty>0&&name)out.push({qty,name,raw:l})}
+  return out}
+function matchName(d,name){
+  const idx=nameIdx(d);let n=idx.get(normN(name)),m;if(n)return n;
+  if((m=name.match(/^(.*?)\s*\(([A-Za-z0-9]{2,6})\)\s*([\w-]*)$/))&&(n=idx.get(normN(m[1]))))return n;     // Name (SET) 123
+  if((m=name.match(/^(.*?)\s+([A-Z][A-Z0-9-]{1,6})\s+([A-Z]{0,4}\d+[a-z]?)$/))&&(n=idx.get(normN(m[1]))))return n; // Name SET 123
+  if(/^[A-Za-z0-9]+-[A-Za-z0-9]+$/.test(name)){const i=d.byNum.get(name.toLowerCase());if(i!=null)return d.cards[i][0]}  // card number
+  return null}
+function guessName(d,name){const q=normN(name.replace(/\s*\(.*$/,''));if(q.length<4)return null;const idx=nameIdx(d);
+  for(const [k,n] of idx)if(k.startsWith(q))return n;for(const [k,n] of idx)if(k.includes(q))return n;
+  const w=q.split(' ').filter(x=>x.length>2);if(w.length>1)for(const [k,n] of idx)if(w.every(x=>k.includes(x)))return n;
+  // small spelling mistakes: the closest name within a few letters
+  const lim=Math.max(2,Math.floor(q.length/6));let best=null,bd=lim+1;
+  for(const k of idx.keys()){if(k[0]!==q[0])continue;
+    if(Math.abs(k.length-q.length)<=lim){const dd=editDist(q,k,bd);if(dd<bd){bd=dd;best=k}}
+    if(k.length>q.length+lim){const dd=editDist(q,k.slice(0,q.length),bd-1)+1;if(dd<bd){bd=dd;best=k}}}  // the start of a longer name
+  return best?idx.get(best):null}
+function editDist(a,b,max){let prev=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){const cur=[i];let low=i;for(let j=1;j<=b.length;j++){cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));if(cur[j]<low)low=cur[j]}if(low>=max)return max;prev=cur}
+  return prev[b.length]}
+const newestPrint=(d,name)=>(d.byName.get(name)||[]).slice().sort((a,b)=>d.rank.get(d.cards[a][1])-d.rank.get(d.cards[b][1]))[0];
+// cheapest copies for each card; "few" first gives whole groups of cards to sellers who have several of them at close to the lowest price
+function planDeck(lines,offers,minC,mode){
+  const by=new Map(),left=new Map(),picks=new Map(),stock=new Map();
+  for(const o of offers){if(ME&&o.seller_id===ME.id)continue;if(CONDS.indexOf(o.condition)>minC)continue;if(!by.has(o.card_name))by.set(o.card_name,[]);by.get(o.card_name).push(o);stock.set(o.id,o.quantity)}
+  lines.forEach(l=>{if(l.name){left.set(l.name,l.qty);picks.set(l.name,[])}});
+  const take=(o,q)=>{picks.get(o.card_name).push([o,q]);left.set(o.card_name,left.get(o.card_name)-q);stock.set(o.id,stock.get(o.id)-q)};
+  const cap=n=>{const os=by.get(n)||[];const c=os.find(o=>stock.get(o.id)>0);return c?c.price*1.25+0.10:-1};
+  if(mode==='few')for(let round=0;round<200;round++){
+    const score=new Map();
+    for(const [n,need] of left){if(need<=0)continue;const lim=cap(n),per=new Map();
+      for(const o of by.get(n)||[]){if(o.price>lim)break;const s=stock.get(o.id);if(s>0)per.set(o.seller_id,(per.get(o.seller_id)||0)+s)}
+      for(const [sid,c] of per)score.set(sid,(score.get(sid)||0)+Math.min(c,need))}
+    let best=null,bs=1;for(const [sid,c] of score)if(c>bs){best=sid;bs=c}
+    if(!best)break;
+    for(const [n,need] of left){let r=need;if(r<=0)continue;const lim=cap(n);
+      for(const o of by.get(n)||[]){if(r<=0||o.price>lim)break;if(o.seller_id!==best)continue;const s=stock.get(o.id);if(s>0){const q=Math.min(s,r);take(o,q);r-=q}}}
+  }
+  for(const [n,need] of left){let r=need;for(const o of by.get(n)||[]){if(r<=0)break;const s=stock.get(o.id);if(s>0){const q=Math.min(s,r);take(o,q);r-=q}}}
+  const all=[...picks.values()].flat();
+  return {picks,anyCond:new Set(offers.map(o=>o.card_name)),total:all.reduce((a,[o,q])=>a+o.price*q,0),sellers:new Set(all.map(([o])=>o.seller_id)).size,got:all.reduce((a,[,q])=>a+q,0)};
+}
+let DK=null;
+function fillDeckGames(){const s=$('#dkG');if(!s.options.length)s.innerHTML=GAMES.map(([g,n])=>`<option value="${g}">${esc(n)}</option>`).join('');if(!DK&&!$('#dkT').value)s.value=G}
+$('#dkF').addEventListener('submit',async e=>{
+  e.preventDefault();const m=$('#dkMsg'),b=$('#dkGo');m.textContent='';const txt=$('#dkT').value,g=$('#dkG').value;
+  const nonEmpty=txt.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith('#')&&!x.startsWith('!'));
+  if(nonEmpty.length&&nonEmpty.every(x=>/^\d{5,10}$/.test(x))){m.textContent='This looks like a .ydk file (card passwords). Export the deck as a text list of names instead.';return}
+  const parsed=parseDeck(txt);if(!parsed.length){m.textContent='Paste a decklist first: one card per line, with how many you need.';return}
+  b.disabled=true;b.textContent='Finding the cards…';
+  try{
+    const d=ensureIdx(await loadGame(g)),merged=new Map(),lines=[];
+    for(const p of parsed){const n=matchName(d,p.name);const k=n||'?'+normN(p.name);
+      if(merged.has(k))merged.get(k).qty+=p.qty;else{const l={qty:p.qty,name:n,typed:p.name,guess:n?null:guessName(d,p.name)};merged.set(k,l);lines.push(l)}}
+    const names=[...new Set(lines.filter(l=>l.name).map(l=>l.name))];
+    const offers=names.length?await BH.offersForNames(g,names):[];
+    DK={g,lines,offers,mode:'cheap'};renderDeck();
+  }catch(err){m.textContent=err.message}finally{b.disabled=false;b.textContent='Find the cards'}
+});
+$('#dkC').addEventListener('change',()=>{if(DK)renderDeck()});
+function renderDeck(){
+  const {g,lines,offers}=DK,d=CAT[g],minC=+$('#dkC').value;
+  const cheap=planDeck(lines,offers,minC,'cheap'),few=planDeck(lines,offers,minC,'few'),better=few.sellers<cheap.sellers;
+  if(!better)DK.mode='cheap';const P=DK.mode==='few'?few:cheap;DK.plan=P;
+  const need=lines.reduce((a,l)=>a+l.qty,0),missing=lines.filter(l=>l.name&&(P.picks.get(l.name)||[]).reduce((a,[,q])=>a+q,0)<l.qty);
+  const unknown=lines.filter(l=>!l.name);
+  $('#dkOut').innerHTML=`<h2 style="margin-top:28px">${P.got===need?'Everything is on sale':`${P.got} of ${need} cards found`}</h2>
+<div class="kpis"><div><small>Cards</small><strong>${P.got} / ${need}</strong></div><div><small>Total</small><strong>${eur(P.total)}</strong></div><div><small>Sellers</small><strong>${P.sellers}</strong></div></div>
+${better?`<div role="radiogroup" aria-label="How to choose sellers"><label class="chk"><input type="radio" name="dkm" value="cheap" ${DK.mode==='cheap'?'checked':''}> Cheapest: ${eur(cheap.total)} from ${cheap.sellers} sellers</label><label class="chk"><input type="radio" name="dkm" value="few" ${DK.mode==='few'?'checked':''}> Fewer sellers, less shipping: ${eur(few.total)} from ${few.sellers} seller${few.sellers===1?'':'s'}</label></div>`:''}
+<div class="bar" style="margin:12px 0 18px"><button class="pri" id="dkCart" ${P.got?'':'disabled'}>Add ${P.got} card${P.got===1?'':'s'} to cart</button>${missing.length?`<button id="dkWish">Add ${missing.length} missing to wishlist</button>`:''}</div>
+<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th class="num">Need</th><th class="num">Found</th><th class="num">Cost</th><th>From</th></tr></thead><tbody>${lines.map((l,li)=>{
+  if(!l.name)return `<tr><td><b>${esc(l.typed)}</b><div>${l.guess?`<button class="lk" data-guess="${li}">Did you mean ${esc(l.guess)}?</button>`:'<span class="st">Check the spelling, or the game</span>'}</div></td><td class="num">${l.qty}</td><td class="num">—</td><td class="num">—</td><td><span class="dn">Not in the ${esc(GN[g][1])} catalogue</span></td></tr>`;
+  const ps=P.picks.get(l.name)||[],got=ps.reduce((a,[,q])=>a+q,0),cost=ps.reduce((a,[o,q])=>a+o.price*q,0),i=newestPrint(d,l.name);
+  const sel=[...new Set(ps.map(([o])=>o.seller?.username||'—'))];
+  return `<tr><td>${i!=null?`<button class="lk" data-card="${esc(g)}|${esc(d.keys[i])}">${esc(l.name)}</button>`:esc(l.name)}</td><td class="num">${l.qty}</td><td class="num">${got===l.qty?`<span class="up">${got}</span>`:got?`<b>${got}</b>`:'<span class="dn">0</span>'}</td><td class="num">${got?eur(cost):'—'}</td><td>${got?esc(sel.slice(0,3).join(', '))+(sel.length>3?` +${sel.length-3}`:''):`<span class="st">${P.anyCond.has(l.name)?'None in this condition':'Nobody is selling it'}</span>`}</td></tr>`}).join('')}</tbody></table></div>
+${unknown.length?`<p class="note">${unknown.length} line${unknown.length===1?' was':'s were'} not recognised.</p>`:''}`;
+}
+$('#dkOut').addEventListener('change',e=>{if(e.target.name==='dkm'){DK.mode=e.target.value;renderDeck()}});
+$('#dkOut').addEventListener('click',async e=>{
+  const gb=e.target.closest('[data-guess]');
+  if(gb){const l=DK.lines[+gb.dataset.guess];const t=$('#dkT');t.value=t.value.split(/\r?\n/).map(x=>{const p=parseDeck(x)[0];return p&&p.name===l.typed?`${p.qty} ${l.guess}`:x}).join('\n');$('#dkGo').click();return}
+  if(e.target.closest('#dkCart')){let n=0,full=false;for(const ps of DK.plan.picks.values())for(const [o,q] of ps){const r=addToCart({...o,game:DK.g},q);if(r==='full')full=true;else if(r!=='own')n+=q}
+    toast(full?`Added ${n} cards; your cart is full (100 listings)`:`Added ${n} cards to your cart`,false);location.hash='cart';return}
+  const wb=e.target.closest('#dkWish');
+  if(wb){if(!needAuth('Sign in to keep a wishlist.'))return;wb.disabled=true;const d=CAT[DK.g];let n=0;
+    for(const l of DK.lines){if(!l.name)continue;const got=(DK.plan.picks.get(l.name)||[]).reduce((a,[,q])=>a+q,0);if(got>=l.qty)continue;
+      if([...WISH.values()].some(w=>w.game===DK.g&&w.card_name===l.name))continue;const i=newestPrint(d,l.name);if(i==null)continue;
+      const r=cardRow(DK.g,d,i);try{await BH.addWish(r);WISH.set(DK.g+'|'+r.card_key,{...r,max_price:null,created_at:new Date().toISOString()});n++}catch(err){toast(err.message,false);break}}
+    toast(n?`Added ${n} card${n===1?'':'s'} to your wishlist. You will be told when they go on sale`:'They are already on your wishlist',false);wb.disabled=false}
+});
 
 /* order status changes: from the orders board and from purchases */
 document.addEventListener('click',async e=>{
@@ -1094,13 +1286,16 @@ $('#acBody').addEventListener('click',async e=>{
 });
 
 /* ---------- routing ---------- */
-const VIEWS=['cards','stock','orders','account','import','pricing','api','fees'];
+const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
 function route(){const v=curView(),sub=location.hash.slice(1).split('/')[1];$('#acct').classList.toggle('on',v==='account');
+  if(v==='cart'){const deck=sub==='deck';$$('#cartTabs a').forEach(a=>a.classList.toggle('on',a.hash===(deck?'#cart/deck':'#cart')));$('#cartBody').classList.toggle('hide',deck);$('#deckBody').classList.toggle('hide',!deck);if(deck)fillDeckGames();else renderCart()}
+  $('#cartL').classList.toggle('on',v==='cart');
   if(v==='account'){acTab=['purchases','listings','wishlist','settings',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}
-  if(v==='orders'&&ME)BH.sales().then(x=>{SALES=x;renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',['import','pricing','api','fees'].includes(v));$('#more2').open=false;
+  if(v==='orders'&&ME)BH.sales().then(x=>{SALES=x;renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',['import','pricing','api','fees'].includes(v)||(innerWidth<=480&&['stock','orders'].includes(v)));$('#more2').open=false;paintCartN();
   if(v==='import'&&!$('#csv').value)loadGame(G).then(d=>{if(!$('#csv').value){$('#csv').value=sampleCSV(d);parseCSV()}})}
 addEventListener('hashchange',route);
+addEventListener('storage',e=>{if(e.key==='bh-cart'){try{CART=JSON.parse(e.newValue)||[]}catch(x){CART=[]}paintCartN();if(curView()==='cart')renderCart()}});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){if(!$('#notes').classList.contains('hide')){closeNotes();$('#bell').focus();return}if(!$('#rateDlg').classList.contains('hide')){closeRate();return}if(!sellerDlg.classList.contains('hide')){closeSeller();return}if(!$('#authDlg').classList.contains('hide')){closeAuth();return}if(!$('#deckDlg').classList.contains('hide')){$('#deckDlg').classList.add('hide');return}if(dc){closeCard();return}$('#setsDlg').classList.add('hide')}
   const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);

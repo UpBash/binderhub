@@ -791,3 +791,21 @@ revoke all on function public.pay_job_done(bigint, boolean, text, text) from pub
 revoke all on function public.auto_receive_orders() from public, anon, authenticated;
 revoke all on function public.notify_wishlist() from public, anon, authenticated;
 revoke all on function public.notify_order() from public, anon, authenticated;
+
+-- =====================================================================
+-- Cart and "buy a whole deck": all offers for a list of card names, cheapest first (public, like the listings)
+-- =====================================================================
+create index if not exists listings_name on public.listings (game, card_name) where status = 'active';
+create or replace function public.offers_for_names(p_game text, p_names text[])
+returns table (id bigint, seller_id uuid, game text, card_key text, card_name text, set_code text, set_name text,
+  number text, version text, condition text, language text, foil boolean, price numeric, quantity int,
+  seller_username text, seller_country text)
+language sql stable set search_path = public as $$
+  select l.id, l.seller_id, l.game, l.card_key, l.card_name, l.set_code, l.set_name, l.number, l.version, l.condition,
+         l.language, l.foil, l.price, l.quantity, p.username, p.country
+  from public.listings l join public.profiles p on p.id = l.seller_id
+  where l.game = p_game and l.card_name = any (p_names[1:300]) and l.status = 'active' and l.quantity > 0
+  order by l.price, l.id
+  limit 5000;
+$$;
+grant execute on function public.offers_for_names(text, text[]) to anon, authenticated;
