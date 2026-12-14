@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 CACHE = os.path.join(ROOT, ".cache", "img")
 W, H, COLS, PER_SHEET, QUALITY = 160, 223, 10, 60, 70
-UA = {"User-Agent": "BinderhouseCatalogue/0.1"}
+UA = {"User-Agent": "BinderhubCatalogue/0.1"}
 URL = {
     "magic": lambda i: f"https://cards.scryfall.io/normal/front/{i[0]}/{i[1]}/{i}.jpg",
     "pokemon": lambda i: i if i.startswith("http") else f"https://images.pokemontcg.io/{i}",

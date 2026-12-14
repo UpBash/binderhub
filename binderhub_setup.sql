@@ -1,7 +1,7 @@
--- Binderhouse: full database setup. Paste all of this into Supabase SQL Editor -> New query -> Run. Safe to run again.
--- Binderhouse database schema for Supabase.
+-- Binderhub: full database setup. Paste all of this into Supabase SQL Editor -> New query -> Run. Safe to run again.
+-- Binderhub database schema for Supabase.
 -- Run once in the Supabase dashboard: SQL Editor -> New query -> paste -> Run.
--- Safe to run again: it drops and recreates only Binderhouse's own functions and policies.
+-- Safe to run again: it drops and recreates only Binderhub's own functions and policies.
 
 -- ---------- access for the site's roles ----------
 -- Older Supabase projects gave the API roles every right on new tables in "public" by default; newer ones
@@ -628,7 +628,7 @@ create trigger orders_notify after insert or update of status on public.orders
 
 -- =====================================================================
 -- Card payments with Stripe Connect (separate charges and transfers)
--- The buyer pays Binderhouse at checkout; the money is held until the buyer confirms the cards arrived
+-- The buyer pays Binderhub at checkout; the money is held until the buyer confirms the cards arrived
 -- (or 14 days after shipping), then the seller's share is transferred. Cancelling a paid order refunds it.
 -- The Edge Function in supabase/functions/pay talks to Stripe and calls the pay_* functions below.
 -- =====================================================================

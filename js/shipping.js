@@ -1,4 +1,4 @@
-/* Binderhouse shipping quotes.
+/* Binderhub shipping quotes.
    quote(data, seller, to, cards, value) picks the cheapest way a seller can send `cards` cards worth `value` euros
    to country `to`, from the postal presets in data/shipping.json and the seller's own settings.
    The database has the same rules in public.ship_quote (supabase/schema.sql); tools/shipcheck.mjs compares them.

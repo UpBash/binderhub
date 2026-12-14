@@ -1,4 +1,4 @@
-# Binderhouse seller hub (prototype)
+# Binderhub (prototype)
 
 A trading card seller hub with the full catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece.
 
@@ -86,7 +86,7 @@ requests a minute, and can be revoked at any time. Third-party tools are allowed
 - `supabase/functions/api/`: the API, a Supabase Edge Function. `handler.ts` checks the key, its scope and the rate
   limit, then calls one `api_*` database function. Only the function's own database connection can run those.
 - Base address: `https://<your-project>.supabase.co/functions/v1/api/v1` (set `apiUrl` in `config.js` if you put it
-  behind your own domain, for example `https://api.binderhouse.com/v1`).
+  behind your own domain, for example `https://api.binderhub.eu/v1`).
 
 Deploy (needs the Supabase CLI and your project ref):
 
@@ -96,7 +96,7 @@ supabase link --project-ref <your-project-ref>
 supabase functions deploy api --no-verify-jwt
 ```
 
-`--no-verify-jwt` is needed because callers send Binderhouse API keys, not Supabase sign-in tokens.
+`--no-verify-jwt` is needed because callers send Binderhub API keys, not Supabase sign-in tokens.
 The endpoint list and examples are on the Seller API page.
 
 ## Cart and “Buy a deck”
@@ -158,7 +158,7 @@ Both need nothing extra: they come with `supabase/schema.sql`.
 
 ## Payments (Stripe Connect)
 
-Buyers pay by card at checkout. Binderhouse holds the money until the buyer presses “I received it” (or 14 days after
+Buyers pay by card at checkout. Binderhub holds the money until the buyer presses “I received it” (or 14 days after
 the order was marked shipped), then sends the seller's share to the seller's bank. Cancelling a paid order before it
 ships refunds the buyer. A playset from several sellers is paid in one checkout.
 
@@ -172,7 +172,7 @@ How it works (Stripe's “separate charges and transfers”):
 4. Sellers connect a Stripe Express account under Account → Payouts. Their listings can't be paid for until Stripe has
    switched on their payouts.
 
-Binderhouse keeps `PLATFORM_FEE_PERCENT` of each sale (default 3). Stripe's own card fee is charged to Binderhouse,
+Binderhub keeps `PLATFORM_FEE_PERCENT` of each sale (default 3). Stripe's own card fee is charged to Binderhub,
 so set the fee above it.
 
 Set up:

@@ -1,4 +1,4 @@
-// Binderhouse payments: the HTTP layer between the website, Stripe and the database.
+// Binderhub payments: the HTTP layer between the website, Stripe and the database.
 //
 // Money flow (Stripe Connect, "separate charges and transfers"):
 //   1. POST /checkout   the buyer's cards are reserved (pay_reserve) and a Stripe Checkout page is opened.

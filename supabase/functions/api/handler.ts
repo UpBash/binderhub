@@ -1,4 +1,4 @@
-// Binderhouse seller API: the HTTP layer.
+// Binderhub seller API: the HTTP layer.
 // Every request: read the key, check it and count it (api_authenticate), check the key's scope for the
 // route, then call one api_* database function for the key's owner. The database holds all the rules.
 

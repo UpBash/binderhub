@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data")
-UA = {"User-Agent": "BinderhouseCatalogue/0.1", "Accept": "application/json"}
+UA = {"User-Agent": "BinderhubCatalogue/0.1", "Accept": "application/json"}
 TODAY = datetime.date.today().isoformat()
 
 

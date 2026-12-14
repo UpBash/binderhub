@@ -1,4 +1,4 @@
-/* Binderhouse accounts backend.
+/* Binderhub accounts backend.
    One interface, two implementations:
    - Supabase, when config.js has a project URL and public key: real accounts and shared data.
    - Demo, otherwise: the same features, stored only in this browser, for trying the site. */

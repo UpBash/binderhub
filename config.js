@@ -1,4 +1,4 @@
-/* Connect Binderhouse to its Supabase project.
+/* Connect Binderhub to its Supabase project.
    Supabase dashboard -> Project Settings -> API: copy the Project URL and the anon public key here.
    The anon key is meant to be public: the database's row level security rules protect the data.
    Leave both empty to run in demo mode, where accounts are kept in each visitor's browser only. */
