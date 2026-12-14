@@ -47,13 +47,13 @@ Serve the folder over HTTP (`python3 -m http.server`) because the app fetches `d
 
 ### Hosting
 
-The site is published by GitHub Pages from the `main` branch (`.github/workflows/pages.yml`) at https://binderhub.eu. The `CNAME` file holds the domain. DNS at the registrar: four `A` records for `@` (185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153) and a `CNAME` record for `www` pointing to `nikolasrenaki-create.github.io`.
+The site is published by GitHub Pages from the `main` branch (`.github/workflows/pages.yml`) at https://www.binderhub.eu (the bare https://binderhub.eu redirects there). The `CNAME` file holds the domain; with Actions publishing, the one that counts is Settings → Pages → Custom domain. DNS at the registrar: four `A` records for `@` (185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153) and a `CNAME` record for `www` pointing to `nikolasrenaki-create.github.io`.
 
 ### Connect Supabase
 
 1. Create a free project at supabase.com.
 2. SQL Editor → New query → paste `supabase/schema.sql` → Run.
-3. Authentication → URL Configuration: set Site URL to the site's address (this site: `https://binderhub.eu`)
+3. Authentication → URL Configuration: set Site URL to the site's address (this site: `https://www.binderhub.eu`, and add both `https://www.binderhub.eu/**` and `https://binderhub.eu/**` to Redirect URLs)
    and add it under Redirect URLs, so confirmation and password reset emails link back to the site.
 4. Project Settings → API: copy the Project URL and the anon public key into `config.js`.
 
