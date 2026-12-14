@@ -27,3 +27,24 @@ python3 tools/build_catalogue.py --offline  # rebuild from the .cache downloads
 Card images are linked from each source's image host. Before launch, cache images on our own storage
 (YGOPRODeck asks apps not to hotlink) and check each source's terms for commercial use.
 Serve the folder over HTTP (`python3 -m http.server`) because the app fetches `data/` files.
+
+## Accounts: sign up, buy, sell, wishlist
+
+- `js/backend.js`: one interface for accounts, listings, wishlist and orders, with two implementations.
+  With `config.js` filled in it uses Supabase; with it empty it runs in **demo mode**, keeping everything in the visitor's browser.
+- `config.js`: the Supabase project URL and anon public key. The anon key is meant to be public; row level security protects the data.
+- `vendor/supabase.js`: supabase-js 2.120.0 (MIT), bundled so the site needs no CDN. It loads only when Supabase is configured.
+- `supabase/schema.sql`: tables (`profiles`, `listings`, `wishlist`, `orders`), row level security, and the two functions
+  that change orders: `buy_listing` (checks and takes stock in one locked step) and `set_order_status`
+  (seller ships, buyer confirms receipt, either cancels before shipping, which returns the stock).
+
+### Connect Supabase
+
+1. Create a free project at supabase.com.
+2. SQL Editor → New query → paste `supabase/schema.sql` → Run.
+3. Authentication → URL Configuration: set Site URL to the site's address (for example `https://binderhouse.com`)
+   and add it under Redirect URLs, so confirmation and password reset emails link back to the site.
+4. Project Settings → API: copy the Project URL and the anon public key into `config.js`.
+
+Orders are placed without payment for now: the buyer and seller arrange it. Card payments (for example Stripe Connect)
+are the next step before real trading.
