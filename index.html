@@ -158,6 +158,22 @@ textarea.plain{min-height:80px;font:inherit}
 .soc.fb{background:#1877f2;border-color:#1877f2;color:#fff}.soc.fb:hover{background:#166fe5}
 .or{display:flex;align-items:center;gap:12px;color:var(--mut);font-size:13px;margin:18px 0 0}.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--ln)}
 @media(max-width:480px){.acct{max-width:90px;padding:6px 10px!important}}
+.bellw{position:relative;display:flex}
+.bell{min-height:40px;width:40px;padding:0;border-radius:99px;background:none;color:var(--mut);display:grid;place-items:center;position:relative}
+.bell:hover,.bell[aria-expanded=true]{background:var(--soft);color:var(--ink)}
+.bell svg{width:20px;height:20px}
+.bell b{position:absolute;top:3px;right:2px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--red);color:#fff;font-size:11px;line-height:17px;text-align:center}
+.notes{position:absolute;right:0;top:calc(100% + 6px);width:min(360px,calc(100vw - 24px));max-height:70vh;overflow:auto;background:var(--bg);border:1px solid var(--ln);border-radius:12px;box-shadow:0 10px 30px #0002;z-index:30;padding:6px}
+.notes .nh{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 8px}
+.notes button.ni{display:block;width:100%;text-align:left;background:none;min-height:0;padding:10px;border-radius:8px;font-weight:400}
+.notes button.ni:hover{background:var(--soft)}
+.notes .ni.new b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:99px;background:var(--red);margin-right:6px;vertical-align:1px}
+@media(max-width:700px){.top .row{position:relative}.bellw{position:static}.notes{left:8px;right:8px;width:auto;top:calc(100% - 4px)}}
+.rate{font-size:12px;font-weight:600;white-space:nowrap}
+.stars{display:flex;gap:4px;margin:8px 0}
+.stars button{min-height:44px;width:44px;padding:0;font-size:24px;background:var(--soft);color:var(--mut)}
+.stars button.on{color:#e0a100}
+.rv{border-top:1px solid var(--ln);padding:12px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -167,7 +183,7 @@ textarea.plain{min-height:80px;font:inherit}
 <a class="logo" href="#cards" aria-label="Binderhouse"><i></i><span>Binderhouse</span></a>
 <div id="games" class="seg" role="group" aria-label="Card game"></div>
 <nav id="nav"><a href="#cards">Cards</a><a href="#stock">Stock</a><a href="#orders">Orders</a>
-<details class="more" id="more2"><summary>More</summary><div><a href="#import">Import CSV</a><a href="#pricing">Repricing</a><a href="#api">Seller API</a><a href="#fees">Fees</a></div></details><a href="#account" class="acct" id="acct">Sign in</a></nav>
+<details class="more" id="more2"><summary>More</summary><div><a href="#import">Import CSV</a><a href="#pricing">Repricing</a><a href="#api">Seller API</a><a href="#fees">Fees</a></div></details><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
 </div></header>
 <main>
 <section id="v-cards">
@@ -226,7 +242,7 @@ textarea.plain{min-height:80px;font:inherit}
 <div id="acIn" class="hide">
 <h1 id="acName"></h1>
 <div class="ctl" id="acMeta"></div>
-<nav class="tabs" id="acTabs" aria-label="Account"><a href="#account/purchases">Purchases</a><a href="#account/listings">Listings</a><a href="#account/wishlist">Wishlist</a><a href="#account/settings">Settings</a></nav>
+<nav class="tabs" id="acTabs" aria-label="Account"><a href="#account/purchases">Purchases</a><a href="#account/listings">Listings</a><a href="#account/wishlist">Wishlist</a><a href="#account/payouts" id="payTab" class="hide">Payouts</a><a href="#account/settings">Settings</a></nav>
 <div id="acBody"></div>
 </div>
 </section>
@@ -313,6 +329,11 @@ textarea.plain{min-height:80px;font:inherit}
 </main>
 
 <div class="dlg hide" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dName"><div class="dbox" id="dbox"></div></div>
+<div class="dlg hide" id="sellerDlg" style="z-index:45" role="dialog" aria-modal="true" aria-labelledby="sellerT"><div class="dbox sheet"><div class="dh"><h2 id="sellerT">Seller</h2><button class="sm" id="sellerClose">Close</button></div><div id="sellerBody"></div></div></div>
+<div class="dlg hide" id="rateDlg" style="z-index:45" role="dialog" aria-modal="true" aria-labelledby="rateT"><form class="dbox sheet" id="rateF"><div class="dh"><h2 id="rateT">Rate the seller</h2><button class="sm" type="button" id="rateClose">Close</button></div>
+<p class="st" id="rateWhat"></p><div class="stars" id="rateStars" role="radiogroup" aria-label="Stars"><button type="button" role="radio" aria-checked="false" data-star="1" aria-label="1 star">★</button><button type="button" role="radio" aria-checked="false" data-star="2" aria-label="2 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="3" aria-label="3 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="4" aria-label="4 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="5" aria-label="5 stars">★</button></div>
+<label for="rateC">Comment (optional)</label><textarea id="rateC" class="plain" maxlength="500" placeholder="Packing, speed, condition as described…"></textarea>
+<p class="msg" id="rateMsg" role="status"></p><div class="bar" style="margin-top:12px"><button class="pri" type="submit">Save rating</button></div></form></div>
 <div class="dlg hide" id="deckDlg" role="dialog" aria-modal="true" aria-labelledby="deckT"><div class="dbox sheet"><div class="dh"><h2 id="deckT">Decks</h2><button class="sm" id="deckClose">Close</button></div>
 <input type="search" id="dq" placeholder="Find a deck or engine" aria-label="Find a deck" style="width:100%;margin-top:12px"><div class="slist" id="dlist"></div></div></div>
 <div class="dlg hide" id="setsDlg" role="dialog" aria-modal="true" aria-labelledby="setsT"><div class="dbox sheet"><div class="dh"><h2 id="setsT">Sets</h2><button class="sm" id="setsClose">Close</button></div>
@@ -566,6 +587,7 @@ function openCard(g,i){
 <div><label for="aPrice">Price (€)</label><input id="aPrice" type="number" step="0.01" min="0" value="${(refEUR(d,c[6])??'')}"></div>
 <div><label class="chk" style="min-height:44px;margin:0"><input type="checkbox" id="aFoil"> Foil</label></div>
 </div>
+${BH.payments&&PROFILE&&!PROFILE.payouts_enabled?'<p class="note">Buyers pay by card. <a href="#account/payouts" id="pSetup">Set up payouts</a> so they can buy your listings.</p>':''}
 <div class="bar" style="margin-top:10px"><button class="pri" id="aSell">List for sale</button><button id="aSellSet">List a playset (${PLAY[g]}×)</button><button id="aAdd">Add to stock only</button></div>
 ${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD reference at your rate of ${(+S.fx).toFixed(2)}. Change the rate under Repricing.</p>`:''}
 </div></div>
@@ -592,6 +614,7 @@ ${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD refe
       .then(()=>{toast(`Listed ${qty}× ${c[0]} at ${eur(price)}`,false);loadOffers()}).catch(e=>toast(e.message,false)).finally(()=>{b.disabled=false});
   };
   $('#dWish').onclick=()=>toggleWish(g,i);
+  if($('#pSetup'))$('#pSetup').onclick=()=>closeCard();
   $('#aSellSet').onclick=()=>{$('#aQty').value=PLAY[g];$('#aSell').click()};
   $$('#dbox [data-deck]').forEach(b=>b.onclick=()=>{const t=+b.dataset.deck;closeCard();location.hash='cards';if(g!==G){G=g;try{localStorage.setItem('bh-g',G)}catch(e){}renderGames();openGame()}setDeck(t)});
   setWishBtn();loadOffers();
@@ -700,7 +723,7 @@ function renderOrders(){
   if(!ME){$('#pick').classList.add('hide');$('#board').innerHTML=`<div class="empty" style="grid-column:1/-1"><h3>Sign in to see your orders</h3><p style="margin:0 auto 16px">When someone buys a card you listed, the order shows here.</p><button class="pri" data-auth="signin">Sign in</button></div>`;kpis();return}
   if(!SALES.length){$('#board').innerHTML=`<div class="empty" style="grid-column:1/-1"><h3>No orders yet</h3>When someone buys one of your listings, it appears here to ship. Put cards up for sale from any card's window or from <a href="#stock">Stock</a>.</div>`;kpis();return}
   $('#board').innerHTML=COLS.map(([k,t])=>{const os=SALES.filter(o=>o.status===k);
-    return `<div><div class="colh"><h3>${t}</h3><span>${os.length}</span></div>${os.slice(0,100).map(o=>`<div class="ocard" data-o="${o.id}"><div class="dh"><b>${o.quantity}× <button class="lk" data-card="${esc(o.game)}|${esc(o.card_key)}">${esc(o.card_name)}</button></b><b>${eur(o.total)}</b></div><div class="st">${cardLine(o)}</div><div style="margin-top:4px">${vers(o)}</div><div class="st" style="margin-top:4px">#${o.id} · ${when(o.created_at)} · buyer ${esc(o.buyer?.username||'—')}${o.buyer?.country?' ('+esc(o.buyer.country)+')':''}</div>${k==='placed'?`<div class="bar"><button class="sm pri" data-os="shipped">Mark shipped</button><button class="sm" data-os="cancelled">Cancel</button></div>`:''}</div>`).join('')}</div>`}).join('');
+    return `<div><div class="colh"><h3>${t}</h3><span>${os.length}</span></div>${os.slice(0,100).map(o=>`<div class="ocard" data-o="${o.id}"><div class="dh"><b>${o.quantity}× <button class="lk" data-card="${esc(o.game)}|${esc(o.card_key)}">${esc(o.card_name)}</button></b><b>${eur(o.total)}</b></div><div class="st">${cardLine(o)}</div><div style="margin-top:4px">${vers(o)}</div><div class="st" style="margin-top:4px">#${o.id} · ${when(o.created_at)} · buyer ${esc(o.buyer?.username||'—')}${o.buyer?.country?' ('+esc(o.buyer.country)+')':''}</div>${PAYOUT[o.payout]?`<div class="st">${PAYOUT[o.payout]}</div>`:''}${k==='placed'?`<div class="bar"><button class="sm pri" data-os="shipped">Mark shipped</button><button class="sm" data-os="cancelled">Cancel</button></div>`:''}</div>`).join('')}</div>`}).join('');
   kpis();
 }
 $('#pickBtn').onclick=()=>{const m={};SALES.filter(o=>o.status==='placed').forEach(o=>{const k=o.game+o.set_code+' '+o.number+o.condition+o.foil;m[k]=m[k]||{...o,q:0};m[k].q+=o.quantity});
@@ -829,7 +852,7 @@ function renderFees(){
 ['#fPrice','#fShip','#fPost','#fComm','#fPay'].forEach(s=>$(s).addEventListener('input',renderFees));
 
 /* ---------- accounts ---------- */
-let ME=null,PROFILE=null,WISH=new Map(),SALES=[],afterAuth=null,acTab='purchases',acTok=0;
+let ME=null,PROFILE=null,WISH=new Map(),SALES=[],afterAuth=null,acTab='purchases',acTok=0,acRefresh=0;
 const cardRow=(g,d,i)=>{const c=d.cards[i],s=d.sets[c[1]];return {game:g,card_key:ck(d,i),card_name:c[0],set_code:s[0],set_name:s[1],number:c[2],version:c[4]||null}};
 function needAuth(why,then){if(ME)return true;afterAuth=then||null;openAuth('signin',why);return false}
 let rP=null;
@@ -840,10 +863,50 @@ function refreshMe(){return rP||(rP=(async()=>{
 })().finally(()=>{rP=null;renderMe()}))}
 function renderMe(){
   ME=BH.user();const a=$('#acct');a.textContent=ME?(PROFILE?PROFILE.username:'Account'):'Sign in';
+  $('#bellw').classList.toggle('hide',!ME);$('#payTab').classList.toggle('hide',!BH.payments);if(ME)pollNotes();else{clearTimeout(nT);NOTES=[];paintBell();closeNotes()}
   renderOrders();renderKeys();if(curView()==='account')renderAccount();if(dc){setWishBtn();loadOffers()}
 }
 BH.init((ev,u,changed)=>{ME=u;if(ev==='PASSWORD_RECOVERY')openAuth('newpass');if(changed)refreshMe();else renderMe()})
   .then(u=>{ME=u;return refreshMe()}).then(afterOAuth).catch(e=>{console.warn(e);renderMe()});
+
+/* notifications: wishlist matches and order news, checked every minute while the page is open */
+let NOTES=[],nT=0;
+function paintBell(){const n=NOTES.filter(x=>!x.read_at).length,b=$('#bellN');b.textContent=n>9?'9+':n;b.classList.toggle('hide',!n);$('#bell').setAttribute('aria-label',n?`Notifications, ${n} new`:'Notifications')}
+async function pollNotes(){clearTimeout(nT);if(!BH.user())return;
+  if(document.visibilityState!=='hidden'){try{NOTES=await BH.notifications();paintBell();if(!$('#notes').classList.contains('hide'))paintNotes()}catch(e){}}
+  nT=setTimeout(pollNotes,60e3)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ME)pollNotes()});
+function paintNotes(){$('#notes').innerHTML=`<div class="nh"><b>Notifications</b>${NOTES.length?'<button class="sm" id="nClear">Clear all</button>':''}</div>`+(NOTES.length?NOTES.map(n=>`<button class="ni${n.read_at?'':' new'}" data-nl="${esc(n.link||'')}"><b>${esc(n.title)}</b>${n.body?`<div class="st">${esc(n.body)}</div>`:''}<div class="st">${ago(n.created_at)}</div></button>`).join(''):`<p class="st" style="padding:0 8px 8px;margin:0">Nothing yet. You will hear here when a card on your wishlist goes on sale, and when your orders move.</p>`)}
+function closeNotes(){$('#notes').classList.add('hide');$('#bell').setAttribute('aria-expanded','false')}
+$('#bell').onclick=async e=>{e.stopPropagation();const box=$('#notes');if(!box.classList.contains('hide')){closeNotes();return}
+  paintNotes();box.classList.remove('hide');$('#bell').setAttribute('aria-expanded','true');
+  if(NOTES.some(n=>!n.read_at)){try{await BH.markRead();const t=new Date().toISOString();NOTES.forEach(n=>n.read_at=n.read_at||t);paintBell()}catch(x){}}};
+$('#notes').addEventListener('click',async e=>{e.stopPropagation();
+  if(e.target.closest('#nClear')){try{await BH.clearNotifications();NOTES=[];paintBell();paintNotes()}catch(x){toast(x.message,false)}return}
+  const b=e.target.closest('[data-nl]');if(!b)return;closeNotes();const l=b.dataset.nl;
+  if(l.startsWith('card:'))openByKey(l.slice(5));else if(l){if(dc)closeCard();location.hash=l}});
+document.addEventListener('click',e=>{if(!e.target.closest('#bellw'))closeNotes()});
+
+/* seller ratings */
+const rateChip=x=>x&&x.ratings?`<span class="rate">★ ${x.rating.toFixed(1)} <span class="st">(${x.ratings})</span></span>`:`<span class="rate st">${x&&x.sales?x.sales+' sale'+(x.sales>1?'s':''):'New seller'}</span>`;
+const sellerDlg=$('#sellerDlg'),closeSeller=()=>sellerDlg.classList.add('hide');
+async function openSeller(id){const box=$('#sellerBody');$('#sellerT').textContent='Seller';box.innerHTML='<p class="st">Loading…</p>';sellerDlg.classList.remove('hide');$('#sellerClose').focus();
+  try{const [p,st,rv]=await Promise.all([BH.sellerProfile(id),BH.sellerStats([id]),BH.sellerReviews(id)]),x=st[id]||{};
+    $('#sellerT').textContent=p.username;
+    box.innerHTML=`<p class="st">${[p.country,'Member since '+new Date(p.created_at).toLocaleDateString('en-GB',{month:'long',year:'numeric'})].filter(Boolean).map(esc).join(' · ')}</p>${p.bio?`<p>${esc(p.bio)}</p>`:''}
+<div class="kpis"><div><small>Rating</small><strong>${x.ratings?'★ '+x.rating.toFixed(1):'—'}</strong></div><div><small>Ratings</small><strong>${x.ratings||0}</strong></div><div><small>Completed sales</small><strong>${x.sales||0}</strong></div></div>
+${rv.length?rv.map(r=>`<div class="rv"><div><b>${'★'.repeat(r.stars)}</b><span class="st">${'★'.repeat(5-r.stars)}</span> <span class="st">${esc(r.buyer?.username||'—')} · ${when(r.created_at)}${r.card_name?' · '+esc(r.card_name):''}</span></div>${r.comment?`<div style="margin-top:4px">${esc(r.comment)}</div>`:''}</div>`).join(''):'<p class="st">No ratings yet. Buyers rate a seller once their cards arrive.</p>'}`}
+  catch(e){box.innerHTML=`<p class="dn">${esc(e.message)}</p>`}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-seller]');if(b){e.preventDefault();openSeller(b.dataset.seller)}});
+$('#sellerClose').onclick=closeSeller;sellerDlg.addEventListener('click',e=>{if(e.target===sellerDlg)closeSeller()});
+let RATE=null,PURCH=[];
+function paintStars(){$$('#rateStars button').forEach(b=>{const n=+b.dataset.star;b.classList.toggle('on',n<=RATE.stars);b.setAttribute('aria-checked',n===RATE.stars)})}
+function openRate(o){RATE={id:o.id,stars:o.review?.stars||0};$('#rateWhat').textContent=`${o.quantity}× ${o.card_name} from ${o.seller?.username||'the seller'}`;$('#rateC').value=o.review?.comment||'';$('#rateMsg').textContent='';paintStars();$('#rateDlg').classList.remove('hide');$('#rateStars button').focus()}
+const closeRate=()=>{$('#rateDlg').classList.add('hide');RATE=null};
+$('#rateStars').onclick=e=>{const b=e.target.closest('[data-star]');if(b&&RATE){RATE.stars=+b.dataset.star;paintStars();$('#rateMsg').textContent=''}};
+$('#rateClose').onclick=closeRate;$('#rateDlg').addEventListener('click',e=>{if(e.target.id==='rateDlg')closeRate()});
+$('#rateF').onsubmit=async e=>{e.preventDefault();const m=$('#rateMsg');m.className='msg';if(!RATE.stars){m.textContent='Choose 1 to 5 stars';return}
+  try{await BH.leaveReview(RATE.id,RATE.stars,$('#rateC').value.trim());closeRate();toast('Thanks, your rating is saved',false);renderAccount()}catch(err){m.textContent=err.message}};
 
 /* sign in, sign up, reset */
 let aMode='signin';
@@ -908,11 +971,12 @@ async function loadOffers(){
   if(!dc)return;const {g,i}=dc,box=$('#offers');if(!box)return;
   try{
     const ls=await BH.cardListings(g,ck(CAT[g],i));if(!dc||dc.g!==g||dc.i!==i)return;
+    const st=ls.length?await BH.sellerStats(ls.map(l=>l.seller_id)).catch(()=>({})):{};if(!dc||dc.g!==g||dc.i!==i)return;
     const N=PLAY[g],plan=[];let need=N,tot=0;
     for(const l of ls){if(!need)break;if(ME&&l.seller_id===ME.id)continue;const q=Math.min(need,l.quantity);plan.push([l.id,q,+l.price]);need-=q;tot+=q*l.price}
     PLAN=need?null:plan;
     const setBar=PLAN?`<div class="bar" style="margin:0 0 10px"><button class="pri" id="buySet" data-total="${tot.toFixed(2)}">Buy a playset · ${N}× for ${eur(tot)}</button><span class="st">${PLAN.length===1?'from one seller':`cheapest copies from ${PLAN.length} sellers`}</span></div>`:'';
-    box.innerHTML=ls.length?setBar+`<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Condition</th><th class="num">Available</th><th class="num">Price</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr data-l="${l.id}"><td><b>${esc(l.seller?.username||'—')}</b>${l.seller?.country?` <span class="st">${esc(l.seller.country)}</span>`:''}</td><td>${vers(l)}</td><td class="num">${l.quantity}</td><td class="num"><b>${eur(l.price)}</b></td><td>${ME&&l.seller_id===ME.id?'<span class="st">Your listing</span>':`<span class="buy">${l.quantity>1?`<input class="ed q" type="number" min="1" max="${l.quantity}" value="1" aria-label="Quantity to buy">`:''}<button class="sm pri" data-buy="${l.id}" data-p="${l.price}">Buy</button></span>`}</td></tr>`).join('')}</tbody></table></div>`
+    box.innerHTML=ls.length?setBar+`<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Condition</th><th class="num">Available</th><th class="num">Price</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr data-l="${l.id}"><td><button class="lk" data-seller="${esc(l.seller_id)}"><b>${esc(l.seller?.username||'—')}</b></button>${l.seller?.country?` <span class="st">${esc(l.seller.country)}</span>`:''}<div>${rateChip(st[l.seller_id])}</div></td><td>${vers(l)}</td><td class="num">${l.quantity}</td><td class="num"><b>${eur(l.price)}</b></td><td>${ME&&l.seller_id===ME.id?'<span class="st">Your listing</span>':`<span class="buy">${l.quantity>1?`<input class="ed q" type="number" min="1" max="${l.quantity}" value="1" aria-label="Quantity to buy">`:''}<button class="sm pri" data-buy="${l.id}" data-p="${l.price}">Buy</button></span>`}</td></tr>`).join('')}</tbody></table></div>`
       :`<p class="st">Nobody is selling this printing yet. Add it to your wishlist to find it later.</p>`;
   }catch(e){box.innerHTML=`<p class="dn">${esc(e.message)}</p>`}
 }
@@ -920,7 +984,9 @@ $('#dbox').addEventListener('click',async e=>{
   const s=e.target.closest('#buySet');if(!s||!dc||!PLAN)return;const {g,i}=dc,N=PLAY[g];
   if(!needAuth('Sign in to buy cards.',()=>{if(dc&&dc.g===g&&dc.i===i)loadOffers()}))return;
   if(!s.dataset.c){s.dataset.c=1;s.textContent=`Confirm ${N}× for ${eur(+s.dataset.total)}`;setTimeout(()=>{if(s.isConnected){delete s.dataset.c;s.textContent=`Buy a playset · ${N}× for ${eur(+s.dataset.total)}`}},5000);return}
-  s.disabled=true;let got=0,err='';
+  s.disabled=true;
+  if(BH.payments){try{const r=await BH.checkout(PLAN.map(([id,q])=>({listing_id:id,qty:q})));toast('Opening secure checkout…',false);location.href=r.url}catch(x){toast(x.message,false);loadOffers()}return}
+  let got=0,err='';
   for(const [id,q] of PLAN){try{await BH.buy(id,q);got+=q}catch(x){err=x.message;break}}
   toast(got===N?`Bought a playset: ${N}× ${CAT[g].cards[i][0]}. See Account → Purchases`:`Bought ${got} of ${N}: ${err}. Check the offers and try again`,false);
   loadOffers();
@@ -931,6 +997,7 @@ $('#dbox').addEventListener('click',async e=>{
   const qi=b.parentElement.querySelector('input'),qty=Math.max(1,Math.round(+(qi?qi.value:1)||1)),total=+b.dataset.p*qty;
   if(!b.dataset.c){b.dataset.c=1;b.textContent=`Confirm ${eur(total)}`;setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Buy'}},5000);return}
   b.disabled=true;
+  if(BH.payments){try{const r=await BH.checkout([{listing_id:+b.dataset.buy,qty}]);toast('Opening secure checkout…',false);location.href=r.url}catch(x){toast(x.message,false);loadOffers()}return}
   try{const o=await BH.buy(+b.dataset.buy,qty);toast(`Bought ${o.quantity}× ${o.card_name}. See Account → Purchases`,false)}
   catch(err){toast(err.message,false)}
   loadOffers();
@@ -949,15 +1016,17 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-os]');if(!b)return;const id=+b.closest('[data-o]').dataset.o,st=b.dataset.os;
   if(st==='cancelled'&&!b.dataset.c){b.dataset.c=1;b.textContent='Confirm cancel';return}
   b.disabled=true;
-  try{await BH.setStatus(id,st);toast({shipped:'Marked as shipped',received:'Marked as received',cancelled:'Order cancelled'}[st],false)}catch(err){toast(err.message,false)}
+  try{const o=await BH.setStatus(id,st);toast({shipped:'Marked as shipped',received:'Marked as received',cancelled:o&&o.payout==='refunding'?'Order cancelled. The buyer is refunded':'Order cancelled'}[st],false);if(BH.payments&&st!=='shipped')BH.runJobs()}catch(err){toast(err.message,false)}
   SALES=await BH.sales().catch(()=>SALES);renderOrders();if(curView()==='account')renderAccount();
 });
 /* open a card from anywhere by game and key */
-document.addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(!b)return;const [g,...k]=b.dataset.card.split('|'),key=k.join('|');
-  loadGame(g).then(d=>{const i=ensureIdx(d).byKey.get(key);if(i!=null)openCard(g,i);else toast('This printing is no longer in the catalogue',false)})});
+function openByKey(gk){const [g,...k]=gk.split('|'),key=k.join('|');if(!GAMES.some(x=>x[0]===g))return;
+  loadGame(g).then(d=>{const i=ensureIdx(d).byKey.get(key);if(i!=null)openCard(g,i);else toast('This printing is no longer in the catalogue',false)})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(b)openByKey(b.dataset.card)});
 
 /* account page */
-const OST={placed:['Waiting for seller',''],shipped:['On its way',''],received:['Received','up'],cancelled:['Cancelled','st']};
+const OST={awaiting_payment:['Awaiting payment','st'],placed:['Waiting for seller',''],shipped:['On its way',''],received:['Received','up'],cancelled:['Cancelled','st']};
+const PAYOUT={held:'Paid · held until delivery',transferring:'Payout on its way',transferred:'Paid out',refunding:'Refund on its way',refunded:'Refunded',failed:'Payment problem: we are looking into it'};
 const cardCell=o=>`<button class="lk" data-card="${esc(o.game)}|${esc(o.card_key)}">${esc(o.card_name)}</button><div class="st">${cardLine(o)}</div>`;
 const setMeta=()=>$('#acMeta').textContent=[PROFILE?.country,PROFILE?.created_at&&'Member since '+new Date(PROFILE.created_at).toLocaleDateString('en-GB',{month:'long',year:'numeric'}),BH.mode==='demo'&&'Demo account'].filter(Boolean).join(' · ');
 async function renderAccount(){
@@ -970,8 +1039,13 @@ async function renderAccount(){
   const put=h=>{if(tok===acTok)body.innerHTML=h};
   try{
     if(tab==='purchases'){
-      const os=await BH.purchases();
-      put(os.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th>Seller</th><th class="num">Qty</th><th class="num">Total</th><th>Status</th><th></th></tr></thead><tbody>${os.map(o=>`<tr data-o="${o.id}"><td>${cardCell(o)}<div class="st">#${o.id} · ${when(o.created_at)}</div></td><td>${vers(o)}</td><td>${esc(o.seller?.username||'—')}</td><td class="num">${o.quantity}</td><td class="num"><b>${eur(o.total)}</b></td><td><span class="${OST[o.status][1]}">${OST[o.status][0]}</span></td><td>${o.status==='placed'?'<button class="sm" data-os="cancelled">Cancel</button>':o.status==='shipped'?'<button class="sm pri" data-os="received">I received it</button>':''}</td></tr>`).join('')}</tbody></table></div><p class="note">Payment is arranged with the seller for now; card payments at checkout come next.</p>`
+      const os=await BH.purchases();PURCH=os;
+      const open=o=>o.status==='awaiting_payment'&&o.payment&&o.payment.status==='open'&&/^https:\/\//.test(o.payment.checkout_url||'')&&new Date(o.payment.expires_at)>Date.now();
+      const act=o=>o.status==='placed'?'<button class="sm" data-os="cancelled">Cancel</button>':o.status==='shipped'?'<button class="sm pri" data-os="received">I received it</button>'
+        :o.status==='received'?(o.review?`<button class="sm" data-rate="${o.id}" aria-label="Edit your rating">${'★'.repeat(o.review.stars)} Edit</button>`:`<button class="sm pri" data-rate="${o.id}">Rate seller</button>`)
+        :open(o)?`<button class="sm pri" data-pay="${o.id}">Finish payment</button>`:'';
+      if(os.some(open)&&acRefresh<24)setTimeout(()=>{if(curView()==='account'&&acTab==='purchases'){acRefresh++;renderAccount()}},5000);
+      put(os.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th>Seller</th><th class="num">Qty</th><th class="num">Total</th><th>Status</th><th></th></tr></thead><tbody>${os.map(o=>`<tr data-o="${o.id}"><td>${cardCell(o)}<div class="st">#${o.id} · ${when(o.created_at)}</div></td><td>${vers(o)}</td><td><button class="lk" data-seller="${esc(o.seller_id)}">${esc(o.seller?.username||'—')}</button></td><td class="num">${o.quantity}</td><td class="num"><b>${eur(o.total)}</b></td><td><span class="${OST[o.status][1]}">${OST[o.status][0]}</span>${o.payout==='refunding'||o.payout==='refunded'?`<div class="st">${PAYOUT[o.payout]}</div>`:''}</td><td>${act(o)}</td></tr>`).join('')}</tbody></table></div><p class="note">${BH.payments?'You pay by card at checkout. The seller is paid when you press “I received it”, or 14 days after shipping. A cancelled paid order is refunded.':BH.mode==='demo'?'Demo mode: no money changes hands. Card payments start with the live site.':'Payment is arranged with the seller.'}</p>`
         :`<div class="empty"><h3>No purchases yet</h3>Open any card and buy from a seller under “For sale”.</div>`);
     }else if(tab==='listings'){
       const ls=await BH.myListings(),act=ls.filter(l=>l.quantity>0);
@@ -982,6 +1056,13 @@ async function renderAccount(){
       const ws=await BH.wishlist();WISH=new Map(ws.map(x=>[x.game+'|'+x.card_key,x]));const low=ws.length?await BH.lowest(ws):{};
       put(ws.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th class="num">Lowest offer</th><th class="num">Your max €</th><th></th></tr></thead><tbody>${ws.map(w=>{const lo=low[w.game+'|'+w.card_key];return `<tr data-wg="${esc(w.game)}" data-wk="${esc(w.card_key)}"><td>${cardCell(w)}${w.version?`<div><span class="tag v">${esc(w.version)}</span></div>`:''}</td><td class="num">${lo!=null?`<b>${eur(lo)}</b>${w.max_price&&lo<=w.max_price?'<br><span class="up">Within your price</span>':''}`:'<span class="st">No offers yet</span>'}</td><td class="num"><input class="ed" type="number" step="0.01" min="0" value="${w.max_price??''}" placeholder="Any" data-wf="max_price" aria-label="Your max price"></td><td><button class="sm" data-wrm="1">Remove</button></td></tr>`}).join('')}</tbody></table></div>`
         :`<div class="empty"><h3>Your wishlist is empty</h3>Open any card and press “♡ Wishlist”. You will see the lowest offer for each card here.</div>`);
+    }else if(tab==='payouts'){
+      const st=await BH.payoutStatus();if(PROFILE)PROFILE.payouts_enabled=st.payouts_enabled;
+      put(`<div style="max-width:600px"><h3>Get paid for your sales</h3>${st.payouts_enabled?`<p class="up">Payouts are on.</p><p>Buyers pay by card at checkout. Binderhouse holds the money until the buyer confirms the cards arrived, or 14 days after you mark the order shipped. Then your share goes to your bank through Stripe.</p><div class="bar"><button id="payGo">Change bank or details</button></div>`
+        :`<p>Connect a Stripe account so buyers can pay for your cards. Stripe checks who you are and keeps your bank details; Binderhouse never sees them.</p><div class="bar"><button class="pri" id="payGo">${st.connected?'Finish setting up payouts':'Set up payouts with Stripe'}</button></div>${st.connected?'<p class="note">Stripe still needs some details. If you just finished, it can take a minute: reload this page.</p>':''}`}
+<p class="note">Binderhouse keeps ${BH.feePercent}% of each sale. Shipping is between you and the buyer.</p></div>`);
+      if(tok!==acTok)return;
+      $('#payGo').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const r=await BH.connectPayouts();location.href=r.url}catch(err){toast(err.message,false);b.disabled=false}};
     }else{
       put(`<div class="two" style="margin-top:0"><form id="pf"><h3>Profile</h3>
 <label for="pUser">Username</label><input id="pUser" maxlength="20" value="${esc(PROFILE?.username||'')}" style="width:100%">
@@ -1006,6 +1087,8 @@ $('#acBody').addEventListener('change',async e=>{
     try{await BH.updateWish(tr.dataset.wg,tr.dataset.wk,{max_price:v>0?v:null});toast('Saved',false)}catch(err){toast(err.message,false)}renderAccount()}
 });
 $('#acBody').addEventListener('click',async e=>{
+  const rt=e.target.closest('[data-rate]');if(rt){const o=PURCH.find(x=>x.id===+rt.dataset.rate);if(o)openRate(o);return}
+  const pb=e.target.closest('[data-pay]');if(pb){const o=PURCH.find(x=>x.id===+pb.dataset.pay);if(o&&/^https:\/\//.test(o.payment?.checkout_url||''))location.href=o.payment.checkout_url;return}
   const rm=e.target.closest('[data-rm]');if(rm){try{await BH.removeListing(+rm.dataset.rm);toast('Listing removed',false)}catch(err){toast(err.message,false)}renderAccount();return}
   const wr=e.target.closest('[data-wrm]');if(wr){const tr=wr.closest('[data-wk]');try{await BH.removeWish(tr.dataset.wg,tr.dataset.wk);WISH.delete(tr.dataset.wg+'|'+tr.dataset.wk);toast('Removed from wishlist',false)}catch(err){toast(err.message,false)}renderAccount()}
 });
@@ -1014,12 +1097,12 @@ $('#acBody').addEventListener('click',async e=>{
 const VIEWS=['cards','stock','orders','account','import','pricing','api','fees'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
 function route(){const v=curView(),sub=location.hash.slice(1).split('/')[1];$('#acct').classList.toggle('on',v==='account');
-  if(v==='account'){acTab=['purchases','listings','wishlist','settings'].includes(sub)?sub:'purchases';renderAccount()}
+  if(v==='account'){acTab=['purchases','listings','wishlist','settings',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}
   if(v==='orders'&&ME)BH.sales().then(x=>{SALES=x;renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',['import','pricing','api','fees'].includes(v));$('#more2').open=false;
   if(v==='import'&&!$('#csv').value)loadGame(G).then(d=>{if(!$('#csv').value){$('#csv').value=sampleCSV(d);parseCSV()}})}
 addEventListener('hashchange',route);
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if(!$('#authDlg').classList.contains('hide')){closeAuth();return}if(!$('#deckDlg').classList.contains('hide')){$('#deckDlg').classList.add('hide');return}if(dc){closeCard();return}$('#setsDlg').classList.add('hide')}
+  if(e.key==='Escape'){if(!$('#notes').classList.contains('hide')){closeNotes();$('#bell').focus();return}if(!$('#rateDlg').classList.contains('hide')){closeRate();return}if(!sellerDlg.classList.contains('hide')){closeSeller();return}if(!$('#authDlg').classList.contains('hide')){closeAuth();return}if(!$('#deckDlg').classList.contains('hide')){$('#deckDlg').classList.add('hide');return}if(dc){closeCard();return}$('#setsDlg').classList.add('hide')}
   const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if(e.key==='/'&&!typing){e.preventDefault();const v=location.hash.slice(1);if(v==='stock')$('#q').focus();else{location.hash='cards';cq.focus()}}
   if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!typing){e.preventDefault();undo()}

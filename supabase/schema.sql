@@ -76,6 +76,52 @@ create table if not exists public.orders (
 create index if not exists orders_buyer on public.orders (buyer_id, created_at desc);
 create index if not exists orders_seller on public.orders (seller_id, created_at desc);
 
+-- ---------- payments: settings, columns and the job queue (functions are at the end) ----------
+create table if not exists public.app_settings (
+  id boolean primary key default true check (id),
+  payments_required boolean not null default false
+);
+insert into public.app_settings (id) values (true) on conflict do nothing;
+create table if not exists public.seller_accounts (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  stripe_account text unique not null,
+  created_at timestamptz not null default now()
+);
+alter table public.profiles add column if not exists payouts_enabled boolean not null default false;
+create table if not exists public.payments (
+  id bigint generated always as identity primary key,
+  buyer_id uuid not null references public.profiles (id),
+  status text not null default 'open' check (status in ('open', 'paid', 'expired')),
+  amount numeric(12, 2) not null,
+  stripe_session text unique,
+  checkout_url text,
+  payment_intent text,
+  charge text,
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  paid_at timestamptz
+);
+alter table public.orders add column if not exists payment_id bigint references public.payments (id);
+alter table public.orders add column if not exists fee numeric(12, 2) not null default 0;
+alter table public.orders add column if not exists payout text not null default 'none'
+  check (payout in ('none', 'held', 'transferring', 'transferred', 'refunding', 'refunded', 'failed'));
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders add constraint orders_status_check
+  check (status in ('awaiting_payment', 'placed', 'shipped', 'received', 'cancelled'));
+create table if not exists public.payment_jobs (
+  id bigint generated always as identity primary key,
+  kind text not null check (kind in ('transfer', 'refund')),
+  order_id bigint not null references public.orders (id),
+  state text not null default 'pending' check (state in ('pending', 'running', 'done', 'failed')),
+  tries int not null default 0,
+  stripe_id text,
+  error text,
+  created_at timestamptz not null default now(),
+  claimed_at timestamptz,
+  done_at timestamptz
+);
+create index if not exists payment_jobs_pending on public.payment_jobs (id) where state in ('pending', 'running');
+
 -- ---------- updated_at ----------
 create or replace function public.touch() returns trigger language plpgsql as $$
 begin new.updated_at := now(); return new; end $$;
@@ -161,6 +207,9 @@ declare
   o public.orders;
 begin
   if auth.uid() is null then raise exception 'Sign in to buy'; end if;
+  if exists (select 1 from public.app_settings where payments_required) then
+    raise exception 'Pay at checkout: this marketplace takes card payments';
+  end if;
   if p_qty is null or p_qty < 1 then raise exception 'Quantity must be 1 or more'; end if;
   select * into l from public.listings where id = p_listing for update;
   if not found or l.status <> 'active' then raise exception 'This listing is no longer for sale'; end if;
@@ -191,8 +240,17 @@ begin
   elsif p_status = 'received' and p_user = o.buyer_id and o.status = 'shipped' then null;
   elsif p_status = 'cancelled' and o.status = 'placed' then
     update public.listings set quantity = quantity + o.quantity where id = o.listing_id;
+    if o.payout = 'held' then
+      insert into public.payment_jobs (kind, order_id) values ('refund', o.id);
+      update public.orders set payout = 'refunding' where id = o.id;
+    end if;
   else
     raise exception 'This order cannot change from % to %', o.status, p_status using errcode = 'BH409';
+  end if;
+  perform set_config('bh.actor', p_user::text, true);
+  if p_status = 'received' and o.payout = 'held' then
+    insert into public.payment_jobs (kind, order_id) values ('transfer', o.id);
+    update public.orders set payout = 'transferring' where id = o.id;
   end if;
   update public.orders set status = p_status where id = o.id returning * into o;
   return o;
@@ -418,3 +476,318 @@ revoke all on function public.api_create_listings(uuid, jsonb) from public, anon
 revoke all on function public.api_update_listings(uuid, jsonb) from public, anon, authenticated;
 revoke all on function public.api_orders(uuid, text, text, timestamptz, int, bigint) from public, anon, authenticated;
 revoke all on function public.api_set_order_status(uuid, bigint, text) from public, anon, authenticated;
+
+-- =====================================================================
+-- Seller ratings: the buyer of a received order rates the seller once (and may change it)
+-- =====================================================================
+create table if not exists public.reviews (
+  order_id bigint primary key references public.orders (id) on delete cascade,
+  seller_id uuid not null references public.profiles (id) on delete cascade,
+  buyer_id uuid not null references public.profiles (id) on delete cascade,
+  stars int not null check (stars between 1 and 5),
+  comment text check (comment is null or length(comment) <= 500),
+  card_name text,
+  created_at timestamptz not null default now()
+);
+alter table public.reviews add column if not exists card_name text;
+create index if not exists reviews_seller on public.reviews (seller_id, created_at desc);
+alter table public.reviews enable row level security;
+drop policy if exists "reviews are public" on public.reviews;
+create policy "reviews are public" on public.reviews for select using (true);
+revoke insert, update, delete on public.reviews from anon, authenticated;
+
+create or replace function public.leave_review(p_order bigint, p_stars int, p_comment text)
+returns public.reviews language plpgsql security definer set search_path = public as $$
+declare
+  o public.orders;
+  r public.reviews;
+begin
+  if auth.uid() is null then raise exception 'Sign in first'; end if;
+  select * into o from public.orders where id = p_order;
+  if not found or o.buyer_id <> auth.uid() then raise exception 'Order not found'; end if;
+  if o.status <> 'received' then raise exception 'Rate the seller once the cards have arrived'; end if;
+  if p_stars is null or p_stars not between 1 and 5 then raise exception 'Give 1 to 5 stars'; end if;
+  insert into public.reviews (order_id, seller_id, buyer_id, stars, comment, card_name)
+  values (o.id, o.seller_id, o.buyer_id, p_stars, nullif(trim(left(p_comment, 500)), ''), o.card_name)
+  on conflict (order_id) do update set stars = excluded.stars, comment = excluded.comment, created_at = now()
+  returning * into r;
+  return r;
+end $$;
+
+-- average stars, number of ratings and completed sales for a list of sellers (public)
+create or replace function public.seller_stats(p_ids uuid[])
+returns table (seller_id uuid, rating numeric, ratings int, sales int)
+language sql stable security definer set search_path = public as $$
+  select p.id,
+         (select round(avg(stars), 1) from public.reviews r where r.seller_id = p.id),
+         (select count(*)::int from public.reviews r where r.seller_id = p.id),
+         (select count(*)::int from public.orders o where o.seller_id = p.id and o.status = 'received')
+  from public.profiles p where p.id = any (p_ids[1:200]);
+$$;
+revoke all on function public.leave_review(bigint, int, text) from public, anon;
+grant execute on function public.leave_review(bigint, int, text) to authenticated;
+grant execute on function public.seller_stats(uuid[]) to anon, authenticated;
+
+-- =====================================================================
+-- Notifications: wishlist matches and order updates, shown under the bell
+-- =====================================================================
+create table if not exists public.notifications (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  kind text not null,
+  ref bigint,
+  title text not null,
+  body text,
+  link text,
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index if not exists notifications_user on public.notifications (user_id, created_at desc);
+alter table public.notifications enable row level security;
+drop policy if exists "own notifications" on public.notifications;
+create policy "own notifications" on public.notifications for select to authenticated using (user_id = auth.uid());
+drop policy if exists "mark own read" on public.notifications;
+create policy "mark own read" on public.notifications for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "delete own notifications" on public.notifications;
+create policy "delete own notifications" on public.notifications for delete to authenticated using (user_id = auth.uid());
+revoke insert, update, delete on public.notifications from anon, authenticated;
+grant update (read_at) on public.notifications to authenticated;
+grant delete on public.notifications to authenticated;
+
+-- a listing goes on sale, gets cheaper, or comes back in stock: tell everyone who wants it at that price (once a day per listing)
+create or replace function public.notify_wishlist() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status <> 'active' or new.quantity < 1 then return new; end if;
+  if tg_op = 'UPDATE' and not (new.price < old.price or old.quantity < 1 or old.status <> 'active') then return new; end if;
+  insert into public.notifications (user_id, kind, ref, title, body, link)
+  select w.user_id, 'wish', new.id, new.card_name || ' is for sale',
+         format('%s× %s %s at €%s', new.quantity, new.condition, new.language, to_char(new.price, 'FM999990.00'))
+           || coalesce(' · ' || new.set_name, ''),
+         'card:' || new.game || '|' || new.card_key
+  from public.wishlist w
+  where w.game = new.game and w.card_key = new.card_key and w.user_id <> new.seller_id
+    and (w.max_price is null or new.price <= w.max_price)
+    and not exists (select 1 from public.notifications n where n.user_id = w.user_id and n.kind = 'wish'
+                    and n.ref = new.id and n.created_at > now() - interval '1 day');
+  return new;
+end $$;
+drop trigger if exists listings_notify on public.listings;
+create trigger listings_notify after insert or update of price, quantity, status on public.listings
+  for each row execute function public.notify_wishlist();
+
+-- order news for the other side
+create or replace function public.notify_order() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  who uuid;
+  t text;
+  l text;
+begin
+  if tg_op = 'UPDATE' and new.status = old.status then return new; end if;
+  if new.status = 'placed' then who := new.seller_id; t := 'New order: ' || new.quantity || '× ' || new.card_name; l := 'orders';
+  elsif new.status = 'shipped' then who := new.buyer_id; t := 'On its way: ' || new.quantity || '× ' || new.card_name; l := 'account/purchases';
+  elsif new.status = 'received' then who := new.seller_id; t := 'Delivered: ' || new.quantity || '× ' || new.card_name; l := 'orders';
+  elsif new.status = 'cancelled' and tg_op = 'UPDATE' and old.status <> 'awaiting_payment' then
+    who := case when coalesce(nullif(current_setting('bh.actor', true), '')::uuid, auth.uid()) = new.seller_id
+                then new.buyer_id else new.seller_id end;
+    t := 'Cancelled: ' || new.quantity || '× ' || new.card_name;
+    l := case when who = new.buyer_id then 'account/purchases' else 'orders' end;
+  else return new;
+  end if;
+  insert into public.notifications (user_id, kind, ref, title, body, link)
+  values (who, 'order', new.id, t, format('Order #%s · €%s', new.id, to_char(new.total, 'FM999990.00')), l);
+  return new;
+end $$;
+drop trigger if exists orders_notify on public.orders;
+create trigger orders_notify after insert or update of status on public.orders
+  for each row execute function public.notify_order();
+
+-- =====================================================================
+-- Card payments with Stripe Connect (separate charges and transfers)
+-- The buyer pays Binderhouse at checkout; the money is held until the buyer confirms the cards arrived
+-- (or 14 days after shipping), then the seller's share is transferred. Cancelling a paid order refunds it.
+-- The Edge Function in supabase/functions/pay talks to Stripe and calls the pay_* functions below.
+-- =====================================================================
+alter table public.payments enable row level security;
+alter table public.payment_jobs enable row level security;
+alter table public.app_settings enable row level security;
+drop policy if exists "own payments" on public.payments;
+create policy "own payments" on public.payments for select to authenticated using (buyer_id = auth.uid());
+drop policy if exists "settings are public" on public.app_settings;
+create policy "settings are public" on public.app_settings for select using (true);
+revoke all on public.payments from anon, authenticated;
+grant select (id, status, amount, checkout_url, expires_at, created_at, paid_at) on public.payments to authenticated;
+revoke all on public.payment_jobs from anon, authenticated;
+revoke insert, update, delete on public.app_settings from anon, authenticated;
+-- a seller's Stripe account id stays private: only the payments service reads it
+alter table public.seller_accounts enable row level security;
+revoke all on public.seller_accounts from anon, authenticated;
+
+-- reserve the cards and open a payment: orders wait for payment, stock is held until the checkout expires
+create or replace function public.pay_reserve(p_user uuid, p_items jsonb, p_fee_percent numeric)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  pay public.payments;
+  l public.listings;
+  it jsonb;
+  q int;
+  o public.orders;
+  lines jsonb := '[]';
+  total numeric := 0;
+begin
+  if p_user is null then raise exception 'Sign in first' using errcode = 'BH401'; end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 100 then
+    raise exception 'Send 1 to 100 items' using errcode = 'BH422';
+  end if;
+  insert into public.payments (buyer_id, amount) values (p_user, 0) returning * into pay;
+  for it in select * from jsonb_array_elements(p_items) loop
+    q := (it ->> 'qty')::int;
+    select * into l from public.listings where id = (it ->> 'listing_id')::bigint for update;
+    if not found or l.status <> 'active' then raise exception 'A listing is no longer for sale' using errcode = 'BH409'; end if;
+    if l.seller_id = p_user then raise exception 'You cannot buy your own listing' using errcode = 'BH422'; end if;
+    if q is null or q < 1 then raise exception 'Quantity must be 1 or more' using errcode = 'BH422'; end if;
+    if l.quantity < q then raise exception 'Only % left of %', l.quantity, l.card_name using errcode = 'BH409'; end if;
+    if not (select payouts_enabled from public.profiles where id = l.seller_id) then
+      raise exception 'The seller of % has not set up payouts yet', l.card_name using errcode = 'BH409';
+    end if;
+    update public.listings set quantity = quantity - q where id = l.id;
+    insert into public.orders (buyer_id, seller_id, listing_id, game, card_key, card_name, set_code, set_name, number, version,
+      condition, language, foil, unit_price, quantity, total, status, payment_id, fee)
+    values (p_user, l.seller_id, l.id, l.game, l.card_key, l.card_name, l.set_code, l.set_name, l.number, l.version,
+      l.condition, l.language, l.foil, l.price, q, l.price * q, 'awaiting_payment', pay.id,
+      round(l.price * q * greatest(coalesce(p_fee_percent, 0), 0) / 100, 2))
+    returning * into o;
+    total := total + o.total;
+    lines := lines || jsonb_build_object('order_id', o.id, 'name', o.card_name,
+      'description', concat_ws(' · ', o.set_name, o.number, o.condition, o.language, case when o.foil then 'Foil' end),
+      'qty', q, 'unit_cents', (o.unit_price * 100)::int);
+  end loop;
+  update public.payments set amount = total where id = pay.id;
+  return jsonb_build_object('payment_id', pay.id, 'amount_cents', (total * 100)::int, 'lines', lines);
+end $$;
+
+create or replace function public.pay_attach_session(p_payment bigint, p_session text, p_url text, p_expires timestamptz)
+returns void language sql security definer set search_path = public as $$
+  update public.payments set stripe_session = p_session, checkout_url = p_url, expires_at = p_expires where id = p_payment;
+$$;
+
+-- checkout finished: the orders become real orders, the money is held
+create or replace function public.pay_completed(p_session text, p_intent text, p_charge text)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  pay public.payments;
+  n int;
+begin
+  select * into pay from public.payments where stripe_session = p_session for update;
+  if not found then raise exception 'Unknown checkout session' using errcode = 'BH404'; end if;
+  if pay.status = 'paid' then return 0; end if;
+  update public.payments set status = 'paid', paid_at = now(), payment_intent = p_intent, charge = p_charge where id = pay.id;
+  update public.orders set status = 'placed', payout = 'held' where payment_id = pay.id and status = 'awaiting_payment';
+  get diagnostics n = row_count;
+  -- paid after the stock was already released (it should not happen: sessions expire first); refund those
+  insert into public.payment_jobs (kind, order_id)
+  select 'refund', id from public.orders where payment_id = pay.id and status = 'cancelled' and payout = 'none';
+  update public.orders set payout = 'refunding' where payment_id = pay.id and status = 'cancelled' and payout = 'none';
+  return n;
+end $$;
+
+-- checkout expired or abandoned: release the cards
+create or replace function public.pay_expired(p_session text)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  pay public.payments;
+  n int;
+begin
+  select * into pay from public.payments where stripe_session = p_session for update;
+  if not found or pay.status <> 'open' then return 0; end if;
+  update public.payments set status = 'expired' where id = pay.id;
+  update public.listings l set quantity = l.quantity + o.quantity
+    from public.orders o where o.payment_id = pay.id and o.status = 'awaiting_payment' and l.id = o.listing_id;
+  update public.orders set status = 'cancelled' where payment_id = pay.id and status = 'awaiting_payment';
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- sellers: the Stripe account behind their payouts
+create or replace function public.pay_account(p_user uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('stripe_account', a.stripe_account, 'payouts_enabled', p.payouts_enabled, 'country', p.country)
+  from public.profiles p left join public.seller_accounts a on a.user_id = p.id where p.id = p_user;
+$$;
+create or replace function public.pay_set_account(p_user uuid, p_account text, p_enabled boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_account is not null then
+    insert into public.seller_accounts (user_id, stripe_account) values (p_user, p_account)
+    on conflict (user_id) do update set stripe_account = excluded.stripe_account;
+  end if;
+  if p_enabled is not null then update public.profiles set payouts_enabled = p_enabled where id = p_user; end if;
+end $$;
+create or replace function public.pay_account_updated(p_account text, p_enabled boolean)
+returns void language sql security definer set search_path = public as $$
+  update public.profiles set payouts_enabled = p_enabled
+  where id = (select user_id from public.seller_accounts where stripe_account = p_account);
+$$;
+
+-- transfers and refunds: claim a batch, then report each result
+create or replace function public.pay_jobs_claim(p_limit int)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  rows jsonb;
+begin
+  with c as (
+    select j.id from public.payment_jobs j
+    where j.state = 'pending' or (j.state = 'running' and j.claimed_at < now() - interval '5 minutes')
+    order by j.id limit least(greatest(coalesce(p_limit, 20), 1), 100) for update skip locked),
+  up as (
+    update public.payment_jobs j set state = 'running', claimed_at = now(), tries = tries + 1 from c where j.id = c.id returning j.*)
+  select coalesce(jsonb_agg(jsonb_build_object('id', up.id, 'kind', up.kind, 'order_id', o.id, 'payment_id', o.payment_id,
+           'amount_cents', ((o.total - case when up.kind = 'transfer' then o.fee else 0 end) * 100)::int,
+           'destination', s.stripe_account, 'payment_intent', p.payment_intent, 'charge', p.charge)), '[]')
+    into rows
+  from up join public.orders o on o.id = up.order_id join public.payments p on p.id = o.payment_id
+       left join public.seller_accounts s on s.user_id = o.seller_id;
+  return rows;
+end $$;
+create or replace function public.pay_job_done(p_job bigint, p_ok boolean, p_stripe_id text, p_error text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  j public.payment_jobs;
+begin
+  update public.payment_jobs set state = case when p_ok then 'done' when tries >= 5 then 'failed' else 'pending' end,
+    stripe_id = p_stripe_id, error = p_error, done_at = case when p_ok then now() end
+  where id = p_job returning * into j;
+  if p_ok then
+    update public.orders set payout = case when j.kind = 'transfer' then 'transferred' else 'refunded' end where id = j.order_id;
+  elsif j.state = 'failed' then
+    update public.orders set payout = 'failed' where id = j.order_id;
+  end if;
+end $$;
+
+-- orders shipped 14 days ago and never confirmed count as received (run daily with pg_cron)
+create or replace function public.auto_receive_orders()
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  o record;
+  n int := 0;
+begin
+  for o in select id, buyer_id from public.orders where status = 'shipped' and updated_at < now() - interval '14 days' loop
+    perform public._order_status(o.buyer_id, o.id, 'received');
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+revoke all on function public.pay_reserve(uuid, jsonb, numeric) from public, anon, authenticated;
+revoke all on function public.pay_attach_session(bigint, text, text, timestamptz) from public, anon, authenticated;
+revoke all on function public.pay_completed(text, text, text) from public, anon, authenticated;
+revoke all on function public.pay_expired(text) from public, anon, authenticated;
+revoke all on function public.pay_account(uuid) from public, anon, authenticated;
+revoke all on function public.pay_set_account(uuid, text, boolean) from public, anon, authenticated;
+revoke all on function public.pay_account_updated(text, boolean) from public, anon, authenticated;
+revoke all on function public.pay_jobs_claim(int) from public, anon, authenticated;
+revoke all on function public.pay_job_done(bigint, boolean, text, text) from public, anon, authenticated;
+revoke all on function public.auto_receive_orders() from public, anon, authenticated;
+revoke all on function public.notify_wishlist() from public, anon, authenticated;
+revoke all on function public.notify_order() from public, anon, authenticated;

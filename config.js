@@ -8,5 +8,12 @@ window.BH_CONFIG = {
   // Sign-in buttons to show. Switch each one on in Supabase first: Authentication -> Sign In / Providers.
   providers: ['google', 'facebook'],
   // Seller API address, if you put it behind your own domain. Empty: <supabaseUrl>/functions/v1/api/v1
-  apiUrl: ''
+  apiUrl: '',
+  // Card payments with Stripe Connect (README: "Payments"). Turn on after deploying the pay function,
+  // and also run in the SQL editor: update app_settings set payments_required = true;
+  payments: false,
+  // Shown to sellers; keep it the same as the pay function's PLATFORM_FEE_PERCENT secret
+  feePercent: 3,
+  // Payments service address, if you put it behind your own domain. Empty: <supabaseUrl>/functions/v1/pay
+  payUrl: ''
 };

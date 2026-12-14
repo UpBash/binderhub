@@ -91,6 +91,64 @@ supabase functions deploy api --no-verify-jwt
 `--no-verify-jwt` is needed because callers send Binderhouse API keys, not Supabase sign-in tokens.
 The endpoint list and examples are on the Seller API page.
 
+## Seller ratings and notifications
+
+- **Ratings:** once an order is received, the buyer can rate the seller (1 to 5 stars and a comment) from Account →
+  Purchases, and change it later. Offers show each seller's average and count, or “New seller”. Clicking a seller
+  opens their page with completed sales and recent reviews. One rating per order, only by its buyer
+  (`leave_review`); averages come from `seller_stats`.
+- **Notifications** (the bell, checked every minute while the page is open):
+  - a card on your wishlist goes on sale, gets cheaper, or comes back in stock at or under your max price (once a
+    day per listing);
+  - new order, shipped, delivered, cancelled (sent to the other side).
+  They are made by database triggers, so listings made through the Seller API notify too.
+
+Both need nothing extra: they come with `supabase/schema.sql`.
+
+## Payments (Stripe Connect)
+
+Buyers pay by card at checkout. Binderhouse holds the money until the buyer presses “I received it” (or 14 days after
+the order was marked shipped), then sends the seller's share to the seller's bank. Cancelling a paid order before it
+ships refunds the buyer. A playset from several sellers is paid in one checkout.
+
+How it works (Stripe's “separate charges and transfers”):
+
+1. The page asks `pay/checkout`. The database reserves the cards (`pay_reserve`; they wait as “Awaiting payment”) and
+   Stripe Checkout opens. An unpaid checkout expires after 30 minutes and the cards go back on sale.
+2. Stripe tells `pay/webhook` the payment went through: the orders become real orders, the seller is notified.
+3. “I received it” (or cancel) queues a transfer (or refund) in `payment_jobs`. `pay/jobs` sends them to Stripe, with
+   retries; one that fails five times shows as “Payment problem” on the order, for you to sort out in Stripe.
+4. Sellers connect a Stripe Express account under Account → Payouts. Their listings can't be paid for until Stripe has
+   switched on their payouts.
+
+Binderhouse keeps `PLATFORM_FEE_PERCENT` of each sale (default 3). Stripe's own card fee is charged to Binderhouse,
+so set the fee above it.
+
+Set up:
+
+1. Stripe dashboard: switch on Connect (platform, Express accounts). Copy the secret key.
+2. Deploy the function and give it its settings:
+   ```
+   supabase functions deploy pay --no-verify-jwt
+   supabase secrets set STRIPE_SECRET_KEY=sk_live_... SITE_URL=https://your-domain/ CRON_SECRET=<a long random text> PLATFORM_FEE_PERCENT=3
+   ```
+3. Stripe → Developers → Webhooks: add `https://<your-project>.supabase.co/functions/v1/pay/webhook` with the events
+   `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed` and `account.updated` (tick “Connected accounts” for that one). Copy its
+   signing secret: `supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_...`
+4. Supabase SQL editor, so that payouts and the 14-day rule also run when nobody is on the page:
+   ```
+   create extension if not exists pg_cron;  create extension if not exists pg_net;
+   select cron.schedule('bh-auto-receive', '17 3 * * *', 'select public.auto_receive_orders()');
+   select cron.schedule('bh-pay-jobs', '*/10 * * * *', $$select net.http_post('https://<your-project>.supabase.co/functions/v1/pay/jobs', '{}'::jsonb, '{}'::jsonb, '{"x-cron-secret":"<the same CRON_SECRET>"}'::jsonb)$$);
+   update app_settings set payments_required = true;
+   ```
+5. `config.js`: `payments: true` and the same `feePercent`.
+
+Test it first with Stripe's test keys (`sk_test_...`) and card 4242 4242 4242 4242. Before taking real payments, check
+your terms and refund rules, and the marketplace rules for your country (in the EU, sellers who sell a lot must be
+reported to the tax office under DAC7; Stripe Connect can help with that).
+
 ## Decks, engines and staples
 
 `cat.json` can carry `tags` (deck families) with `nameTags` (tags per card name), and `staples` (name indexes):

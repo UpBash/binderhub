@@ -15,6 +15,11 @@
     if (!/^\S+@\S+\.\S+$/.test(email || '')) fail('Enter a valid email address');
     if ((password || '').length < 8) fail('Password: at least 8 characters');
   };
+  const PAY_BASE = cfg.payUrl || (cfg.supabaseUrl ? cfg.supabaseUrl.replace(/\/$/, '') + '/functions/v1/pay' : '');
+  const checkReview = (stars, comment) => {
+    if (!(Number.isInteger(stars) && stars >= 1 && stars <= 5)) fail('Give 1 to 5 stars');
+    if ((comment || '').length > 500) fail('Keep the review under 500 characters');
+  };
   const checkListing = r => {
     if (!(r.price >= 0.02 && r.price <= 100000)) fail('Price must be between €0.02 and €100,000');
     if (!(Number.isInteger(r.quantity) && r.quantity >= 0 && r.quantity <= 9999)) fail('Quantity must be 0 to 9,999');
@@ -45,8 +50,20 @@
         sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
       }));
     }
+    // the payments service (supabase/functions/pay) is called with the signed-in user's token
+    async function pay(path, body) {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) fail('Sign in first');
+      let r;
+      try {
+        r = await fetch(PAY_BASE + path, { method: 'POST', headers: { Authorization: 'Bearer ' + data.session.access_token, apikey: cfg.supabaseAnonKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+      } catch (e) { fail('Could not reach the payment service. Check your connection and try again') }
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) fail(j.error || 'The payment service answered ' + r.status);
+      return j;
+    }
     const api = {
-      mode: 'supabase', LANGS, providers: cfg.providers || [], apiBase: API_BASE,
+      mode: 'supabase', LANGS, providers: cfg.providers || [], apiBase: API_BASE, payments: !!cfg.payments, feePercent: cfg.feePercent ?? 3,
       async init(onChange) {
         await load();
         sb.auth.onAuthStateChange((ev, session) => {
@@ -108,12 +125,31 @@
         return out;
       },
       async buy(id, qty) { return q(sb.rpc('buy_listing', { p_listing: id, p_qty: qty })) },
-      async purchases() { return q(sb.from('orders').select('*, seller:profiles!orders_seller_id_fkey(username,country)').eq('buyer_id', uid()).order('created_at', { ascending: false }).limit(500)) },
+      async purchases() { return q(sb.from('orders').select('*, seller:profiles!orders_seller_id_fkey(username,country), review:reviews(stars,comment), payment:payments(checkout_url,status,expires_at)').eq('buyer_id', uid()).order('created_at', { ascending: false }).limit(500)) },
       async sales() { return q(sb.from('orders').select('*, buyer:profiles!orders_buyer_id_fkey(username,country)').eq('seller_id', uid()).order('created_at', { ascending: false }).limit(500)) },
       async setStatus(id, status) { return q(sb.rpc('set_order_status', { p_order: id, p_status: status })) },
       async listKeys() { uid(); return q(sb.from('api_keys').select('id,name,prefix,scopes,third_party,created_at,last_used_at').is('revoked_at', null).order('created_at', { ascending: false })) },
       async createKey(name, scopes, thirdParty) { uid(); return q(sb.rpc('create_api_key', { p_name: name, p_scopes: scopes, p_third_party: !!thirdParty })) },
       async revokeKey(id) { await q(sb.rpc('revoke_api_key', { p_id: id })) },
+      /* ratings */
+      async sellerStats(ids) {
+        const out = {}; ids = [...new Set(ids)].filter(Boolean).slice(0, 200);
+        if (!ids.length) return out;
+        (await q(sb.rpc('seller_stats', { p_ids: ids }))).forEach(r => out[r.seller_id] = { rating: r.rating === null ? null : +r.rating, ratings: r.ratings, sales: r.sales });
+        return out;
+      },
+      async sellerReviews(id) { return q(sb.from('reviews').select('stars,comment,created_at,card_name,buyer:profiles!reviews_buyer_id_fkey(username)').eq('seller_id', id).order('created_at', { ascending: false }).limit(50)) },
+      async sellerProfile(id) { return q(sb.from('profiles').select('id,username,country,bio,created_at').eq('id', id).single()) },
+      async leaveReview(orderId, stars, comment) { checkReview(stars, comment); return q(sb.rpc('leave_review', { p_order: orderId, p_stars: stars, p_comment: comment || '' })) },
+      /* notifications */
+      async notifications() { uid(); return q(sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(30)) },
+      async markRead() { await q(sb.from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', uid()).is('read_at', null)) },
+      async clearNotifications() { await q(sb.from('notifications').delete().eq('user_id', uid())) },
+      /* payments: checkout leaves the page for Stripe, and comes back to Purchases */
+      async checkout(items) { return pay('/checkout', { items: items.map(i => ({ listing_id: +i.listing_id, qty: +i.qty })) }) },
+      async connectPayouts() { return pay('/connect') },
+      async payoutStatus() { return pay('/connect/status') },
+      async runJobs() { try { await pay('/jobs') } catch (e) { } },
     };
     return api;
   }
@@ -123,6 +159,28 @@
     const DB = 'bh-demo-db', SES = 'bh-demo-session';
     const read = () => { try { return JSON.parse(localStorage.getItem(DB)) || null } catch (e) { return null } };
     let db = read() || { seq: 1, users: [], listings: [], wishlist: [], orders: [] };
+    const eur = n => '€' + Number(n).toFixed(2);
+    // the same notifications the database makes (see notify_wishlist and notify_order in schema.sql)
+    function note(user_id, kind, ref, title, body, link) {
+      db.notes = db.notes || [];
+      db.notes.push({ id: db.seq++, user_id, kind, ref, title, body, link, created_at: now(), read_at: null });
+      if (db.notes.length > 2000) db.notes = db.notes.slice(-2000);
+    }
+    function wishAlerts(l, old) {
+      if (l.status !== 'active' || l.quantity < 1) return;
+      if (old && !(l.price < old.price || old.quantity < 1 || old.status !== 'active')) return;
+      const day = Date.now() - 864e5;
+      db.wishlist.filter(w => w.game === l.game && w.card_key === l.card_key && w.user_id !== l.seller_id && (w.max_price == null || l.price <= w.max_price))
+        .filter(w => !(db.notes || []).some(n => n.user_id === w.user_id && n.kind === 'wish' && n.ref === l.id && Date.parse(n.created_at) > day))
+        .forEach(w => note(w.user_id, 'wish', l.id, l.card_name + ' is for sale', `${l.quantity}× ${l.condition} ${l.language} at ${eur(l.price)}` + (l.set_name ? ' · ' + l.set_name : ''), 'card:' + l.game + '|' + l.card_key));
+    }
+    function orderNote(o, actor) {
+      const what = o.quantity + '× ' + o.card_name, body = `Order #${o.id} · ${eur(o.total)}`;
+      if (o.status === 'placed') note(o.seller_id, 'order', o.id, 'New order: ' + what, body, 'orders');
+      else if (o.status === 'shipped') note(o.buyer_id, 'order', o.id, 'On its way: ' + what, body, 'account/purchases');
+      else if (o.status === 'received') note(o.seller_id, 'order', o.id, 'Delivered: ' + what, body, 'orders');
+      else if (o.status === 'cancelled') { const to = actor === o.seller_id ? o.buyer_id : o.seller_id; note(to, 'order', o.id, 'Cancelled: ' + what, body, to === o.buyer_id ? 'account/purchases' : 'orders') }
+    }
     const save = () => { try { localStorage.setItem(DB, JSON.stringify(db)) } catch (e) { fail('This browser is out of storage') } };
     let me = null, cb = () => { };
     const now = () => new Date().toISOString();
@@ -179,12 +237,12 @@
       async addListing(r) {
         const row = { ...pick(r, [...CARD_FIELDS, 'condition', 'language', 'foil', 'price', 'quantity']) }; checkListing(row); fresh();
         const l = { id: db.seq++, seller_id: uid(), status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, ...row };
-        db.listings.push(l); save(); return l;
+        db.listings.push(l); wishAlerts(l, null); save(); return l;
       },
       async updateListing(id, p) {
         const row = pick(p, ['price', 'quantity']); checkListing({ price: 1, quantity: 1, ...row }); fresh();
         const l = db.listings.find(x => x.id === id && x.seller_id === uid()) || fail('Listing not found');
-        Object.assign(l, row, { updated_at: now() }); save(); return l;
+        const old = { ...l }; Object.assign(l, row, { updated_at: now() }); wishAlerts(l, old); save(); return l;
       },
       async removeListing(id) { fresh(); const l = db.listings.find(x => x.id === id && x.seller_id === uid()); if (l) { l.status = 'removed'; save() } },
       async wishlist() { fresh(); return db.wishlist.filter(w => w.user_id === uid()).sort((a, b) => b.created_at.localeCompare(a.created_at)) },
@@ -209,16 +267,16 @@
         if (l.quantity < qty) fail(`Only ${l.quantity} left`);
         l.quantity -= qty;
         const o = { id: db.seq++, buyer_id: me_, seller_id: l.seller_id, listing_id: l.id, ...pick(l, [...CARD_FIELDS, 'condition', 'language', 'foil']), unit_price: l.price, quantity: qty, total: +(l.price * qty).toFixed(2), status: 'placed', created_at: now(), updated_at: now() };
-        db.orders.push(o); save(); return o;
+        db.orders.push(o); orderNote(o, me_); save(); return o;
       },
-      async purchases() { fresh(); return db.orders.filter(o => o.buyer_id === uid()).sort((a, b) => b.id - a.id).map(o => ({ ...o, seller: prof(o.seller_id) })) },
+      async purchases() { fresh(); return db.orders.filter(o => o.buyer_id === uid()).sort((a, b) => b.id - a.id).map(o => ({ ...o, seller: prof(o.seller_id), review: (db.reviews || []).find(r => r.order_id === o.id) || null })) },
       async sales() { fresh(); return db.orders.filter(o => o.seller_id === uid()).sort((a, b) => b.id - a.id).map(o => ({ ...o, buyer: prof(o.buyer_id) })) },
       async setStatus(id, status) {
         fresh(); const me_ = uid(), o = db.orders.find(x => x.id === id && (x.buyer_id === me_ || x.seller_id === me_)) || fail('Order not found');
         const ok = (status === 'shipped' && me_ === o.seller_id && o.status === 'placed') || (status === 'received' && me_ === o.buyer_id && o.status === 'shipped') || (status === 'cancelled' && o.status === 'placed');
         if (!ok) fail(`This order cannot change from ${o.status} to ${status}`);
         if (status === 'cancelled') { const l = db.listings.find(x => x.id === o.listing_id); if (l) l.quantity += o.quantity }
-        o.status = status; o.updated_at = now(); save(); return o;
+        o.status = status; o.updated_at = now(); orderNote(o, me_); save(); return o;
       },
       async listKeys() { fresh(); const me_ = uid(); return (db.keys || []).filter(k => k.user_id === me_ && !k.revoked_at).sort((a, b) => b.id - a.id) },
       async createKey(name, scopes, thirdParty) {
@@ -230,6 +288,35 @@
         db.keys.push(k); save(); return { ...k, token };
       },
       async revokeKey(id) { fresh(); const k = (db.keys || []).find(x => x.id === id && x.user_id === uid()); if (k) { k.revoked_at = now(); save() } },
+      async sellerStats(ids) {
+        fresh(); const out = {};
+        new Set(ids).forEach(id => {
+          const rs = (db.reviews || []).filter(r => r.seller_id === id);
+          out[id] = { rating: rs.length ? Math.round(rs.reduce((a, r) => a + r.stars, 0) / rs.length * 10) / 10 : null, ratings: rs.length, sales: db.orders.filter(o => o.seller_id === id && o.status === 'received').length };
+        });
+        return out;
+      },
+      async sellerReviews(id) {
+        fresh(); return (db.reviews || []).filter(r => r.seller_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 50)
+          .map(r => ({ stars: r.stars, comment: r.comment, created_at: r.created_at, card_name: (db.orders.find(o => o.id === r.order_id) || {}).card_name, buyer: prof(r.buyer_id) }));
+      },
+      async sellerProfile(id) { fresh(); const u = db.users.find(x => x.id === id) || fail('Seller not found'); return pub(u) },
+      async leaveReview(orderId, stars, comment) {
+        checkReview(stars, comment); await wait(); fresh(); const me_ = uid();
+        const o = db.orders.find(x => x.id === orderId && x.buyer_id === me_) || fail('Order not found');
+        if (o.status !== 'received') fail('Rate the seller once the cards have arrived');
+        db.reviews = (db.reviews || []).filter(r => r.order_id !== o.id);
+        const r = { order_id: o.id, seller_id: o.seller_id, buyer_id: me_, stars, comment: (comment || '').trim() || null, created_at: now() };
+        db.reviews.push(r); save(); return r;
+      },
+      async notifications() { fresh(); const me_ = uid(); return (db.notes || []).filter(n => n.user_id === me_).sort((a, b) => b.id - a.id).slice(0, 30) },
+      async markRead() { fresh(); const me_ = uid(); (db.notes || []).forEach(n => { if (n.user_id === me_ && !n.read_at) n.read_at = now() }); save() },
+      async clearNotifications() { fresh(); const me_ = uid(); db.notes = (db.notes || []).filter(n => n.user_id !== me_); save() },
+      payments: false, feePercent: cfg.feePercent ?? 3,
+      async checkout() { fail('Card payments work once the site is connected to its server') },
+      async connectPayouts() { fail('Payouts work once the site is connected to its server') },
+      async payoutStatus() { return { connected: false, payouts_enabled: false } },
+      async runJobs() { },
     };
     return api;
   }
