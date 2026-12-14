@@ -85,10 +85,13 @@ td input.q{width:60px}
 .tile:hover .art{transform:translateY(-2px)}
 .art .spr{position:absolute;inset:0;background-repeat:no-repeat;background-color:var(--soft)}
 .art img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1}
-.art.cover>:not(.cv){visibility:hidden}
+.setph{display:flex;align-items:center;justify-content:center;background:light-dark(#e2e2e5,#2a2b2e);container-type:inline-size}
+.setph .wm{padding:8%;text-align:center;font-weight:800;font-size:min(22px,calc(105cqw / var(--w)));line-height:1.15;text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere;color:light-dark(rgba(0,0,0,.3),rgba(255,255,255,.3));transform:rotate(-12deg)}
+.setph.has .wm{visibility:hidden}.setph.has{background:var(--soft)}
 .art .cv{position:absolute;inset:0;z-index:2;object-fit:contain;padding:2px}
-.art.k-logo .cv{padding:12%}
-.art.k-symbol{background:#f4f4f5}.art.k-symbol .cv{padding:30%}
+.setph.logo .cv{padding:12%}
+.setph.symk .wm{margin-top:28%}
+.art .cv.sym{inset:12% 35% auto;width:30%;height:20%;padding:0;opacity:.55}
 .art .fb{position:absolute;inset:0;display:flex;flex-direction:column;padding:12% 10%;gap:4px;border-top:4px solid var(--gc)}
 .art .fb small{font-size:11px;color:var(--mut);font-weight:600}
 .art .fb strong{font:700 clamp(14px,1.4vw,16px)/1.2 var(--f);overflow-wrap:anywhere}
@@ -213,7 +216,7 @@ h3.sec .rate{margin-left:6px}
 <main>
 <section id="v-cards">
 <div class="search"><input type="search" id="cq" placeholder="Search any card or number" aria-label="Search cards"></div>
-<nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards" data-cat="">Cards</a><a href="#cards/popular" data-cat="popular">Most popular</a><a href="#cards/rising" data-cat="rising">Rising this week</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/upcoming" data-cat="upcoming">Upcoming</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/listed" data-cat="listed">Just listed</a></nav>
+<nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards/popular" data-cat="popular">Most popular</a><a href="#cards/rising" data-cat="rising">Rising this week</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/upcoming" data-cat="upcoming">Upcoming</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/listed" data-cat="listed">Just listed</a><a href="#cards" data-cat="">Full Cardlist</a></nav>
 <h1 id="cT">Loading…</h1>
 <div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="deckBtn" class="hide">Decks</button><button id="stapleBtn" class="hide" aria-pressed="false">Staples</button><button id="fBtn">Filter</button><button id="clrBtn" class="hide">Clear</button></div>
 <div class="bar hide" id="filters">
@@ -629,14 +632,17 @@ function bestPrints(d,ok){const today=localDate(),art=i=>{const sp=d.spr&&d.spr.
   for(let i=0;i<d.cards.length;i++){const c=d.cards[i];if(!ok(c))continue;const b=best.get(c[8]);if(b==null||sc(i)>sc(b))best.set(c[8],i)}return [...best.values()]}
 function catTile(d,i,price,line){const c=d.cards[i];return `<button class="tile" data-i="${i}">${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span><b>${price||''}</b></span>${line?`<span class="sub"><span class="ln">${line}</span></span>`:''}</button>`}
 /* a set's box (or logo, or symbol) over its top card, which shows instead if the cover cannot load */
-function coverHTML(d,si,top){const s=d.sets[si],e=d.info&&d.info.by[d.key==='pokemon'?s[4]:s[0]],src=e&&(e.f||(imgOK!==false&&e.u));
-  const fb=top!=null?artHTML(d,top):'<div class="art"></div>';if(!src)return fb;
-  return fb.replace('<div class="art">',`<div class="art cover k-${esc(d.info.kind)}">`).replace(/<\/div>$/,`<img class="cv" src="${esc(src)}" alt="" loading="lazy" onerror="this.parentNode.classList.remove('cover');this.remove()"></div>`)}
-function setTile(d,si,up){const s=d.sets[si],idx=setIdx(d,si),top=chase(d,idx,1)[0];
-  return `<button class="tile setc" data-set="${si}">${coverHTML(d,si,top)}<span class="nm">${esc(s[1])}</span><span class="sub"><span>${esc(s[0])}${s[2]?' · '+dayTxt(s[2]):''}</span></span><span class="sub"><span class="${up?'soon':''}">${s[2]?whenTxt(s[2]):''}</span><b>${idx.length} ${up?'so far':idx.length===1?'card':'cards'}</b></span></button>`}
+/* a set's product image over a grey tile with the set's name, which shows when there is no image or it cannot load.
+   Magic has only set symbols: the symbol sits above the name. */
+function coverHTML(name,src,kind){
+  const over=src&&kind!=='symbol',img=src?`<img class="cv${kind==='symbol'?' sym':''}" src="${esc(src)}" alt="" loading="lazy" onerror="this.parentNode.classList.remove('has');this.remove()">`:'';
+  return `<div class="art setph${over?' has':''}${kind==='logo'?' logo':''}${src&&kind==='symbol'?' symk':''}"><span class="wm" style="--w:${Math.max(6,...String(name).split(/\s+/).map(w=>w.length))}">${esc(name)}</span>${img}</div>`}
+const setCover=(d,si)=>{const s=d.sets[si],e=d.info&&d.info.by[d.key==='pokemon'?s[4]:s[0]];return coverHTML(s[1],e&&(e.f||(imgOK!==false&&e.u)),d.info&&d.info.kind)};
+function setTile(d,si,up){const s=d.sets[si],idx=setIdx(d,si);
+  return `<button class="tile setc" data-set="${si}">${setCover(d,si)}<span class="nm">${esc(s[1])}</span><span class="sub"><span>${esc(s[0])}${s[2]?' · '+dayTxt(s[2]):''}</span></span><span class="sub"><span class="${up?'soon':''}">${s[2]?whenTxt(s[2]):''}</span><b>${idx.length} ${up?'so far':idx.length===1?'card':'cards'}</b></span></button>`}
 const coverNote=d=>d.info?` ${{box:'Product images',logo:'Set logos',symbol:'Set symbols'}[d.info.kind]} from ${esc(d.info.source)}.`:'';
 const refTxt=(d,i)=>d.currency&&d.cards[i][6]!=null?fmt(d.cards[i][6],d.currency):'';
-function annTile(a){return `<a class="tile setc" href="${esc(a.url)}" target="_blank" rel="noopener"><div class="art${a.f||imgOK!==false?' cover k-box':''}">${a.f||imgOK!==false?`<img class="cv" src="${esc(a.f||a.u)}" alt="" loading="lazy" onerror="this.parentNode.classList.remove('cover');this.remove()">`:''}</div><span class="nm">${esc(a.name)}</span><span class="sub"><span>${esc(a.code)} · ${dayTxt(a.d)}</span></span><span class="sub"><span class="soon">${whenTxt(a.d)}</span><b>Announced</b></span></a>`}
+function annTile(a){return `<a class="tile setc" href="${esc(a.url)}" target="_blank" rel="noopener">${coverHTML(a.name,a.f||(imgOK!==false&&a.u),'box')}<span class="nm">${esc(a.name)}</span><span class="sub"><span>${esc(a.code)} · ${dayTxt(a.d)}</span></span><span class="sub"><span class="soon">${whenTxt(a.d)}</span><b>Announced</b></span></a>`}
 function renderCat(){
   const cat=CATG,g=G,tok=++catTok,sec=$('#v-cards');
   $$('#cats a').forEach(a=>{const on=a.dataset.cat===cat;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
@@ -1528,7 +1534,7 @@ function wireShip(D){const f=$('#shipF');if(!f)return;
 const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
 function route(){const v=curView(),sub=location.hash.slice(1).split('/')[1];
-  if(v==='cards'){const c=['popular','rising','new','upcoming','deals','listed'].includes(sub)?sub:'';if(c||c!==CATG){CATG=c;renderCat()}}$('#acct').classList.toggle('on',v==='account');
+  if(v==='cards'){const c=['popular','rising','new','upcoming','deals','listed'].includes(sub)?sub:'';CATG=c;renderCat()}$('#acct').classList.toggle('on',v==='account');
   if(v==='cart'){const deck=sub==='deck';$$('#cartTabs a').forEach(a=>a.classList.toggle('on',a.hash===(deck?'#cart/deck':'#cart')));$('#cartBody').classList.toggle('hide',deck);$('#deckBody').classList.toggle('hide',!deck);if(deck)fillDeckGames();else renderCart()}
   $('#cartL').classList.toggle('on',v==='cart');
   if(v==='account'){acTab=['purchases','listings','wishlist','shipping','settings',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}
