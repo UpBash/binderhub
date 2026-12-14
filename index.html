@@ -83,6 +83,7 @@ td input.q{width:60px}
 .tile .sub b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .art{aspect-ratio:63/88;border-radius:10px;overflow:hidden;position:relative;background:var(--soft);transition:transform .15s}
 .tile:hover .art{transform:translateY(-2px)}
+.art .spr{position:absolute;inset:0;background-repeat:no-repeat;background-color:var(--soft)}
 .art img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1}
 .art .fb{position:absolute;inset:0;display:flex;flex-direction:column;padding:12% 10%;gap:4px;border-top:4px solid var(--gc)}
 .art .fb small{font-size:11px;color:var(--mut);font-weight:600}
@@ -280,7 +281,7 @@ const eur=n=>fmt(n,'EUR');
 const GAMES=[['yugioh','Yu-Gi-Oh!','#8b3fd1'],['pokemon','Pokémon','#c99700'],['magic','Magic','#d9480f'],['onepiece','One Piece','#1d5fd8']];
 const GN=Object.fromEntries(GAMES.map(g=>[g[0],g])),CONDS=['MT','NM','EX','GD','LP','PL','PO'];
 const KEY='bh-v3';
-const IMG={magic:id=>`https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg`,pokemon:id=>`https://images.pokemontcg.io/${id}`,yugioh:id=>`https://images.ygoprodeck.com/images/cards_small/${id}.jpg`,onepiece:id=>`https://optcgapi.com/media/static/Card_Images/${id}.jpg`};
+const IMG={magic:id=>`https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg`,pokemon:id=>id.startsWith("http")?id:`https://images.pokemontcg.io/${id}`,yugioh:id=>`https://images.ygoprodeck.com/images/cards_small/${id}.jpg`,onepiece:id=>`https://optcgapi.com/media/static/Card_Images/${id}.jpg`};
 
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.stock)S={stock:[],orders:[],keys:[],fx:0.9};
@@ -310,6 +311,7 @@ function loadGame(g){
   if(CAT[g])return Promise.resolve(CAT[g]);
   if(loading[g])return loading[g];
   const est=(INDEX.find(x=>x.key===g)||{}).cards||0;
+  const sprP=fetch(`data/img/${g}.json`).then(r=>r.ok?r.json():null).catch(()=>null);
   return loading[g]=getJSON(`data/${g}.json`,(got,total)=>{if(g!==G)return;const t=total||est*110;$('#loadB').style.width=Math.min(100,got/t*100)+'%';$('#loadT').textContent=`Loading the ${GN[g][1]} catalogue: ${(got/1e6).toFixed(1)} MB${total?' of '+(total/1e6).toFixed(1)+' MB':''}`}).then(d=>{
     const t=performance.now();
     d.key=g;d.hay=d.cards.map(c=>{const s=d.sets[c[1]];return (c[0]+' '+s[0]+' '+c[2]+' '+s[0]+'-'+c[2]+' '+c[4]).toLowerCase()});
@@ -323,6 +325,11 @@ function loadGame(g){
     d.rar=Object.entries(rc).filter(x=>x[0]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
     d.vars=Object.entries(vc).sort((a,b)=>b[1]-a[1]).slice(0,14).map(x=>x[0]);
     d.prep=performance.now()-t;
+    return sprP.then(sp=>{
+      if(sp&&sp.built===d.built){d.spr=sp;const cnt={};d.rk=new Int32Array(d.cards.length);d.cards.forEach((c,i)=>{d.rk[i]=cnt[c[1]]=(cnt[c[1]]??-1)+1});Object.values(sp.sets).forEach(x=>x.m=new Set(x.miss))}
+      return d;
+    });
+  }).then(d=>{
     return CAT[g]=d;
   });
 }
@@ -386,6 +393,9 @@ function runQuery(){
 }
 function artHTML(d,i,big){
   const c=d.cards[i],s=d.sets[c[1]];
+  const sp=d.spr&&d.spr.sets[c[1]];
+  if(sp&&!sp.m.has(d.rk[i])){const r=d.rk[i],P=d.spr.per,C=d.spr.cols,k=Math.floor(r/P),p=r%P,inS=Math.min(P,sp.n-k*P),rows=Math.ceil(inS/C),col=p%C,row=Math.floor(p/C);
+    return `<div class="art"><div class="spr" style="background-image:url('data/${esc(sp.s[k])}');background-size:${C*100}% ${rows*100}%;background-position:${C>1?col/(C-1)*100:0}% ${rows>1?row/(rows-1)*100:0}%"></div></div>`}
   const img=imgOK!==false&&c[5]?`<img src="${esc(IMG[d.key](String(c[5])))}" alt="" loading="lazy" onerror="this.remove();window.__imgFail&&window.__imgFail()">`:'';
   return `<div class="art"><div class="fb">${big?`<strong>${esc(c[0])}</strong>`:''}<span class="no">${esc(c[2])}</span></div>${img}</div>`;
 }
