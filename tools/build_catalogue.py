@@ -2,9 +2,9 @@
 """Download the public card databases for each game and build the compact
 catalogue files the hub loads (data/<game>.json).
 
-Run it again any day: it refreshes the catalogue and appends that day's
-reference prices to data/history/<game>.json, so price charts grow from real
-daily snapshots.
+Run it again any day: it refreshes the catalogue and records that day's
+reference prices in history/<game>/. Between rebuilds, tools/update_prices.py
+records prices daily (a scheduled GitHub Action).
 
 Sources
   Magic      Scryfall bulk "Default Cards"          prices: EUR (Cardmarket trend, via Scryfall)
@@ -202,7 +202,6 @@ def onepiece(cache, offline):
 GAMES = {"magic": ("Magic", magic), "pokemon": ("Pokémon", pokemon), "yugioh": ("Yu-Gi-Oh!", yugioh), "onepiece": ("One Piece", onepiece)}
 
 
-HIST_BUCKETS = 32
 MAIN = {"magic": {"expansion", "core", "masters", "draft innovation"}, "onepiece": {"Booster"}}
 
 
@@ -214,6 +213,12 @@ def row_keys(sets, cards):
         n = seen.get(k, 0); seen[k] = n + 1
         out.append(f"{k}|{n}")
     return out
+
+
+def natural(c):
+    """Within a set, cards follow their collector number, the order the app shows them in."""
+    m = re.search(r"\d+", c[2])
+    return (c[1], int(m.group()) if m else 0, c[2])
 
 
 def default_set(key, sets):
@@ -236,12 +241,8 @@ def write(key, title, meta, sets, cards):
     cat.json    compact catalogue: names, types, rarities and versions stored once, rows as indexes
     first.json  the default set only, for an instant first screen
     img.json    image ids per row, loaded only where remote images can show
-    hist/<n>.json    daily reference prices for the sets with index % 32 == n, loaded when a card opens
-    The full price history is kept in history/<key>.json (not served)."""
-    # within a set, cards follow their collector number, the order the app shows them in
-    def natural(c):
-        m = re.search(r"\d+", c[2])
-        return (c[1], int(m.group()) if m else 0, c[2])
+    hist/s<set>.json, movers.json    price history per set and the week's biggest movers (tools/update_prices.py)
+    The price history itself is kept as daily snapshots in history/<key>/ (not served)."""
     cards.sort(key=natural)
     counts = [0] * len(sets)
     for c in cards:
@@ -271,15 +272,15 @@ def write(key, title, meta, sets, cards):
     alts = meta.pop("alts", None)
     tags, staples = meta.pop("tags", None), meta.pop("staples", None)
     out = os.path.join(OUT, key)
-    if os.path.isdir(out):
-        import shutil; shutil.rmtree(out)
+    if os.path.isdir(os.path.join(out, "hist")):  # the other files are rewritten; sets.json is build_setinfo.py's
+        import shutil; shutil.rmtree(os.path.join(out, "hist"))
     doc = {"game": title, "built": TODAY, **meta, "sets": sets, **{t: list(d) for t, d in tabs.items()}, "nameType": name_type,
            "blocks": blocks, "stride": 6, "c": flat}
     if alts:
         doc["alts"] = {n: len(v) for n, v in alts.items()}
     names = list(tabs["names"])
     if tags:  # decks: archetypes (Yu-Gi-Oh!) or types (One Piece), per card name
-        tl = sorted({t for v in tags.values() for t in v}, key=str.lower)
+        tl = sorted({t for v in tags.values() for t in v}, key=lambda t: (t.lower(), t))
         ti = {t: i for i, t in enumerate(tl)}
         doc["tags"] = tl
         doc["nameTags"] = [[ti[t] for t in tags.get(n, [])] for n in names]
@@ -291,26 +292,11 @@ def write(key, title, meta, sets, cards):
     si = default_set(key, sets)
     dump(os.path.join(out, "first.json"), {"built": TODAY, "set": si, "info": sets[si], "currency": meta.get("currency"),
                                            "rows": [[i, *c] for i, c in enumerate(cards) if c[1] == si]})
-    # price history: master file grows by one column per day; per-set slices are served
-    hp = os.path.join(ROOT, "history", key + ".json")
-    hist = json.load(open(hp, encoding="utf-8")) if os.path.exists(hp) else {"dates": [], "p": {}}
+    # price history: one snapshot per day in history/<key>/, then the served prices, history slices and movers
     if meta.get("currency"):
-        if TODAY not in hist["dates"]:
-            hist["dates"].append(TODAY)
-        di = hist["dates"].index(TODAY)
-        for c, k in zip(cards, keys):
-            if c[6] is None:
-                continue
-            arr = hist["p"].setdefault(k, [])
-            arr.extend([None] * (di + 1 - len(arr)))
-            arr[di] = c[6]
-        dump(hp, hist)
-        per = {}
-        for c, k in zip(cards, keys):
-            if k in hist["p"]:
-                per.setdefault(c[1] % HIST_BUCKETS, {})[k] = hist["p"][k]
-        for b_i, p in per.items():
-            dump(os.path.join(out, "hist", f"{b_i}.json"), {"dates": hist["dates"], "p": p})
+        import update_prices
+        update_prices.record(key, TODAY, {k: c[6] for c, k in zip(cards, keys) if c[6] is not None})
+        update_prices.apply(key)
     print(f"  {title}: {len(sets)} sets, {len(cards)} printings, catalogue {size / 1e6:.1f} MB")
     return {"key": key, "game": title, "sets": len(sets), "cards": len(cards), "built": TODAY, "source": meta["source"], "currency": meta.get("currency")}
 

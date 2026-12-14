@@ -6,10 +6,17 @@ A trading card seller hub with the full catalogues of Yu-Gi-Oh!, Pokémon, Magic
 - `data/<game>/first.json`: the newest set only, so the first screen shows in a fraction of a second.
 - `data/<game>/cat.json`: the compact full catalogue (names, types, rarities and versions stored once; rows as indexes; sets as runs).
 - `data/<game>/img.json`: image ids, loaded only where remote images can show.
-- `data/<game>/hist/<n>.json`: daily reference prices for sets whose index % 32 == n, loaded when a card opens.
+- `data/<game>/hist/s<set>.json`: the price history of one set, loaded when one of its cards opens; `data/<game>/movers.json`: the week's biggest risers and fallers. Both are made by `tools/update_prices.py apply` (not in git; the publish workflow makes them).
+- `data/<game>/sets.json`: set covers (product images, logos or symbols), plus release dates and announced products the card data lacks (`tools/build_setinfo.py`). Covers of recent and upcoming sets are copied to `data/img/sets/`.
 - `data/img/`: WebP sprite sheets of 60 cards for the newest sets (`tools/build_sprites.py`).
-- `history/<game>.json`: the master price history the build appends to (not served).
-- `tools/build_catalogue.py`: downloads the sources and rebuilds `data/`; run `tools/build_sprites.py` after it. Run it once a day to refresh cards and add a price point to every trend chart.
+- `history/<game>/<date>.json.gz`: one snapshot of reference prices per day (not served). Kept daily for 35 days, then weekly (Mondays) for two years.
+- `tools/build_catalogue.py`: downloads the sources and rebuilds `data/`; run `tools/build_sprites.py` and `tools/build_setinfo.py` after it, to pick up new cards and sets.
+- `tools/update_prices.py`: `fetch` records today's prices, `apply` puts the latest prices into `data/` and writes the history slices and movers.
+
+Prices update by themselves: the publish workflow runs every day at 05:17 UTC, records that day's prices, keeps the history on
+the `prices` branch (one commit, replaced each day, so main does not grow) and publishes the site. Run it by hand from
+Actions → Publish site → Run workflow. GitHub pauses scheduled workflows after 60 days without a commit to the repository:
+if prices stop moving, re-enable it on the Actions tab.
 
 ```
 python3 tools/build_catalogue.py            # all games
@@ -144,10 +151,12 @@ Some things to know:
 
 ## Browse categories
 
-The Cards page has tabs (`#cards/popular`, `/new`, `/upcoming`, `/deals`, `/listed`), per game:
+The Cards page has tabs (`#cards/popular`, `/rising`, `/new`, `/upcoming`, `/deals`, `/listed`), per game:
 
 - **Most popular**: printings ranked by distinct buyers (×3), people who wishlisted them (×2) and sellers listing them (×1) on Binderhub in the last 30 days (`popular_cards` in `schema.sql`: counts only, never names). While there is little activity it is topped up with Commander staples by EDHREC rank (Magic), tournament staples (Yu-Gi-Oh!), or the highest-priced / rarest cards of the newest set (Pokémon, One Piece). Each part has its own heading.
-- **New releases** and **Upcoming**: sets released in the last four months, and sets dated after today, from the release dates in the card data. Pokémon's source lists sets only once released, and One Piece's has no dates (its newest sets are shown instead).
+- **Rising this week**: printings worth at least 1 (EUR or USD) whose reference price changed by 10% or more against the snapshot a week earlier; top 30 risers and fallers (`movers.json`). Shows a "collecting" message until a week of prices exists. Not for Pokémon.
+- **New releases** and **Upcoming**: sets released in the last four months, and sets dated after today. Release dates come from the card data, for One Piece from the official product list, which also adds announced products not in the card data yet (they link to the official page). Pokémon's source lists sets only once released.
+- Set tiles show the product: booster pack or box image (Yu-Gi-Oh! from YGOPRODeck, One Piece from the official site), the official set logo (Pokémon, whose source has no product images) or the set symbol (Magic, likewise). Without a cover, the set's top card shows.
 - **Best deals**: of the 500 newest listings, those in Excellent condition or better at least 15% under the reference price of the same printing (not for Pokémon, whose data has no prices).
 - **Just listed**: the 60 newest listings.
 

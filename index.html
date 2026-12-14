@@ -157,7 +157,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--ln);border-radius:4p
 .gh{grid-column:1/-1;margin:10px 0 -8px;font-size:17px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.gh:first-child{margin-top:0}
 .gh button{all:unset;cursor:pointer;font-size:14px;font-weight:600;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
 .tile .sub .ln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tile .was{text-decoration:line-through}.tile .off{color:light-dark(#15803d,#4ade80);font-weight:700}
+.tile .was{text-decoration:line-through}.tile .off{color:light-dark(#15803d,#4ade80);font-weight:700}.tile .dn{color:light-dark(#c2410c,#fb923c);font-weight:700}
 .setc .soon{color:var(--gc);font-weight:600}
 .msg{color:var(--red);font-size:14px;margin:10px 0 0}.msg:empty{display:none}.msg.okm{color:var(--ok)}
 .banner{background:var(--soft);border-radius:12px;padding:10px 14px;font-size:14px;color:var(--mut);margin:0 0 18px}
@@ -213,7 +213,7 @@ h3.sec .rate{margin-left:6px}
 <main>
 <section id="v-cards">
 <div class="search"><input type="search" id="cq" placeholder="Search any card or number" aria-label="Search cards"></div>
-<nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards" data-cat="">Cards</a><a href="#cards/popular" data-cat="popular">Most popular</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/upcoming" data-cat="upcoming">Upcoming</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/listed" data-cat="listed">Just listed</a></nav>
+<nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards" data-cat="">Cards</a><a href="#cards/popular" data-cat="popular">Most popular</a><a href="#cards/rising" data-cat="rising">Rising this week</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/upcoming" data-cat="upcoming">Upcoming</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/listed" data-cat="listed">Just listed</a></nav>
 <h1 id="cT">Loading…</h1>
 <div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="deckBtn" class="hide">Decks</button><button id="stapleBtn" class="hide" aria-pressed="false">Staples</button><button id="fBtn">Filter</button><button id="clrBtn" class="hide">Clear</button></div>
 <div class="bar hide" id="filters">
@@ -642,7 +642,7 @@ function renderCat(){
   $$('#cats a').forEach(a=>{const on=a.dataset.cat===cat;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   {const bar=$('#cats'),on=$('#cats a.on');if(on&&bar.scrollWidth>bar.clientWidth){const r=on.getBoundingClientRect(),br=bar.getBoundingClientRect();if(r.left<br.left||r.right>br.right)bar.scrollLeft+=r.left-br.left-24}}
   sec.classList.toggle('catmode',!!cat);if(!cat)return;
-  const T={popular:'Most popular',new:'New releases',upcoming:'Upcoming sets',deals:'Best deals',listed:'Just listed'}[cat];
+  const T={popular:'Most popular',rising:'Rising this week',new:'New releases',upcoming:'Upcoming sets',deals:'Best deals',listed:'Just listed'}[cat];
   $('#catT').textContent=`${T} · ${GN[g][1]}`;$('#catN').textContent=CAT[g]?'Loading…':`Loading the ${GN[g][1]} catalogue…`;$('#catGrid').innerHTML='';$('#catNote').textContent='';
   const out=(n,h,note)=>{if(tok!==catTok)return;$('#catN').textContent=n;$('#catGrid').innerHTML=h;$('#catNote').textContent=note||''};
   const empty=(t,x)=>`<div class="empty" style="grid-column:1/-1"><h3>${t}</h3>${x}</div>`;
@@ -659,6 +659,15 @@ function renderCat(){
       let L=dated?rel.filter(si=>d.sets[si][2]&&dayDiff(d.sets[si][2])>=-120):[];if(L.length<8)L=rel.slice(0,8);L=L.slice(0,24);
       return out(dated?`${L.length} sets released in the last months, newest first`:`The ${L.length} newest sets`,L.map(si=>setTile(d,si,false)).join(''),
         (dated?`Release dates from ${d.info&&d.info.kind==='box'&&g==='onepiece'?d.info.source:d.source}.`:`${d.source} has no release dates for ${GN[g][1]} sets, so these are the newest sets in its list.`)+coverNote(d))}
+    if(cat==='rising'){
+      if(!d.currency)return out('',empty('No reference prices for this game',`Our ${esc(GN[g][1])} card data has no prices, so price changes cannot be tracked. Try “Most popular” instead.`));
+      const m=await (d.movers||(d.movers=fetch(`data/${g}/movers.json`).then(r=>r.ok?r.json():null).catch(()=>null)));if(tok!==catTok)return;
+      if(!m||!m.ready){const from=m&&m.since;return out('',empty('Collecting a week of prices',from?`We record the reference price of every ${esc(GN[g][1])} card each day, starting ${dayTxt(from)}. The cards that rose and fell most show here once there is a week to compare, from ${dayTxt(new Date(Date.parse(from+'T12:00')+7*864e5).toISOString().slice(0,10))}.`:'Daily price tracking for this game has not started yet.'))}
+      const pc=(a,b)=>Math.round((b/a-1)*100),ok=x=>x[0]<d.cards.length,
+        part=(t,L,cls)=>L.length?`<h3 class="gh">${t}</h3>`+L.filter(ok).slice(0,30).map(([i,a,b])=>catTile(d,i,fmt(b,d.currency),`<span class="was">${fmt(a,d.currency)}</span> <span class="${cls}">${b>a?'+':'−'}${Math.abs(pc(a,b))}%</span>`)).join(''):'';
+      return out(`Reference price on ${dayTxt(m.to)} against ${dayTxt(m.from)}`,
+        (part('Rising',m.up,'off')+part('Falling',m.down,'dn'))||empty('A quiet week','No card worth at least 1 moved by 10% or more this week.'),
+        `Cards worth at least ${fmt(1,d.currency)} whose reference price (${d.priceNote}) changed by 10% or more in a week. Each printing counts separately. Prices are recorded daily.`)}
     if(cat==='popular'){
       const rows=await BH.popular(g).catch(()=>[]);if(tok!==catTok)return;
       const hits=rows.map(r=>({r,i:d.byKey.get(r.card_key)})).filter(x=>x.i!=null);
@@ -752,8 +761,8 @@ ${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD refe
   $$('#dbox [data-deck]').forEach(b=>b.onclick=()=>{const t=+b.dataset.deck;closeCard();location.hash='cards';if(g!==G){G=g;try{localStorage.setItem('bh-g',G)}catch(e){}renderGames();openGame()}setDeck(t)});
   setWishBtn();loadOffers();
   drawChart();
-  const hk=g+':'+(c[1]%32);
-  if(!HIST[hk]&&d.currency){HIST[hk]=getJSON(`data/${g}/hist/${c[1]%32}.json`).catch(()=>({dates:[],p:{}}));}
+  const hk=g+':s'+c[1];
+  if(!HIST[hk]&&d.currency){HIST[hk]=getJSON(`data/${g}/hist/s${c[1]}.json`).catch(()=>({dates:[],p:{}}));}
   if(HIST[hk]&&HIST[hk].then)HIST[hk].then(h=>{HIST[hk]=h;if(dc&&dc.g===g)drawChart()});
 }
 function closeCard(){$('#dlg').classList.add('hide');dc=null}
@@ -764,7 +773,7 @@ function drawChart(){
   if(!dc)return;const svg=$('#chart');if(!svg)return;const d=CAT[dc.g],c=d.cards[dc.i];
   const W=svg.clientWidth||600,H=170,L=52,Rr=14,T=16,B=26;
   if(!d.currency){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No prices in this game's data source yet</text>`;$('#hNote').textContent='Price tracking for this game starts once a price source is connected.';return}
-  const h=HIST[dc.g+':'+(c[1]%32)];
+  const h=HIST[dc.g+':s'+c[1]];
   if(!h||h.then){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Loading price history…</text>`;return}
   const arr=h.p[ck(d,dc.i)]||[];const P=h.dates.map((dt,k)=>[dt,arr[k]]).filter(x=>x[1]!=null);
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
@@ -777,7 +786,7 @@ function drawChart(){
   const xl=n===1?[0]:[0,n-1];xl.forEach((k,j)=>gr+=`<text x="${x(k)}" y="${H-6}" text-anchor="${n===1?'middle':j?'end':'start'}">${dayLbl(P[k][0])}</text>`);
   svg.innerHTML=gr+(n>1?`<polygon points="${L},${H-B} ${line} ${W-Rr},${H-B}" fill="${col}" opacity=".14"/><polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round"/>`:'')+pts.map(p=>n<=40?`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${col}"/>`:'').join('')+`<circle id="dot" r="5" fill="${col}" stroke="var(--pn)" stroke-width="2" cx="-20" cy="-20"/>`;
   const ch=n>1?(vals[n-1]-vals[0])/vals[0]:0;
-  $('#hNote').textContent=n===1?`Tracking started ${dayLbl(P[0][0])}. A new point is recorded every day the catalogue updates. Prices in ${d.currency}: ${d.priceNote}.`:`${n} days recorded, ${ch>=0?'+':''}${(ch*100).toFixed(1)}% since ${dayLbl(P[0][0])}. Prices in ${d.currency}: ${d.priceNote}.`;
+  $('#hNote').textContent=n===1?`Tracking started ${dayLbl(P[0][0])}. A new price is recorded every day. Prices in ${d.currency}: ${d.priceNote}.`:`${ch>=0?'+':''}${(ch*100).toFixed(1)}% since ${dayLbl(P[0][0])} (${n} prices: daily for the last 5 weeks, weekly before that). Prices in ${d.currency}: ${d.priceNote}.`;
   svg.onpointermove=e=>{const r=svg.getBoundingClientRect(),mx=(e.clientX-r.left)*(W/r.width);let b=pts[0];for(const p of pts)if(Math.abs(p[0]-mx)<Math.abs(b[0]-mx))b=p;const dt=$('#dot');dt.setAttribute('cx',b[0]);dt.setAttribute('cy',b[1]);const tp=$('#tip');tp.classList.remove('hide');tp.textContent=`${dayLbl(b[3])}: ${fmt(b[2],d.currency)}`;tp.style.left=Math.min(Math.max(b[0]/W*r.width,70),r.width-70)+'px'};
   svg.onpointerleave=()=>$('#tip').classList.add('hide');
 }
@@ -1519,7 +1528,7 @@ function wireShip(D){const f=$('#shipF');if(!f)return;
 const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
 function route(){const v=curView(),sub=location.hash.slice(1).split('/')[1];
-  if(v==='cards'){const c=['popular','new','upcoming','deals','listed'].includes(sub)?sub:'';if(c||c!==CATG){CATG=c;renderCat()}}$('#acct').classList.toggle('on',v==='account');
+  if(v==='cards'){const c=['popular','rising','new','upcoming','deals','listed'].includes(sub)?sub:'';if(c||c!==CATG){CATG=c;renderCat()}}$('#acct').classList.toggle('on',v==='account');
   if(v==='cart'){const deck=sub==='deck';$$('#cartTabs a').forEach(a=>a.classList.toggle('on',a.hash===(deck?'#cart/deck':'#cart')));$('#cartBody').classList.toggle('hide',deck);$('#deckBody').classList.toggle('hide',!deck);if(deck)fillDeckGames();else renderCart()}
   $('#cartL').classList.toggle('on',v==='cart');
   if(v==='account'){acTab=['purchases','listings','wishlist','shipping','settings',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}

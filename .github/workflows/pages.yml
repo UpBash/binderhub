@@ -1,23 +1,49 @@
 name: Publish site
+# On every push: publish the site. Once a day (and when run by hand): first record that day's
+# reference prices, so price charts and "Rising this week" stay current between catalogue rebuilds.
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 5 * * *"   # 05:17 UTC every day
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write          # to save the price history on the "prices" branch
   pages: write
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      - name: Restore the price history
+        run: |
+          if git fetch --depth=1 origin prices; then git archive FETCH_HEAD | tar -x -C history; fi
+          ls history/*/ | tail -n 3
+      - name: Record today's prices
+        if: github.event_name != 'push'
+        run: |
+          for g in magic yugioh onepiece; do
+            python3 tools/update_prices.py fetch $g || echo "::warning::Could not record today's $g prices"
+          done
+      - name: Save the price history
+        if: github.event_name != 'push'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          rm -rf /tmp/prices && cp -r history /tmp/prices && cd /tmp/prices
+          git init -q -b prices && git add -A
+          git -c user.name="Binderhub prices" -c user.email="noreply@github.com" commit -q -m "Price history up to $(date -u +%F)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" prices
+      - name: Prices, charts and movers
+        run: python3 tools/update_prices.py apply
       - name: Collect site files
         run: |
           mkdir _site
