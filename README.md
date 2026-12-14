@@ -149,6 +149,10 @@ Some things to know:
 
 **Setup.** Run `supabase/shipping_data.sql` after `supabase/schema.sql`. When you change `data/shipping.json`, run `python3 tools/build_shipping.py`: it checks the data, rewrites the file and regenerates the SQL. The database computes postage itself (`_ship_quote`, `buy_cart`) with the same rules as `js/shipping.js`, so a buyer's browser cannot set the price. To check that the two agree, run `node tools/shipcheck.mjs "psql -X -q -t -A -d <db>" 2000`, which compares them on random baskets.
 
+## Prices on card tiles
+
+Every card tile shows two prices. **Trend** is the market reference price (Magic: Cardmarket trend via Scryfall; Yu-Gi-Oh! and One Piece: TCGplayer, converted to euros at the rate in Settings; none for Pokémon). It is updated daily. **From** is the cheapest Binderhub offer, with the number of offers. With no listings the tile says "No offers yet". The offers come from `offer_summary(game, keys)` in `schema.sql`: up to 300 printings per call, for the tiles on screen. They are kept for a minute and refreshed as soon as you list, edit, remove or buy.
+
 ## Browse categories
 
 The Cards page has tabs (`#cards/popular`, `/rising`, `/new`, `/upcoming`, `/deals`, `/listed`, and last the full card list at `#cards`), per game:

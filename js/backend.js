@@ -114,6 +114,11 @@
           .eq('status', 'active').gt('quantity', 0).order('price').limit(50));
       },
       /* browse categories */
+      /* cheapest offer and number of offers for up to 300 printings: {card_key: {min, offers, copies}} */
+      async offerSummary(game, keys) {
+        const rows = await q(sb.rpc('offer_summary', { p_game: game, p_keys: keys.slice(0, 300) }));
+        return Object.fromEntries(rows.map(r => [r.card_key, { min: +r.min_price, offers: r.offers, copies: r.copies }]))
+      },
       async popular(game) { return (await q(sb.rpc('popular_cards', { p_game: game, p_days: 30, p_limit: 48 }))).map(r => ({ ...r, score: +r.score })) },
       async recentListings(game, limit) {
         return q(sb.from('listings').select('*, seller:profiles(username,country)').eq('game', game).eq('status', 'active').gt('quantity', 0)
@@ -279,6 +284,15 @@
       async cardListings(game, key) {
         fresh(); return db.listings.filter(l => l.game === game && l.card_key === key && l.status === 'active' && l.quantity > 0)
           .sort((a, b) => a.price - b.price).slice(0, 50).map(l => ({ ...l, seller: prof(l.seller_id) }));
+      },
+      async offerSummary(game, keys) {
+        fresh(); const want = new Set(keys.slice(0, 300)), out = {};
+        for (const l of db.listings) {
+          if (l.game !== game || l.status !== 'active' || !(l.quantity > 0) || !want.has(l.card_key)) continue;
+          const r = out[l.card_key] || (out[l.card_key] = { min: l.price, offers: 0, copies: 0 });
+          r.min = Math.min(r.min, l.price); r.offers++; r.copies += l.quantity;
+        }
+        return out;
       },
       /* the same ranking as popular_cards in schema.sql */
       async popular(game) {

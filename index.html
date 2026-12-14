@@ -81,6 +81,7 @@ td input.q{width:60px}
 .tile .nm{font-weight:600;line-height:1.3;margin-top:8px}
 .tile .sub{display:flex;justify-content:space-between;gap:8px;color:var(--mut);font-size:13px}
 .tile .sub b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.tile .of{min-height:19px}.tile .of .from{color:var(--ok)}.tile .of .none{font-style:italic}
 .art{aspect-ratio:63/88;border-radius:10px;overflow:hidden;position:relative;background:var(--soft);transition:transform .15s}
 .tile:hover .art{transform:translateY(-2px)}
 .art .spr{position:absolute;inset:0;background-repeat:no-repeat;background-color:var(--soft)}
@@ -509,7 +510,8 @@ function openGame(){
       if(g!==G||CAT[g]||!fs){if(!fs&&!CAT[g])$('#loading').classList.remove('hide');return}
       const lite={key:g,built:fs.built,currency:fs.currency,sets:[],cards:{},rk:{}};lite.sets[fs.set]=fs.info;
       const rows=fs.rows.slice().sort((a,b)=>numSort(a.slice(1),b.slice(1)));
-      fs.rows.forEach((r,k)=>{lite.cards[r[0]]=r.slice(1);lite.rk[r[0]]=k});
+      const seen=new Map();lite.lk={};
+      fs.rows.forEach((r,k)=>{lite.cards[r[0]]=r.slice(1);lite.rk[r[0]]=k;const b=`${fs.info[0]}|${r[3]}|${r[4]}|${r[5]}`,n=seen.get(b)||0;seen.set(b,n+1);lite.lk[r[0]]=b+'|'+n});
       if(sp&&sp.built===fs.built)lite.spr=sp;
       view=lite;results=rows.map(r=>r[0]);shown=PAGE;
       const s=fs.info;$('#cT').textContent=s[1];$('#cN').textContent=`${s[0]} · ${results.length} cards${s[2]?' · '+new Date(s[2]+'T12:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'}):''}`;
@@ -599,13 +601,28 @@ function artHTML(d,i,big){
   const img=imgOK===true&&c[5]?`<img src="${esc(IMG[d.key](String(c[5])))}" alt="" loading="lazy" onerror="this.remove()">`:'';
   return `<div class="art"><div class="fb">${big?`<strong>${esc(c[0])}</strong>`:''}<span class="no">${esc(c[2])}</span></div>${img}</div>`;
 }
-function tileHTML(d,i){const c=d.cards[i];return `<button class="tile" data-i="${i}">${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span><b>${d.currency&&c[6]!=null?fmt(c[6],d.currency):''}</b></span>${c[4]?`<span><span class="tag v">${esc(c[4])}</span></span>`:''}</button>`}
+/* a card tile: market trend (reference price in euros) and, once loaded, the cheapest offer on Binderhub */
+function tileHTML(d,i){const c=d.cards[i],ref=refEUR(d,c[6]),k=d.lk?d.lk[i]:ck(d,i);
+  return `<button class="tile" data-i="${i}" data-ck="${esc(k)}">${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span>${d.currency?`<span title="${ref!=null?`Market trend: ${esc(d.priceNote||'')}${d.currency==='USD'?', converted to euros':''}`:'No market price for this printing yet'}">Trend <b>${ref!=null?fmt(ref,'EUR'):'—'}</b></span>`:''}</span>${c[4]?`<span><span class="tag v">${esc(c[4])}</span></span>`:''}<span class="sub of">${offTxt(offerOf(d.key,k))}</span></button>`}
+/* offers per printing, fetched for the tiles on screen and kept for a minute: OFF[game] = Map(key -> {v, t}) */
+const OFF={},OFF_TTL=60e3;
+function offerOf(g,k){const e=OFF[g]&&OFF[g].get(k);return e&&Date.now()-e.t<OFF_TTL?e.v:undefined}
+const offTxt=o=>o===undefined?'<span>&nbsp;</span>':o===null?'<span class="none">No offers yet</span>':`<b class="from">From ${fmt(o.min,'EUR')}</b><span>${o.offers} ${o.offers===1?'offer':'offers'}</span>`;
+let offRun=0;
+async function fillOffers(){const g=G,run=++offRun,tiles=[...$('#grid').querySelectorAll('.tile[data-ck]')];
+  const need=[...new Set(tiles.map(t=>t.dataset.ck).filter(k=>offerOf(g,k)===undefined))];
+  for(let a=0;a<need.length;a+=300){const ks=need.slice(a,a+300);let r;try{r=await BH.offerSummary(g,ks)}catch(e){return}
+    const m=OFF[g]||(OFF[g]=new Map()),t=Date.now();ks.forEach(k=>m.set(k,{v:r[k]||null,t}))}
+  if(run!==offRun||g!==G)return;
+  tiles.forEach(t=>{const o=offerOf(g,t.dataset.ck),el=t.querySelector('.of');if(el&&o!==undefined)el.innerHTML=offTxt(o)})}
+/* a new listing, sale or change shows on the tiles straight away */
+['addListing','updateListing','removeListing','buyCart','checkout','setStatus'].forEach(n=>{const f=BH[n];if(f)BH[n]=function(){for(const g in OFF)delete OFF[g];const r=f.apply(this,arguments);Promise.resolve(r).then(fillOffers,()=>{});return r}});
 let drawn=0;
 function renderGrid(append){
   const d=view;if(!d)return;
   if(append&&drawn){$('#grid').insertAdjacentHTML('beforeend',results.slice(drawn,shown).map(i=>tileHTML(d,i)).join(''))}
   else $('#grid').innerHTML=results.slice(0,shown).map(i=>tileHTML(d,i)).join('')||`<div class="empty"><h3>No cards match</h3>Try fewer words, another rarity or another set.</div>`;
-  drawn=Math.min(shown,results.length);
+  drawn=Math.min(shown,results.length);fillOffers();
   $('#cInfo').textContent=results.length>shown?`Showing ${drawn.toLocaleString('en-GB')} of ${results.length.toLocaleString('en-GB')}`:'';
   $('#more').classList.toggle('hide',shown>=results.length);
 }

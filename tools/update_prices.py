@@ -109,8 +109,8 @@ def apply(game):
             arr.pop()
         if arr:
             per.setdefault(si, {})[key] = arr
-    for si, p in per.items():
-        bc.dump(os.path.join(out, "hist", f"s{si}.json"), {"dates": dates, "p": p})
+    for si in range(len(cat["sets"])):  # every set, so a card of a set without prices finds an empty history
+        bc.dump(os.path.join(out, "hist", f"s{si}.json"), {"dates": dates, "p": per.get(si, {})})
     # movers: the latest price against the one about a week earlier
     last = day(dates[-1])
     base = next((b for b in reversed(range(len(dates))) if WEEK <= (last - day(dates[b])).days <= WEEK_MAX), None)

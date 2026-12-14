@@ -1054,3 +1054,16 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.popular_cards(text, int, int) from public;
 grant execute on function public.popular_cards(text, int, int) to anon, authenticated;
+
+-- ---------- offers on card tiles: cheapest price and number of offers per printing ----------
+-- Active listings are public already (row level security above), so this runs as the caller.
+create or replace function public.offer_summary(p_game text, p_keys text[])
+returns table (card_key text, min_price numeric, offers int, copies int)
+language sql stable set search_path = public as $$
+  select l.card_key, min(l.price), count(*)::int, sum(l.quantity)::int
+  from public.listings l
+  where l.game = p_game and l.card_key = any (p_keys[1:300]) and l.status = 'active' and l.quantity > 0
+  group by l.card_key;
+$$;
+revoke all on function public.offer_summary(text, text[]) from public;
+grant execute on function public.offer_summary(text, text[]) to anon, authenticated;
