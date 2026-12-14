@@ -38,11 +38,15 @@ Serve the folder over HTTP (`python3 -m http.server`) because the app fetches `d
   that change orders: `buy_listing` (checks and takes stock in one locked step) and `set_order_status`
   (seller ships, buyer confirms receipt, either cancels before shipping, which returns the stock).
 
+### Hosting
+
+The site is published by GitHub Pages from the `main` branch (`.github/workflows/pages.yml`) at https://binderhub.eu. The `CNAME` file holds the domain. DNS at the registrar: four `A` records for `@` (185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153) and a `CNAME` record for `www` pointing to `nikolasrenaki-create.github.io`.
+
 ### Connect Supabase
 
 1. Create a free project at supabase.com.
 2. SQL Editor → New query → paste `supabase/schema.sql` → Run.
-3. Authentication → URL Configuration: set Site URL to the site's address (for example `https://binderhouse.com`)
+3. Authentication → URL Configuration: set Site URL to the site's address (this site: `https://binderhub.eu`)
    and add it under Redirect URLs, so confirmation and password reset emails link back to the site.
 4. Project Settings → API: copy the Project URL and the anon public key into `config.js`.
 
