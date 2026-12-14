@@ -50,6 +50,10 @@ The site is published by GitHub Pages from the `main` branch (`.github/workflows
    and add it under Redirect URLs, so confirmation and password reset emails link back to the site.
 4. Project Settings → API: copy the Project URL and the anon public key into `config.js`.
 
+### Emails from binderhub.eu
+
+Supabase's built-in sender is for testing only: it sends from Supabase's address and only a few emails an hour. Connect your own SMTP service under Authentication → Emails → SMTP Settings (for example Resend: host `smtp.resend.com`, port 465, user `resend`, password = a Resend API key; sender `noreply@binderhub.eu`, name `Binderhub`), after verifying the domain with the DNS records the service gives you. Branded templates are in `supabase/email/`: paste each into Authentication → Emails → Templates (Confirm signup, Reset password, Change email address, Magic link).
+
 ### Google and Facebook sign-in
 
 The buttons listed in `providers` in `config.js` show in the sign-in window. Each provider sends people back to
