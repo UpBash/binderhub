@@ -1,0 +1,33 @@
+name: Update database
+# Runs binderhub_setup.sql on the Supabase database whenever it changes, so nobody has to paste it
+# into the SQL Editor. The file is safe to run again. It runs in one transaction: if any statement
+# fails, nothing changes.
+# Needs the repository secret SUPABASE_DB_URL (Settings -> Secrets and variables -> Actions), the
+# "Session pooler" connection string from Supabase (Connect button), with the database password in it.
+on:
+  push:
+    branches: [main]
+    paths: [binderhub_setup.sql]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: database
+  cancel-in-progress: false
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run binderhub_setup.sql
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$DB" ]; then
+            echo "::warning::SUPABASE_DB_URL is not set, so the database was not updated. Run binderhub_setup.sql in the Supabase SQL Editor, or add the secret."
+            exit 0
+          fi
+          command -v psql >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+          psql "$DB" -q -v ON_ERROR_STOP=1 --single-transaction -f binderhub_setup.sql
+          echo "Database updated from binderhub_setup.sql ($(git log -1 --format=%h -- binderhub_setup.sql))"

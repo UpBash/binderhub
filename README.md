@@ -57,6 +57,17 @@ The site is published by GitHub Pages from the `main` branch (`.github/workflows
    and add it under Redirect URLs, so confirmation and password reset emails link back to the site.
 4. Project Settings → API: copy the Project URL and the anon public key into `config.js`.
 
+### Database changes apply by themselves
+
+`.github/workflows/database.yml` runs `binderhub_setup.sql` on Supabase whenever that file changes on main (or by hand:
+Actions → Update database → Run workflow), in one transaction. It needs one repository secret, set once:
+
+1. Supabase → your project → **Connect** (top bar) → **Session pooler** → copy the URI. Put your database password in place of `[YOUR-PASSWORD]`
+   (forgot it? Project Settings → Database → Reset database password).
+2. GitHub → the repository → Settings → Secrets and variables → Actions → **New repository secret**: name `SUPABASE_DB_URL`, value the URI.
+
+Without the secret the workflow only warns, and the SQL Editor works as before.
+
 ### Emails from binderhub.eu
 
 Supabase's built-in sender is for testing only: it sends from Supabase's address and only a few emails an hour. Connect your own SMTP service under Authentication → Emails → SMTP Settings (for example Resend: host `smtp.resend.com`, port 465, user `resend`, password = a Resend API key; sender `noreply@binderhub.eu`, name `Binderhub`), after verifying the domain with the DNS records the service gives you. Branded templates are in `supabase/email/`: paste each into Authentication → Emails → Templates (Confirm signup, Reset password, Change email address, Magic link).
