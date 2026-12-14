@@ -1,0 +1,1020 @@
+-- Binderhouse: full database setup. Paste all of this into Supabase SQL Editor -> New query -> Run.
+-- Binderhouse database schema for Supabase.
+-- Run once in the Supabase dashboard: SQL Editor -> New query -> paste -> Run.
+-- Safe to run again: it drops and recreates only Binderhouse's own functions and policies.
+
+-- ---------- profiles: one per account, public ----------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users on delete cascade,
+  username text not null check (username ~ '^[A-Za-z0-9_]{3,20}$'),
+  country text check (country is null or length(country) <= 40),
+  bio text check (bio is null or length(bio) <= 300),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists profiles_username_lower on public.profiles (lower(username));
+
+-- ---------- listings: cards for sale ----------
+create table if not exists public.listings (
+  id bigint generated always as identity primary key,
+  seller_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  game text not null check (game in ('yugioh', 'pokemon', 'magic', 'onepiece')),
+  card_key text not null check (length(card_key) <= 300),
+  card_name text not null check (length(card_name) <= 200),
+  set_code text check (length(set_code) <= 40),
+  set_name text check (length(set_name) <= 200),
+  number text check (length(number) <= 40),
+  version text check (length(version) <= 200),
+  condition text not null check (condition in ('MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO')),
+  language text not null default 'EN' check (language ~ '^[A-Z]{2}$'),
+  foil boolean not null default false,
+  price numeric(10, 2) not null check (price >= 0.02 and price <= 100000),
+  quantity int not null check (quantity between 0 and 9999),
+  status text not null default 'active' check (status in ('active', 'removed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists listings_card on public.listings (game, card_key) where status = 'active' and quantity > 0;
+create index if not exists listings_seller on public.listings (seller_id);
+
+-- ---------- wishlist: private to each account ----------
+create table if not exists public.wishlist (
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  game text not null check (game in ('yugioh', 'pokemon', 'magic', 'onepiece')),
+  card_key text not null check (length(card_key) <= 300),
+  card_name text not null check (length(card_name) <= 200),
+  set_code text check (length(set_code) <= 40),
+  set_name text check (length(set_name) <= 200),
+  number text check (length(number) <= 40),
+  version text check (length(version) <= 200),
+  max_price numeric(10, 2) check (max_price is null or max_price > 0),
+  created_at timestamptz not null default now(),
+  primary key (user_id, game, card_key)
+);
+
+-- ---------- orders: one row per purchased listing ----------
+create table if not exists public.orders (
+  id bigint generated always as identity primary key,
+  buyer_id uuid not null references public.profiles (id),
+  seller_id uuid not null references public.profiles (id),
+  listing_id bigint references public.listings (id) on delete set null,
+  game text not null,
+  card_key text not null,
+  card_name text not null,
+  set_code text,
+  set_name text,
+  number text,
+  version text,
+  condition text not null,
+  language text not null,
+  foil boolean not null,
+  unit_price numeric(10, 2) not null,
+  quantity int not null check (quantity > 0),
+  total numeric(12, 2) not null,
+  status text not null default 'placed' check (status in ('placed', 'shipped', 'received', 'cancelled')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists orders_buyer on public.orders (buyer_id, created_at desc);
+create index if not exists orders_seller on public.orders (seller_id, created_at desc);
+
+-- ---------- payments: settings, columns and the job queue (functions are at the end) ----------
+create table if not exists public.app_settings (
+  id boolean primary key default true check (id),
+  payments_required boolean not null default false
+);
+insert into public.app_settings (id) values (true) on conflict do nothing;
+create table if not exists public.seller_accounts (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  stripe_account text unique not null,
+  created_at timestamptz not null default now()
+);
+alter table public.profiles add column if not exists payouts_enabled boolean not null default false;
+create table if not exists public.payments (
+  id bigint generated always as identity primary key,
+  buyer_id uuid not null references public.profiles (id),
+  status text not null default 'open' check (status in ('open', 'paid', 'expired')),
+  amount numeric(12, 2) not null,
+  stripe_session text unique,
+  checkout_url text,
+  payment_intent text,
+  charge text,
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  paid_at timestamptz
+);
+alter table public.orders add column if not exists payment_id bigint references public.payments (id);
+alter table public.orders add column if not exists fee numeric(12, 2) not null default 0;
+alter table public.orders add column if not exists payout text not null default 'none'
+  check (payout in ('none', 'held', 'transferring', 'transferred', 'refunding', 'refunded', 'failed'));
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders add constraint orders_status_check
+  check (status in ('awaiting_payment', 'placed', 'shipped', 'received', 'cancelled'));
+create table if not exists public.payment_jobs (
+  id bigint generated always as identity primary key,
+  kind text not null check (kind in ('transfer', 'refund')),
+  order_id bigint not null references public.orders (id),
+  state text not null default 'pending' check (state in ('pending', 'running', 'done', 'failed')),
+  tries int not null default 0,
+  stripe_id text,
+  error text,
+  created_at timestamptz not null default now(),
+  claimed_at timestamptz,
+  done_at timestamptz
+);
+create index if not exists payment_jobs_pending on public.payment_jobs (id) where state in ('pending', 'running');
+
+-- ---------- shipping: where each account is, how sellers ship, and what each order paid for postage ----------
+-- the postal presets themselves are one row loaded by supabase/shipping_data.sql (built from data/shipping.json)
+create table if not exists public.shipping_data (
+  id boolean primary key default true check (id),
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.profiles add column if not exists country_code text check (country_code ~ '^[A-Z]{2}$');
+alter table public.profiles add column if not exists shipping jsonb;
+alter table public.orders add column if not exists ship_group uuid;
+alter table public.orders add column if not exists shipping numeric(10, 2) not null default 0;
+alter table public.orders add column if not exists ship_method text;
+alter table public.orders add column if not exists ship_to text;
+create index if not exists orders_ship_group on public.orders (ship_group);
+
+-- ---------- updated_at ----------
+create or replace function public.touch() returns trigger language plpgsql as $$
+begin new.updated_at := now(); return new; end $$;
+drop trigger if exists listings_touch on public.listings;
+create trigger listings_touch before update on public.listings for each row execute function public.touch();
+drop trigger if exists orders_touch on public.orders;
+create trigger orders_touch before update on public.orders for each row execute function public.touch();
+
+-- ---------- a profile is made for every new account ----------
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  wanted text := coalesce(meta ->> 'username', '');
+  base text;
+begin
+  -- accounts made with Google or Facebook bring a name instead of a username: build one from it
+  if wanted !~ '^[A-Za-z0-9_]{3,20}$' then
+    base := coalesce(nullif(meta ->> 'full_name', ''), nullif(meta ->> 'name', ''), split_part(coalesce(new.email, ''), '@', 1));
+    base := translate(base, 'ÀÁÂÃÄÅàáâãäåÇçÈÉÊËèéêëÌÍÎÏìíîïÑñÒÓÔÕÖØòóôõöøÙÚÛÜùúûüÝýÿŁłŚśŹźŻżĆćĘęĄąŃńŠšŽžČčŘřĎďŤťŇňŮůŐőŰű',
+                             'AAAAAAaaaaaaCcEEEEeeeeIIIIiiiiNnOOOOOOooooooUUUUuuuuYyyLlSsZzZzCcEeAaNnSsZzCcRrDdTtNnUuOoUu');
+    wanted := left(regexp_replace(regexp_replace(base, '[\s-]+', '_', 'g'), '[^A-Za-z0-9_]', '', 'g'), 15);
+  end if;
+  if wanted !~ '^[A-Za-z0-9_]{3,20}$' then
+    wanted := 'user_' || substr(replace(new.id::text, '-', ''), 1, 8);
+  end if;
+  -- taken: add up to five tries of 4 random digits, then fall back to part of the account id
+  for i in 1..6 loop
+    exit when not exists (select 1 from public.profiles where lower(username) = lower(wanted));
+    wanted := case when i < 6 then left(regexp_replace(wanted, '_\d{4}$', ''), 15) || '_' || lpad((floor(random() * 10000))::int::text, 4, '0')
+                   else 'user_' || substr(replace(new.id::text, '-', ''), 1, 12) end;
+  end loop;
+  insert into public.profiles (id, username) values (new.id, wanted);
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
+
+-- ---------- row level security ----------
+alter table public.profiles enable row level security;
+alter table public.listings enable row level security;
+alter table public.wishlist enable row level security;
+alter table public.orders enable row level security;
+
+drop policy if exists "profiles are public" on public.profiles;
+create policy "profiles are public" on public.profiles for select using (true);
+drop policy if exists "edit own profile" on public.profiles;
+create policy "edit own profile" on public.profiles for update to authenticated
+  using (id = auth.uid()) with check (id = auth.uid());
+
+drop policy if exists "active listings are public" on public.listings;
+create policy "active listings are public" on public.listings for select
+  using (status = 'active' or seller_id = auth.uid());
+drop policy if exists "add own listings" on public.listings;
+create policy "add own listings" on public.listings for insert to authenticated
+  with check (seller_id = auth.uid());
+drop policy if exists "edit own listings" on public.listings;
+create policy "edit own listings" on public.listings for update to authenticated
+  using (seller_id = auth.uid()) with check (seller_id = auth.uid());
+drop policy if exists "delete own listings" on public.listings;
+create policy "delete own listings" on public.listings for delete to authenticated
+  using (seller_id = auth.uid());
+
+drop policy if exists "own wishlist" on public.wishlist;
+create policy "own wishlist" on public.wishlist for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- orders are read by their buyer and seller; they are only written by the two functions below
+drop policy if exists "see own orders" on public.orders;
+create policy "see own orders" on public.orders for select to authenticated
+  using (buyer_id = auth.uid() or seller_id = auth.uid());
+
+-- profile id, username format and created_at cannot be changed by the owner
+revoke update on public.profiles from anon, authenticated;
+grant update (username, country, bio, country_code, shipping) on public.profiles to authenticated;
+revoke insert, update, delete on public.orders from anon, authenticated;
+
+-- ---------- buying: checks and takes stock in one locked step ----------
+create or replace function public.buy_listing(p_listing bigint, p_qty int)
+returns public.orders language plpgsql security definer set search_path = public as $$
+declare
+  r jsonb;
+  o public.orders;
+begin
+  r := public.buy_cart(jsonb_build_array(jsonb_build_object('listing_id', p_listing, 'qty', p_qty)));
+  select * into o from public.orders where id = (r -> 'order_ids' ->> 0)::bigint;
+  return o;
+end $$;
+
+-- ---------- order status: seller ships, buyer confirms, either cancels before shipping ----------
+-- one set of rules, used by the website (set_order_status) and by the seller API (api_set_order_status)
+create or replace function public._order_status(p_user uuid, p_order bigint, p_status text)
+returns public.orders language plpgsql security definer set search_path = public as $$
+declare
+  o public.orders;
+begin
+  if p_user is null then raise exception 'Sign in first' using errcode = 'BH401'; end if;
+  select * into o from public.orders where id = p_order for update;
+  if not found or (p_user <> o.buyer_id and p_user <> o.seller_id) then
+    raise exception 'Order not found' using errcode = 'BH404';
+  end if;
+  if p_status = 'shipped' and p_user = o.seller_id and o.status = 'placed' then null;
+  elsif p_status = 'received' and p_user = o.buyer_id and o.status = 'shipped' then null;
+  elsif p_status = 'cancelled' and o.status = 'placed' then
+    update public.listings set quantity = quantity + o.quantity where id = o.listing_id;
+    if o.shipping > 0 then
+      update public.orders t set shipping = t.shipping + o.shipping, ship_method = coalesce(t.ship_method, o.ship_method)
+      where t.id = (select id from public.orders where ship_group = o.ship_group and id <> o.id
+                      and status in ('awaiting_payment', 'placed', 'shipped') order by id limit 1);
+      if found then
+        update public.orders set shipping = 0 where id = o.id returning * into o;
+      end if;
+    end if;
+    if o.payout = 'held' then
+      insert into public.payment_jobs (kind, order_id) values ('refund', o.id);
+      update public.orders set payout = 'refunding' where id = o.id;
+    end if;
+  else
+    raise exception 'This order cannot change from % to %', o.status, p_status using errcode = 'BH409';
+  end if;
+  perform set_config('bh.actor', p_user::text, true);
+  if p_status = 'received' and o.payout = 'held' then
+    insert into public.payment_jobs (kind, order_id) values ('transfer', o.id);
+    update public.orders set payout = 'transferring' where id = o.id;
+  end if;
+  update public.orders set status = p_status where id = o.id returning * into o;
+  return o;
+end $$;
+revoke all on function public._order_status(uuid, bigint, text) from public, anon, authenticated;
+
+create or replace function public.set_order_status(p_order bigint, p_status text)
+returns public.orders language sql security definer set search_path = public as $$
+  select public._order_status(auth.uid(), p_order, p_status);
+$$;
+
+revoke all on function public.buy_listing(bigint, int) from public, anon;
+revoke all on function public.set_order_status(bigint, text) from public, anon;
+grant execute on function public.buy_listing(bigint, int) to authenticated;
+grant execute on function public.set_order_status(bigint, text) to authenticated;
+
+-- =====================================================================
+-- Seller API
+-- Keys are made on the website and shown once; only their SHA-256 hash is stored.
+-- The API itself is the Edge Function in supabase/functions/api. It connects with the
+-- database's own credentials and calls the api_* functions below, which nobody else can run.
+-- =====================================================================
+create table if not exists public.api_keys (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  name text not null check (length(name) between 1 and 60),
+  prefix text not null,
+  key_hash text not null unique,
+  scopes text[] not null check (cardinality(scopes) > 0
+    and scopes <@ array['listings:read', 'listings:write', 'orders:read', 'orders:write']),
+  third_party boolean not null default false,
+  created_at timestamptz not null default now(),
+  last_used_at timestamptz,
+  revoked_at timestamptz
+);
+create index if not exists api_keys_user on public.api_keys (user_id);
+create table if not exists public.api_usage (
+  key_id bigint not null references public.api_keys (id) on delete cascade,
+  minute timestamptz not null,
+  calls int not null default 0,
+  primary key (key_id, minute)
+);
+alter table public.api_keys enable row level security;
+alter table public.api_usage enable row level security;
+drop policy if exists "see own keys" on public.api_keys;
+create policy "see own keys" on public.api_keys for select to authenticated using (user_id = auth.uid());
+revoke all on public.api_keys from anon, authenticated;
+grant select (id, name, prefix, scopes, third_party, created_at, last_used_at, revoked_at) on public.api_keys to authenticated;
+revoke all on public.api_usage from anon, authenticated;
+
+-- website: make a key (the full key is returned this once) and revoke one
+create or replace function public.create_api_key(p_name text, p_scopes text[], p_third_party boolean default false)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  token text;
+  k public.api_keys;
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  if (select count(*) from public.api_keys where user_id = me and revoked_at is null) >= 20 then
+    raise exception 'You can have 20 active keys. Revoke one first';
+  end if;
+  token := 'bh_live_' || replace(gen_random_uuid()::text, '-', '') || left(replace(gen_random_uuid()::text, '-', ''), 8);
+  insert into public.api_keys (user_id, name, prefix, key_hash, scopes, third_party)
+  values (me, coalesce(nullif(trim(p_name), ''), 'Untitled key'), left(token, 14),
+          encode(sha256(convert_to(token, 'UTF8')), 'hex'), (select array_agg(distinct x) from unnest(p_scopes) x), coalesce(p_third_party, false))
+  returning * into k;
+  return jsonb_build_object('id', k.id, 'name', k.name, 'prefix', k.prefix, 'scopes', k.scopes,
+    'third_party', k.third_party, 'created_at', k.created_at, 'token', token);
+end $$;
+
+create or replace function public.revoke_api_key(p_id bigint)
+returns void language sql security definer set search_path = public as $$
+  update public.api_keys set revoked_at = now() where id = p_id and user_id = auth.uid() and revoked_at is null;
+$$;
+revoke all on function public.create_api_key(text, text[], boolean) from public, anon;
+revoke all on function public.revoke_api_key(bigint) from public, anon;
+grant execute on function public.create_api_key(text, text[], boolean) to authenticated;
+grant execute on function public.revoke_api_key(bigint) to authenticated;
+
+-- API: check a key and count the call; 600 calls a minute per key
+create or replace function public.api_authenticate(p_token text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  k public.api_keys;
+  n int;
+  lim constant int := 600;
+  m timestamptz := date_trunc('minute', now());
+begin
+  select * into k from public.api_keys
+   where key_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex') and revoked_at is null;
+  if not found then raise exception 'Invalid or revoked API key' using errcode = 'BH401'; end if;
+  insert into public.api_usage (key_id, minute, calls) values (k.id, m, 1)
+  on conflict (key_id, minute) do update set calls = public.api_usage.calls + 1
+  returning calls into n;
+  if n = 1 then
+    delete from public.api_usage where key_id = k.id and minute < m - interval '1 hour';
+    update public.api_keys set last_used_at = now() where id = k.id;
+  end if;
+  if n > lim then raise exception 'Rate limit reached: % requests a minute per key', lim using errcode = 'BH429'; end if;
+  return jsonb_build_object('key_id', k.id, 'user_id', k.user_id, 'name', k.name, 'scopes', k.scopes,
+    'third_party', k.third_party, 'limit', lim, 'remaining', lim - n,
+    'reset', extract(epoch from m + interval '1 minute')::bigint);
+end $$;
+
+create or replace function public.api_me(p_user uuid)
+returns jsonb language sql security definer set search_path = public as $$
+  select jsonb_build_object('id', id, 'username', username, 'country', country, 'created_at', created_at)
+  from public.profiles where id = p_user;
+$$;
+
+-- listings: read with a cursor, create in bulk, change in bulk
+create or replace function public.api_listings(p_user uuid, p_game text, p_status text, p_since timestamptz, p_limit int, p_after bigint)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  lim int := least(greatest(coalesce(p_limit, 100), 1), 500);
+  rows jsonb;
+begin
+  if coalesce(p_status, 'active') not in ('active', 'removed', 'all') then
+    raise exception 'status must be active, removed or all' using errcode = 'BH422';
+  end if;
+  select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]') into rows from (
+    select id, game, card_key, card_name, set_code, set_name, number, version, condition, language, foil,
+           price, quantity, status, created_at, updated_at
+    from public.listings
+    where seller_id = p_user and id > coalesce(p_after, 0)
+      and (p_game is null or game = p_game)
+      and (coalesce(p_status, 'active') = 'all' or status = coalesce(p_status, 'active'))
+      and (p_since is null or updated_at > p_since)
+    order by id limit lim) t;
+  return jsonb_build_object('data', rows,
+    'next_cursor', case when jsonb_array_length(rows) = lim then rows -> (lim - 1) -> 'id' end);
+end $$;
+
+create or replace function public.api_create_listings(p_user uuid, p_items jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  n int := jsonb_array_length(p_items);
+  bad int;
+  rows jsonb;
+begin
+  if n < 1 or n > 500 then raise exception 'Send 1 to 500 listings at a time' using errcode = 'BH422'; end if;
+  select min(o) into bad from jsonb_array_elements(p_items) with ordinality e(x, o)
+   where coalesce(x ->> 'card_key', '') !~ '^[^|]+\|[^|]+\|[^|]*\|[^|]*\|[0-9]+$' or coalesce(x ->> 'card_name', '') = '';
+  if bad is not null then
+    raise exception 'Listing % needs a card_key from the catalogue (set|number|rarity|version|n) and a card_name', bad using errcode = 'BH422';
+  end if;
+  with ins as (
+    insert into public.listings (seller_id, game, card_key, card_name, set_code, set_name, number, version,
+                                 condition, language, foil, price, quantity)
+    select p_user, r.game, r.card_key, r.card_name, r.set_code, r.set_name, r.number, nullif(r.version, ''),
+           coalesce(r.condition, 'NM'), upper(coalesce(r.language, 'EN')), coalesce(r.foil, false), r.price, r.quantity
+    from jsonb_to_recordset(p_items) as r(game text, card_key text, card_name text, set_code text, set_name text,
+      number text, version text, condition text, language text, foil boolean, price numeric, quantity int)
+    returning *)
+  select jsonb_agg(to_jsonb(ins) - 'seller_id' order by id) into rows from ins;
+  return jsonb_build_object('data', rows);
+end $$;
+
+create or replace function public.api_update_listings(p_user uuid, p_items jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  n int := jsonb_array_length(p_items);
+  found_n int;
+  missing bigint;
+  rows jsonb;
+begin
+  if n < 1 or n > 500 then raise exception 'Send 1 to 500 changes at a time' using errcode = 'BH422'; end if;
+  if exists (select 1 from jsonb_array_elements(p_items) x where (x ->> 'status') is not null and x ->> 'status' not in ('active', 'removed')) then
+    raise exception 'status must be active or removed' using errcode = 'BH422';
+  end if;
+  select (x ->> 'id')::bigint into missing from jsonb_array_elements(p_items) x
+   where not exists (select 1 from public.listings l where l.id = (x ->> 'id')::bigint and l.seller_id = p_user) limit 1;
+  if missing is not null or exists (select 1 from jsonb_array_elements(p_items) x where x ->> 'id' is null) then
+    raise exception 'Listing % not found', coalesce(missing::text, 'without an id') using errcode = 'BH404';
+  end if;
+  with ch as (
+    select distinct on ((x ->> 'id')::bigint) (x ->> 'id')::bigint as id, (x ->> 'price')::numeric as price,
+           (x ->> 'quantity')::int as quantity, x ->> 'status' as status
+    from jsonb_array_elements(p_items) with ordinality e(x, o) order by (x ->> 'id')::bigint, o desc),
+  up as (
+    update public.listings l set price = coalesce(ch.price, l.price), quantity = coalesce(ch.quantity, l.quantity),
+                                 status = coalesce(ch.status, l.status)
+    from ch where l.id = ch.id and l.seller_id = p_user
+    returning l.*)
+  select jsonb_agg(to_jsonb(up) - 'seller_id' order by id) into rows from up;
+  return jsonb_build_object('data', rows);
+end $$;
+
+-- orders: read (as seller or buyer) and change status
+create or replace function public.api_orders(p_user uuid, p_role text, p_status text, p_since timestamptz, p_limit int, p_after bigint)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  lim int := least(greatest(coalesce(p_limit, 100), 1), 500);
+  role text := coalesce(p_role, 'seller');
+  rows jsonb;
+begin
+  if role not in ('seller', 'buyer') then raise exception 'role must be seller or buyer' using errcode = 'BH422'; end if;
+  select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]') into rows from (
+    select o.id, o.status, o.game, o.card_key, o.card_name, o.set_code, o.set_name, o.number, o.version,
+           o.condition, o.language, o.foil, o.unit_price, o.quantity, o.total, o.listing_id,
+           case when role = 'seller' then b.username else s.username end as counterparty,
+           o.created_at, o.updated_at
+    from public.orders o join public.profiles b on b.id = o.buyer_id join public.profiles s on s.id = o.seller_id
+    where (case when role = 'seller' then o.seller_id else o.buyer_id end) = p_user
+      and o.id > coalesce(p_after, 0)
+      and (p_status is null or o.status = p_status)
+      and (p_since is null or o.updated_at > p_since)
+    order by o.id limit lim) t;
+  return jsonb_build_object('data', rows,
+    'next_cursor', case when jsonb_array_length(rows) = lim then rows -> (lim - 1) -> 'id' end);
+end $$;
+
+create or replace function public.api_set_order_status(p_user uuid, p_order bigint, p_status text)
+returns jsonb language sql security definer set search_path = public as $$
+  select to_jsonb(public._order_status(p_user, p_order, p_status)) - 'buyer_id' - 'seller_id';
+$$;
+
+revoke all on function public.api_authenticate(text) from public, anon, authenticated;
+revoke all on function public.api_me(uuid) from public, anon, authenticated;
+revoke all on function public.api_listings(uuid, text, text, timestamptz, int, bigint) from public, anon, authenticated;
+revoke all on function public.api_create_listings(uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.api_update_listings(uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.api_orders(uuid, text, text, timestamptz, int, bigint) from public, anon, authenticated;
+revoke all on function public.api_set_order_status(uuid, bigint, text) from public, anon, authenticated;
+
+-- =====================================================================
+-- Seller ratings: the buyer of a received order rates the seller once (and may change it)
+-- =====================================================================
+create table if not exists public.reviews (
+  order_id bigint primary key references public.orders (id) on delete cascade,
+  seller_id uuid not null references public.profiles (id) on delete cascade,
+  buyer_id uuid not null references public.profiles (id) on delete cascade,
+  stars int not null check (stars between 1 and 5),
+  comment text check (comment is null or length(comment) <= 500),
+  card_name text,
+  created_at timestamptz not null default now()
+);
+alter table public.reviews add column if not exists card_name text;
+create index if not exists reviews_seller on public.reviews (seller_id, created_at desc);
+alter table public.reviews enable row level security;
+drop policy if exists "reviews are public" on public.reviews;
+create policy "reviews are public" on public.reviews for select using (true);
+revoke insert, update, delete on public.reviews from anon, authenticated;
+
+create or replace function public.leave_review(p_order bigint, p_stars int, p_comment text)
+returns public.reviews language plpgsql security definer set search_path = public as $$
+declare
+  o public.orders;
+  r public.reviews;
+begin
+  if auth.uid() is null then raise exception 'Sign in first'; end if;
+  select * into o from public.orders where id = p_order;
+  if not found or o.buyer_id <> auth.uid() then raise exception 'Order not found'; end if;
+  if o.status <> 'received' then raise exception 'Rate the seller once the cards have arrived'; end if;
+  if p_stars is null or p_stars not between 1 and 5 then raise exception 'Give 1 to 5 stars'; end if;
+  insert into public.reviews (order_id, seller_id, buyer_id, stars, comment, card_name)
+  values (o.id, o.seller_id, o.buyer_id, p_stars, nullif(trim(left(p_comment, 500)), ''), o.card_name)
+  on conflict (order_id) do update set stars = excluded.stars, comment = excluded.comment, created_at = now()
+  returning * into r;
+  return r;
+end $$;
+
+-- average stars, number of ratings and completed sales for a list of sellers (public)
+create or replace function public.seller_stats(p_ids uuid[])
+returns table (seller_id uuid, rating numeric, ratings int, sales int)
+language sql stable security definer set search_path = public as $$
+  select p.id,
+         (select round(avg(stars), 1) from public.reviews r where r.seller_id = p.id),
+         (select count(*)::int from public.reviews r where r.seller_id = p.id),
+         (select count(*)::int from public.orders o where o.seller_id = p.id and o.status = 'received')
+  from public.profiles p where p.id = any (p_ids[1:200]);
+$$;
+revoke all on function public.leave_review(bigint, int, text) from public, anon;
+grant execute on function public.leave_review(bigint, int, text) to authenticated;
+grant execute on function public.seller_stats(uuid[]) to anon, authenticated;
+
+-- =====================================================================
+-- Notifications: wishlist matches and order updates, shown under the bell
+-- =====================================================================
+create table if not exists public.notifications (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  kind text not null,
+  ref bigint,
+  title text not null,
+  body text,
+  link text,
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index if not exists notifications_user on public.notifications (user_id, created_at desc);
+alter table public.notifications enable row level security;
+drop policy if exists "own notifications" on public.notifications;
+create policy "own notifications" on public.notifications for select to authenticated using (user_id = auth.uid());
+drop policy if exists "mark own read" on public.notifications;
+create policy "mark own read" on public.notifications for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "delete own notifications" on public.notifications;
+create policy "delete own notifications" on public.notifications for delete to authenticated using (user_id = auth.uid());
+revoke insert, update, delete on public.notifications from anon, authenticated;
+grant update (read_at) on public.notifications to authenticated;
+grant delete on public.notifications to authenticated;
+
+-- a listing goes on sale, gets cheaper, or comes back in stock: tell everyone who wants it at that price (once a day per listing)
+create or replace function public.notify_wishlist() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status <> 'active' or new.quantity < 1 then return new; end if;
+  if tg_op = 'UPDATE' and not (new.price < old.price or old.quantity < 1 or old.status <> 'active') then return new; end if;
+  insert into public.notifications (user_id, kind, ref, title, body, link)
+  select w.user_id, 'wish', new.id, new.card_name || ' is for sale',
+         format('%s× %s %s at €%s', new.quantity, new.condition, new.language, to_char(new.price, 'FM999990.00'))
+           || coalesce(' · ' || new.set_name, ''),
+         'card:' || new.game || '|' || new.card_key
+  from public.wishlist w
+  where w.game = new.game and w.card_key = new.card_key and w.user_id <> new.seller_id
+    and (w.max_price is null or new.price <= w.max_price)
+    and not exists (select 1 from public.notifications n where n.user_id = w.user_id and n.kind = 'wish'
+                    and n.ref = new.id and n.created_at > now() - interval '1 day');
+  return new;
+end $$;
+drop trigger if exists listings_notify on public.listings;
+create trigger listings_notify after insert or update of price, quantity, status on public.listings
+  for each row execute function public.notify_wishlist();
+
+-- order news for the other side
+create or replace function public.notify_order() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  who uuid;
+  t text;
+  l text;
+begin
+  if tg_op = 'UPDATE' and new.status = old.status then return new; end if;
+  if new.status = 'placed' then who := new.seller_id; t := 'New order: ' || new.quantity || '× ' || new.card_name; l := 'orders';
+  elsif new.status = 'shipped' then who := new.buyer_id; t := 'On its way: ' || new.quantity || '× ' || new.card_name; l := 'account/purchases';
+  elsif new.status = 'received' then who := new.seller_id; t := 'Delivered: ' || new.quantity || '× ' || new.card_name; l := 'orders';
+  elsif new.status = 'cancelled' and tg_op = 'UPDATE' and old.status <> 'awaiting_payment' then
+    who := case when coalesce(nullif(current_setting('bh.actor', true), '')::uuid, auth.uid()) = new.seller_id
+                then new.buyer_id else new.seller_id end;
+    t := 'Cancelled: ' || new.quantity || '× ' || new.card_name;
+    l := case when who = new.buyer_id then 'account/purchases' else 'orders' end;
+  else return new;
+  end if;
+  insert into public.notifications (user_id, kind, ref, title, body, link)
+  values (who, 'order', new.id, t, format('Order #%s · €%s', new.id, to_char(new.total, 'FM999990.00')), l);
+  return new;
+end $$;
+drop trigger if exists orders_notify on public.orders;
+create trigger orders_notify after insert or update of status on public.orders
+  for each row execute function public.notify_order();
+
+-- =====================================================================
+-- Card payments with Stripe Connect (separate charges and transfers)
+-- The buyer pays Binderhouse at checkout; the money is held until the buyer confirms the cards arrived
+-- (or 14 days after shipping), then the seller's share is transferred. Cancelling a paid order refunds it.
+-- The Edge Function in supabase/functions/pay talks to Stripe and calls the pay_* functions below.
+-- =====================================================================
+alter table public.payments enable row level security;
+alter table public.payment_jobs enable row level security;
+alter table public.app_settings enable row level security;
+drop policy if exists "own payments" on public.payments;
+create policy "own payments" on public.payments for select to authenticated using (buyer_id = auth.uid());
+drop policy if exists "settings are public" on public.app_settings;
+create policy "settings are public" on public.app_settings for select using (true);
+revoke all on public.payments from anon, authenticated;
+grant select (id, status, amount, checkout_url, expires_at, created_at, paid_at) on public.payments to authenticated;
+revoke all on public.payment_jobs from anon, authenticated;
+revoke insert, update, delete on public.app_settings from anon, authenticated;
+-- a seller's Stripe account id stays private: only the payments service reads it
+alter table public.seller_accounts enable row level security;
+revoke all on public.seller_accounts from anon, authenticated;
+
+-- reserve the cards and open a payment: orders wait for payment, stock is held until the checkout expires
+create or replace function public.pay_reserve(p_user uuid, p_items jsonb, p_fee_percent numeric)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  pay public.payments;
+  r jsonb;
+begin
+  if p_user is null then raise exception 'Sign in first' using errcode = 'BH401'; end if;
+  insert into public.payments (buyer_id, amount) values (p_user, 0) returning * into pay;
+  r := public._reserve(p_user, p_items, 'awaiting_payment', p_fee_percent, pay.id);
+  update public.payments set amount = (r ->> 'amount')::numeric where id = pay.id;
+  return jsonb_build_object('payment_id', pay.id, 'amount_cents', round((r ->> 'amount')::numeric * 100)::int, 'lines', r -> 'lines');
+end $$;
+
+create or replace function public.pay_attach_session(p_payment bigint, p_session text, p_url text, p_expires timestamptz)
+returns void language sql security definer set search_path = public as $$
+  update public.payments set stripe_session = p_session, checkout_url = p_url, expires_at = p_expires where id = p_payment;
+$$;
+
+-- checkout finished: the orders become real orders, the money is held
+create or replace function public.pay_completed(p_session text, p_intent text, p_charge text)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  pay public.payments;
+  n int;
+begin
+  select * into pay from public.payments where stripe_session = p_session for update;
+  if not found then raise exception 'Unknown checkout session' using errcode = 'BH404'; end if;
+  if pay.status = 'paid' then return 0; end if;
+  update public.payments set status = 'paid', paid_at = now(), payment_intent = p_intent, charge = p_charge where id = pay.id;
+  update public.orders set status = 'placed', payout = 'held' where payment_id = pay.id and status = 'awaiting_payment';
+  get diagnostics n = row_count;
+  -- paid after the stock was already released (it should not happen: sessions expire first); refund those
+  insert into public.payment_jobs (kind, order_id)
+  select 'refund', id from public.orders where payment_id = pay.id and status = 'cancelled' and payout = 'none';
+  update public.orders set payout = 'refunding' where payment_id = pay.id and status = 'cancelled' and payout = 'none';
+  return n;
+end $$;
+
+-- checkout expired or abandoned: release the cards
+create or replace function public.pay_expired(p_session text)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  pay public.payments;
+  n int;
+begin
+  select * into pay from public.payments where stripe_session = p_session for update;
+  if not found or pay.status <> 'open' then return 0; end if;
+  update public.payments set status = 'expired' where id = pay.id;
+  update public.listings l set quantity = l.quantity + o.quantity
+    from public.orders o where o.payment_id = pay.id and o.status = 'awaiting_payment' and l.id = o.listing_id;
+  update public.orders set status = 'cancelled' where payment_id = pay.id and status = 'awaiting_payment';
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- sellers: the Stripe account behind their payouts
+create or replace function public.pay_account(p_user uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('stripe_account', a.stripe_account, 'payouts_enabled', p.payouts_enabled, 'country', p.country)
+  from public.profiles p left join public.seller_accounts a on a.user_id = p.id where p.id = p_user;
+$$;
+create or replace function public.pay_set_account(p_user uuid, p_account text, p_enabled boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_account is not null then
+    insert into public.seller_accounts (user_id, stripe_account) values (p_user, p_account)
+    on conflict (user_id) do update set stripe_account = excluded.stripe_account;
+  end if;
+  if p_enabled is not null then update public.profiles set payouts_enabled = p_enabled where id = p_user; end if;
+end $$;
+create or replace function public.pay_account_updated(p_account text, p_enabled boolean)
+returns void language sql security definer set search_path = public as $$
+  update public.profiles set payouts_enabled = p_enabled
+  where id = (select user_id from public.seller_accounts where stripe_account = p_account);
+$$;
+
+-- transfers and refunds: claim a batch, then report each result
+create or replace function public.pay_jobs_claim(p_limit int)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  rows jsonb;
+begin
+  with c as (
+    select j.id from public.payment_jobs j
+    where j.state = 'pending' or (j.state = 'running' and j.claimed_at < now() - interval '5 minutes')
+    order by j.id limit least(greatest(coalesce(p_limit, 20), 1), 100) for update skip locked),
+  up as (
+    update public.payment_jobs j set state = 'running', claimed_at = now(), tries = tries + 1 from c where j.id = c.id returning j.*)
+  select coalesce(jsonb_agg(jsonb_build_object('id', up.id, 'kind', up.kind, 'order_id', o.id, 'payment_id', o.payment_id,
+           'amount_cents', ((o.total + o.shipping - case when up.kind = 'transfer' then o.fee else 0 end) * 100)::int,
+           'destination', s.stripe_account, 'payment_intent', p.payment_intent, 'charge', p.charge)), '[]')
+    into rows
+  from up join public.orders o on o.id = up.order_id join public.payments p on p.id = o.payment_id
+       left join public.seller_accounts s on s.user_id = o.seller_id;
+  return rows;
+end $$;
+create or replace function public.pay_job_done(p_job bigint, p_ok boolean, p_stripe_id text, p_error text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  j public.payment_jobs;
+begin
+  update public.payment_jobs set state = case when p_ok then 'done' when tries >= 5 then 'failed' else 'pending' end,
+    stripe_id = p_stripe_id, error = p_error, done_at = case when p_ok then now() end
+  where id = p_job returning * into j;
+  if p_ok then
+    update public.orders set payout = case when j.kind = 'transfer' then 'transferred' else 'refunded' end where id = j.order_id;
+  elsif j.state = 'failed' then
+    update public.orders set payout = 'failed' where id = j.order_id;
+  end if;
+end $$;
+
+-- orders shipped 14 days ago and never confirmed count as received (run daily with pg_cron)
+create or replace function public.auto_receive_orders()
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  o record;
+  n int := 0;
+begin
+  for o in select id, buyer_id from public.orders where status = 'shipped' and updated_at < now() - interval '14 days' loop
+    perform public._order_status(o.buyer_id, o.id, 'received');
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+revoke all on function public.pay_reserve(uuid, jsonb, numeric) from public, anon, authenticated;
+revoke all on function public.pay_attach_session(bigint, text, text, timestamptz) from public, anon, authenticated;
+revoke all on function public.pay_completed(text, text, text) from public, anon, authenticated;
+revoke all on function public.pay_expired(text) from public, anon, authenticated;
+revoke all on function public.pay_account(uuid) from public, anon, authenticated;
+revoke all on function public.pay_set_account(uuid, text, boolean) from public, anon, authenticated;
+revoke all on function public.pay_account_updated(text, boolean) from public, anon, authenticated;
+revoke all on function public.pay_jobs_claim(int) from public, anon, authenticated;
+revoke all on function public.pay_job_done(bigint, boolean, text, text) from public, anon, authenticated;
+revoke all on function public.auto_receive_orders() from public, anon, authenticated;
+revoke all on function public.notify_wishlist() from public, anon, authenticated;
+revoke all on function public.notify_order() from public, anon, authenticated;
+
+-- =====================================================================
+-- Cart and "buy a whole deck": all offers for a list of card names, cheapest first (public, like the listings)
+-- =====================================================================
+create index if not exists listings_name on public.listings (game, card_name) where status = 'active';
+create or replace function public.offers_for_names(p_game text, p_names text[])
+returns table (id bigint, seller_id uuid, game text, card_key text, card_name text, set_code text, set_name text,
+  number text, version text, condition text, language text, foil boolean, price numeric, quantity int,
+  seller_username text, seller_country text)
+language sql stable set search_path = public as $$
+  select l.id, l.seller_id, l.game, l.card_key, l.card_name, l.set_code, l.set_name, l.number, l.version, l.condition,
+         l.language, l.foil, l.price, l.quantity, p.username, p.country
+  from public.listings l join public.profiles p on p.id = l.seller_id
+  where l.game = p_game and l.card_name = any (p_names[1:300]) and l.status = 'active' and l.quantity > 0
+  order by l.price, l.id
+  limit 5000;
+$$;
+grant execute on function public.offers_for_names(text, text[]) to anon, authenticated;
+
+-- =====================================================================
+-- Shipping: postage per seller, from postal presets (shipping_data) and each seller's own settings
+-- The rules match js/shipping.js exactly; tools/shipcheck.mjs compares the two on random baskets.
+-- One parcel per seller per checkout: its postage is stored on the first order of that seller's group.
+-- =====================================================================
+alter table public.shipping_data enable row level security;
+drop policy if exists "shipping presets are public" on public.shipping_data;
+create policy "shipping presets are public" on public.shipping_data for select using (true);
+revoke insert, update, delete, truncate on public.shipping_data from anon, authenticated;
+
+-- a seller's shipping settings, as the website saves them (see clean() in js/shipping.js)
+create or replace function public.ship_settings_ok(s jsonb)
+returns boolean language sql immutable set search_path = public as $$
+  select s is null or (
+    jsonb_typeof(s) = 'object'
+    and (select bool_and(k in ('untracked_max', 'free_over', 'handling', 'off', 'custom')) from jsonb_object_keys(s) k) is not false
+    and (s -> 'untracked_max' is null or jsonb_typeof(s -> 'untracked_max') = 'null'
+         or (jsonb_typeof(s -> 'untracked_max') = 'number' and (s ->> 'untracked_max')::numeric between 0 and 100000))
+    and (s -> 'free_over' is null or jsonb_typeof(s -> 'free_over') = 'null'
+         or (jsonb_typeof(s -> 'free_over') = 'number' and (s ->> 'free_over')::numeric between 1 and 100000))
+    and (s -> 'handling' is null or (jsonb_typeof(s -> 'handling') = 'number' and (s ->> 'handling')::numeric between 0 and 50))
+    and (s -> 'off' is null or (jsonb_typeof(s -> 'off') = 'array' and jsonb_array_length(s -> 'off') <= 60
+         and not exists (select 1 from jsonb_array_elements(s -> 'off') x
+                         where jsonb_typeof(x) <> 'string' or x #>> '{}' !~ '^[a-z0-9_]{1,40}$')))
+    and (s -> 'custom' is null or (jsonb_typeof(s -> 'custom') = 'array' and jsonb_array_length(s -> 'custom') <= 10
+         and not exists (
+           select 1 from jsonb_array_elements(s -> 'custom') c
+           where jsonb_typeof(c) <> 'object'
+              or jsonb_typeof(c -> 'name') is distinct from 'string' or length(c ->> 'name') not between 1 and 60
+              or jsonb_typeof(c -> 'zones') is distinct from 'array' or jsonb_array_length(c -> 'zones') not between 1 and 40
+              or exists (select 1 from jsonb_array_elements(c -> 'zones') z
+                         where jsonb_typeof(z) <> 'string' or (z #>> '{}' !~ '^[A-Z]{2}$' and z #>> '{}' not in ('domestic', 'eu', 'europe', 'world')))
+              or jsonb_typeof(c -> 'max_cards') is distinct from 'number' or (c ->> 'max_cards')::numeric <> trunc((c ->> 'max_cards')::numeric)
+              or (c ->> 'max_cards')::numeric not between 1 and 10000
+              or jsonb_typeof(c -> 'price') is distinct from 'number' or (c ->> 'price')::numeric not between 0 and 500
+              or (c -> 'tracked' is not null and jsonb_typeof(c -> 'tracked') <> 'boolean'))))
+    and length(s::text) <= 8000)
+$$;
+alter table public.profiles drop constraint if exists profiles_shipping_ok;
+alter table public.profiles add constraint profiles_shipping_ok check (public.ship_settings_ok(shipping));
+
+-- the quote itself, from the presets d, the seller's country and settings, and the basket
+create or replace function public._ship_quote(d jsonb, p_from text, s jsonb, p_to text, p_cards int, p_value numeric)
+returns jsonb language plpgsql immutable set search_path = public as $$
+declare
+  n int := greatest(1, coalesce(p_cards, 1));
+  band jsonb;
+  grams numeric;
+  mm numeric;
+  zone text;
+  preset jsonb;
+  fx numeric;
+  m jsonb;
+  best numeric;
+  cands jsonb := '[]';
+  lim numeric;
+  pick jsonb;
+  warn text;
+  free boolean;
+  handling numeric;
+begin
+  if coalesce(p_to, '') = '' then return jsonb_build_object('error', 'Choose the country to ship to'); end if;
+  if coalesce(p_from, '') = '' then return jsonb_build_object('error', 'This seller has not set their country yet'); end if;
+  select b into band from jsonb_array_elements(d -> 'packaging' -> 'bands') b
+  where n <= (b ->> 0)::int order by (b ->> 0)::int limit 1;
+  if band is null then return jsonb_build_object('error', 'Too many cards for one parcel: ask the seller'); end if;
+  grams := (band ->> 1)::numeric + (d -> 'packaging' ->> 'per_card_g')::numeric * n;
+  mm := (band ->> 2)::numeric;
+  s := coalesce(s, '{}');
+  zone := case when p_from = p_to then 'domestic'
+               when d -> 'eu' ? p_from and d -> 'eu' ? p_to then 'eu'
+               when d -> 'eu' ? p_to or d -> 'europe' ? p_to then 'europe'
+               else 'world' end;
+  preset := d -> 'countries' -> p_from;
+  if preset is not null then
+    fx := case when preset ->> 'currency' = 'EUR' then 1 else (d -> 'fx' ->> (preset ->> 'currency'))::numeric end;
+  end if;
+  if preset is not null and fx is not null then
+    for m in select x from jsonb_array_elements(preset -> 'methods') x loop
+      continue when coalesce(s -> 'off', '[]') ? (m ->> 'id');
+      continue when not (m -> 'zones' ? zone or m -> 'zones' ? p_to) or coalesce(m -> 'except', '[]') ? p_to;
+      continue when mm < coalesce((m ->> 'min_mm')::numeric, 0);
+      select min((st ->> 2)::numeric) into best from jsonb_array_elements(m -> 'steps') st
+      where grams <= (st ->> 0)::numeric and mm <= (st ->> 1)::numeric;
+      continue when best is null;
+      cands := cands || jsonb_build_object('method', m ->> 'id', 'name', m ->> 'name',
+        'tracked', coalesce((m ->> 'tracked')::boolean, false), 'cents', round(round(best * 100) * fx));
+    end loop;
+  end if;
+  cands := cands || coalesce((
+    select jsonb_agg(jsonb_build_object('method', 'c' || i, 'name', c ->> 'name',
+             'tracked', coalesce((c ->> 'tracked')::boolean, false), 'cents', round((c ->> 'price')::numeric * 100)))
+    from jsonb_array_elements(coalesce(s -> 'custom', '[]')) with ordinality as t(c, i)
+    where n <= (c ->> 'max_cards')::numeric and (c -> 'zones' ? zone or c -> 'zones' ? p_to)), '[]');
+  if jsonb_array_length(cands) = 0 then return jsonb_build_object('error', 'This seller does not ship there yet'); end if;
+  lim := coalesce((s ->> 'untracked_max')::numeric, (d ->> 'untracked_max_default')::numeric);
+  if p_value > lim and exists (select 1 from jsonb_array_elements(cands) c where (c ->> 'tracked')::boolean) then
+    select c into pick from jsonb_array_elements(cands) c where (c ->> 'tracked')::boolean
+    order by (c ->> 'cents')::numeric, c ->> 'method' collate "C" limit 1;
+  else
+    if p_value > lim then warn := 'untracked'; end if;
+    select c into pick from jsonb_array_elements(cands) c
+    order by (c ->> 'cents')::numeric, (c ->> 'tracked')::boolean desc, c ->> 'method' collate "C" limit 1;
+  end if;
+  free := (s ->> 'free_over') is not null and p_value >= (s ->> 'free_over')::numeric;
+  handling := coalesce((s ->> 'handling')::numeric, 0);
+  return jsonb_build_object(
+    'cost', case when free then 0 else round(((pick ->> 'cents')::numeric + round(handling * 100)) / 100, 2) end,
+    'method', pick ->> 'method', 'name', pick ->> 'name', 'tracked', (pick ->> 'tracked')::boolean,
+    'zone', zone, 'grams', grams, 'mm', mm, 'free', free, 'warn', warn);
+end $$;
+
+-- postage for a seller's parcel to a country (anyone may ask: it is what the cart shows)
+create or replace function public.ship_quote(p_seller uuid, p_to text, p_cards int, p_value numeric)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select public._ship_quote((select data from public.shipping_data where id), p.country_code, p.shipping, p_to, p_cards, p_value)
+  from public.profiles p where p.id = p_seller;
+$$;
+
+-- take the cards and open one order per listing, grouped per seller, with that seller's postage on the group's first order.
+-- p_status is 'placed' (pay the seller directly) or 'awaiting_payment' (card checkout, p_payment is the payment).
+create or replace function public._reserve(p_user uuid, p_items jsonb, p_status text, p_fee_percent numeric, p_payment bigint)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  dest text;
+  it jsonb;
+  l public.listings;
+  q int;
+  o public.orders;
+  g record;
+  groups jsonb := '{}';
+  grp uuid;
+  quote jsonb;
+  ids jsonb := '[]';
+  lines jsonb := '[]';
+  amount numeric := 0;
+  postage numeric := 0;
+  d jsonb;
+begin
+  if p_user is null then raise exception 'Sign in first' using errcode = 'BH401'; end if;
+  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 100 then
+    raise exception 'Send 1 to 100 items' using errcode = 'BH422';
+  end if;
+  select country_code into dest from public.profiles where id = p_user;
+  if dest is null then
+    raise exception 'Choose the country you live in (Account → Profile) so sellers can quote postage' using errcode = 'BH422';
+  end if;
+  select data into d from public.shipping_data where id;
+  if d is null then raise exception 'Shipping is not set up yet (run supabase/shipping_data.sql)' using errcode = 'BH409'; end if;
+  -- lock listings in id order so two carts never wait on each other
+  for it in select x from jsonb_array_elements(p_items) x
+            order by case when jsonb_typeof(x -> 'listing_id') = 'number' then (x ->> 'listing_id')::numeric end loop
+    if jsonb_typeof(it -> 'listing_id') is distinct from 'number' or jsonb_typeof(it -> 'qty') is distinct from 'number' then
+      raise exception 'Each item needs a listing_id and a qty' using errcode = 'BH422';
+    end if;
+    q := (it ->> 'qty')::int;
+    if q is null or q < 1 then raise exception 'Quantity must be 1 or more' using errcode = 'BH422'; end if;
+    select * into l from public.listings where id = (it ->> 'listing_id')::bigint for update;
+    if not found or l.status <> 'active' then raise exception 'A listing is no longer for sale' using errcode = 'BH409'; end if;
+    if l.seller_id = p_user then raise exception 'You cannot buy your own listing' using errcode = 'BH422'; end if;
+    if l.quantity < q then raise exception 'Only % left of %', l.quantity, l.card_name using errcode = 'BH409'; end if;
+    if p_status = 'awaiting_payment' and not (select payouts_enabled from public.profiles where id = l.seller_id) then
+      raise exception 'The seller of % has not set up payouts yet', l.card_name using errcode = 'BH409';
+    end if;
+    grp := (groups ->> l.seller_id::text)::uuid;
+    if grp is null then
+      grp := gen_random_uuid();
+      groups := groups || jsonb_build_object(l.seller_id::text, grp);
+    end if;
+    update public.listings set quantity = quantity - q where id = l.id;
+    insert into public.orders (buyer_id, seller_id, listing_id, game, card_key, card_name, set_code, set_name, number, version,
+      condition, language, foil, unit_price, quantity, total, status, payment_id, fee, ship_group, ship_to)
+    values (p_user, l.seller_id, l.id, l.game, l.card_key, l.card_name, l.set_code, l.set_name, l.number, l.version,
+      l.condition, l.language, l.foil, l.price, q, l.price * q, p_status, p_payment,
+      round(l.price * q * greatest(coalesce(p_fee_percent, 0), 0) / 100, 2), grp, dest)
+    returning * into o;
+    ids := ids || to_jsonb(o.id);
+    amount := amount + o.total;
+    lines := lines || jsonb_build_object('order_id', o.id, 'name', o.card_name,
+      'description', concat_ws(' · ', o.set_name, o.number, o.condition, o.language, case when o.foil then 'Foil' end),
+      'qty', q, 'unit_cents', round(o.unit_price * 100)::int);
+  end loop;
+  -- one parcel per seller
+  for g in select o2.seller_id, o2.ship_group, min(o2.id) as first_id, sum(o2.quantity)::int as cards, sum(o2.total) as value,
+                  p.username, p.country_code, p.shipping
+           from public.orders o2 join public.profiles p on p.id = o2.seller_id
+           where o2.ship_group in (select (v #>> '{}')::uuid from jsonb_each(groups) e(k, v))
+           group by o2.seller_id, o2.ship_group, p.username, p.country_code, p.shipping order by min(o2.id) loop
+    quote := public._ship_quote(d, g.country_code, g.shipping, dest, g.cards, g.value);
+    if quote ? 'error' then
+      raise exception '%: %', g.username, quote ->> 'error' using errcode = 'BH409';
+    end if;
+    update public.orders set shipping = (quote ->> 'cost')::numeric, ship_method = quote ->> 'name' where id = g.first_id;
+    postage := postage + (quote ->> 'cost')::numeric;
+    if (quote ->> 'cost')::numeric > 0 then
+      lines := lines || jsonb_build_object('order_id', g.first_id, 'name', 'Postage from ' || g.username,
+        'description', concat_ws(' · ', quote ->> 'name', case when (quote ->> 'tracked')::boolean then 'tracked' end),
+        'qty', 1, 'unit_cents', round((quote ->> 'cost')::numeric * 100)::int);
+    end if;
+  end loop;
+  return jsonb_build_object('order_ids', ids, 'lines', lines, 'shipping', postage, 'amount', amount + postage);
+end $$;
+
+-- buy a whole cart at once (marketplaces without card payments): all or nothing
+create or replace function public.buy_cart(p_items jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Sign in to buy'; end if;
+  if exists (select 1 from public.app_settings where payments_required) then
+    raise exception 'Pay at checkout: this marketplace takes card payments';
+  end if;
+  return public._reserve(auth.uid(), p_items, 'placed', 0, null);
+end $$;
+
+revoke all on function public._ship_quote(jsonb, text, jsonb, text, int, numeric) from public;
+grant execute on function public._ship_quote(jsonb, text, jsonb, text, int, numeric) to anon, authenticated;
+revoke all on function public.ship_quote(uuid, text, int, numeric) from public;
+grant execute on function public.ship_quote(uuid, text, int, numeric) to anon, authenticated;
+revoke all on function public._reserve(uuid, jsonb, text, numeric, bigint) from public, anon, authenticated;
+revoke all on function public.buy_cart(jsonb) from public, anon;
+grant execute on function public.buy_cart(jsonb) to authenticated;
+
+-- Generated by tools/build_shipping.py from data/shipping.json. Do not edit by hand.
+-- Run in the Supabase SQL editor after schema.sql, and again whenever the presets change.
+insert into public.shipping_data (id, data) values (true, $ship${"version":1,"checked":"2026-12-14","about":"Postal presets for sellers. Prices are the single-item counter prices from each postal operator's own price list, read on the date in 'checked'. Each method lists weight/thickness steps as [max grams, max thickness in mm, price]. A seller can switch any method off, add their own, or set a handling fee. Countries without a preset here use only the seller's own methods.","eu":["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE"],"europe":["GB","CH","NO","IS","LI","AD","MC","SM","VA","RS","BA","ME","MK","AL","UA","MD","TR"],"world":["US","CA","JP","AU","NZ","XX"],"names":{"AT":"Austria","BE":"Belgium","BG":"Bulgaria","HR":"Croatia","CY":"Cyprus","CZ":"Czechia","DK":"Denmark","EE":"Estonia","FI":"Finland","FR":"France","DE":"Germany","GR":"Greece","HU":"Hungary","IE":"Ireland","IT":"Italy","LV":"Latvia","LT":"Lithuania","LU":"Luxembourg","MT":"Malta","NL":"Netherlands","PL":"Poland","PT":"Portugal","RO":"Romania","SK":"Slovakia","SI":"Slovenia","ES":"Spain","SE":"Sweden","GB":"United Kingdom","CH":"Switzerland","NO":"Norway","IS":"Iceland","LI":"Liechtenstein","AD":"Andorra","MC":"Monaco","SM":"San Marino","VA":"Vatican City","RS":"Serbia","BA":"Bosnia and Herzegovina","ME":"Montenegro","MK":"North Macedonia","AL":"Albania","UA":"Ukraine","MD":"Moldova","TR":"Türkiye","US":"United States","CA":"Canada","JP":"Japan","AU":"Australia","NZ":"New Zealand","XX":"Another country"},"packaging":{"note":"Estimated parcel for N cards: grams = base + per_card × N; thickness from the first band that holds N cards.","per_card_g":2,"bands":[[3,8,5],[12,25,10],[40,40,20],[100,80,30],[300,150,50],[1000,300,100]]},"fx":{"PLN":null,"note":"EUR per 1 PLN. Not set yet: Polish presets stay off until a dated rate is added here."},"untracked_max_default":25,"countries":{"DE":{"operator":"Deutsche Post / DHL","currency":"EUR","valid_from":"2026-01-01","sources":["https://www.deutschepost.de/de/b/briefe-in-deutschland.html","https://www.deutschepost.de/dam/jcr:c0eb1285-9a22-40b2-8c51-3f70c1a897be/dp-leistungen-und-preise-092026.pdf (Stand 01.09.2026)"],"notes":"Brief International may carry documents only (no goods), so cards going abroad travel as DHL Päckchen or Paket. Deutsche Post has announced new domestic prices from 1 January 2027; they are not included yet.","methods":[{"id":"de_brief","name":"Brief (Standard, Kompakt, Groß, Maxi)","zones":["domestic"],"tracked":false,"steps":[[20,5,0.95],[50,10,1.1],[500,20,1.8],[1000,50,2.9]]},{"id":"de_einwurf","name":"Brief + Einschreiben Einwurf","zones":["domestic"],"tracked":true,"steps":[[20,5,3.3],[50,10,3.45],[500,20,4.15],[1000,50,5.25]]},{"id":"de_paeckchen_s","name":"DHL Päckchen S","zones":["domestic"],"tracked":false,"steps":[[2000,100,4.19]]},{"id":"de_paket","name":"DHL Paket","zones":["domestic"],"tracked":true,"steps":[[5000,600,7.69]]},{"id":"de_paeckchen_eu","name":"DHL Päckchen M International","zones":["eu"],"tracked":false,"steps":[[2000,150,11.99]]},{"id":"de_paket_eu","name":"DHL Paket International","zones":["eu"],"tracked":true,"steps":[[5000,600,20.49]]}]},"AT":{"operator":"Österreichische Post","currency":"EUR","valid_from":"2026-01-01","sources":["https://assets.post.at/-/media/Dokumente/De/Produktblaetter-Folder-Infoblaetter/Folder_Brief_und_Paeckchen_01012026.pdf"],"notes":"International Einschreiben with goods is possible only to some destinations (post.at/laenderinformationen).","methods":[{"id":"at_brief","name":"Brief S / M","zones":["domestic"],"tracked":false,"steps":[[20,5,1.0],[75,5,1.55]]},{"id":"at_paeckchen","name":"Päckchen S / M","zones":["domestic"],"tracked":false,"steps":[[2000,30,3.1],[2000,300,4.65]]},{"id":"at_einschreiben_einfach","name":"Brief / Päckchen S + Einschreiben Einfach","zones":["domestic"],"tracked":true,"steps":[[20,5,3.5],[75,5,4.05],[2000,30,5.6]]},{"id":"at_prio_eu","name":"Brief International PRIO","zones":["eu","europe"],"tracked":false,"steps":[[20,5,1.45],[75,5,2.4],[2000,30,8.45],[2000,300,13.3]]},{"id":"at_eco_eu","name":"Brief International ECO","zones":["eu","europe"],"tracked":false,"steps":[[20,5,1.25],[75,5,2.0],[2000,30,6.7],[2000,300,10.2]]},{"id":"at_prio_world","name":"Brief International PRIO","zones":["world"],"tracked":false,"steps":[[20,5,2.2],[75,5,3.0],[2000,30,15.45],[2000,300,24.95]]},{"id":"at_eco_world","name":"Brief International ECO","zones":["world"],"tracked":false,"steps":[[20,5,2.0],[75,5,2.8],[2000,30,11.35],[2000,300,22.5]]},{"id":"at_prio_einschreiben_eu","name":"Brief International PRIO + Einschreiben","zones":["eu","europe"],"tracked":true,"note":"Goods by Einschreiben only to some countries","steps":[[20,5,5.4],[75,5,6.35],[2000,30,12.4],[2000,300,17.25]]}]},"BE":{"operator":"bpost","currency":"EUR","valid_from":"2026-01-01","sources":["https://www.bpost.be/sites/default/files/pricing/2026/Praktische_gids_voor_particuliere_zendingen_2026_DE.pdf","https://www.bpost.be/sites/default/files/pricing/2026/Leaflet_Pricing_A3_2026_FR.pdf"],"notes":"From 2026, registered letters (domestic and international) may carry documents only. Letters thicker than 30 mm count as parcels. Prices are the single-stamp / counter prices.","methods":[{"id":"be_nonprior","name":"Lettre Non Prior","zones":["domestic"],"tracked":false,"steps":[[50,5,1.63],[100,30,3.26],[350,30,4.89],[1000,30,8.15],[2000,30,11.41]]},{"id":"be_prior","name":"Lettre Prior","zones":["domestic"],"tracked":false,"steps":[[50,5,2.52],[100,30,5.04],[350,30,7.56],[1000,30,12.6],[2000,30,17.64]]},{"id":"be_colis","name":"Colis Standard (to an address)","zones":["domestic"],"tracked":true,"steps":[[2000,600,8.6],[5000,600,11.5]]},{"id":"be_lettre_europe","name":"Lettre Europe","zones":["eu","europe"],"tracked":false,"steps":[[50,5,3.07],[100,30,9.21],[350,30,15.35],[1000,30,21.49],[2000,30,27.63]]},{"id":"be_lettre_world","name":"Lettre Reste du monde","zones":["world"],"tracked":false,"steps":[[50,5,3.29]]},{"id":"be_economy_z1","name":"Colis Economy","zones":["DE","FR","LU","NL"],"tracked":false,"min_mm":31,"steps":[[2000,600,11.6]]},{"id":"be_economy_z2","name":"Colis Economy","zones":["eu","MC"],"tracked":false,"min_mm":31,"steps":[[2000,600,13.75]]},{"id":"be_economy_z3","name":"Colis Economy","zones":["europe"],"except":["MC"],"tracked":false,"min_mm":31,"steps":[[2000,600,17.7]]},{"id":"be_standard_z1","name":"Colis Standard International","zones":["DE","FR","LU","NL"],"tracked":true,"steps":[[5000,600,18.1]]},{"id":"be_standard_z2","name":"Colis Standard International","zones":["eu","MC"],"tracked":true,"steps":[[5000,600,36.2]]},{"id":"be_standard_z3","name":"Colis Standard International","zones":["europe"],"except":["MC"],"tracked":true,"steps":[[5000,600,38.8]]}]},"IT":{"operator":"Poste Italiane","currency":"EUR","valid_from":"2026-05-01","sources":["https://www.media.poste.it/93dc336c-6a17-4111-ac4c-81a8b074489e/web/prodotti-servizio-universale-listino (Ed. Maggio 2026)"],"notes":"International zone 1 is Europe and the Mediterranean basin; 'world' uses zone 2 (Africa, Asia, Americas) and leaves out Oceania (zone 3).","methods":[{"id":"it_posta4","name":"Posta Ordinaria (posta4)","zones":["domestic"],"tracked":false,"steps":[[20,5,1.3],[50,5,2.9],[50,25,2.9],[100,25,2.95],[250,25,4.25],[350,25,5.4],[1000,25,5.85],[2000,25,7.05],[20,50,3.25],[50,50,3.35],[100,50,4.2],[250,50,5.65],[350,50,6.55],[1000,50,6.95],[2000,50,7.6]]},{"id":"it_raccomandata","name":"Posta Raccomandata","zones":["domestic"],"tracked":true,"steps":[[20,25,6.0],[50,25,7.75],[100,25,8.35],[250,25,9.0],[350,25,10.05],[1000,25,12.3],[2000,25,16.45],[20,50,7.75],[50,50,8.35],[100,50,9.0],[250,50,10.05],[350,50,12.3],[1000,50,16.45],[2000,50,16.45]]},{"id":"it_postamail_z1","name":"Postamail Internazionale","zones":["eu","europe"],"tracked":false,"steps":[[20,5,1.35],[50,20,3.3],[100,20,4.35],[250,20,6.35],[350,20,7.25],[350,300,7.55],[1000,300,9.15],[2000,300,14.5]]},{"id":"it_postamail_z2","name":"Postamail Internazionale","zones":["world"],"except":["AU","NZ"],"tracked":false,"steps":[[20,5,2.55],[50,20,4.15],[100,20,5.15],[250,20,9.25],[350,20,9.65],[350,300,10.75],[1000,300,14.5],[2000,300,24.75]]},{"id":"it_raccomandata_z1","name":"Posta Raccomandata Internazionale","zones":["eu","europe"],"tracked":true,"steps":[[20,5,7.65],[50,300,10.2],[100,300,11.35],[250,300,13.7],[350,300,15.35],[1000,300,20.8],[2000,300,30.6]]},{"id":"it_raccomandata_z2","name":"Posta Raccomandata Internazionale","zones":["world"],"except":["AU","NZ"],"tracked":true,"steps":[[20,5,9.05],[50,300,11.65],[100,300,12.9],[250,300,17.75],[350,300,20.05],[1000,300,28.9],[2000,300,43.3]]}]},"ES":{"operator":"Correos","currency":"EUR","valid_from":"2026-01-01","sources":["https://www.correos.es/content/dam/correos/documentos/atc/tarifas/2026/Tarifas_Correos_2026_Peninsula_y_Baleares.pdf"],"notes":"Prices for senders in the Peninsula and the Balearic Islands. International registered letters are for documents only. Paq Ligero prices are for deliveries within the Peninsula and Andorra. The price list sets no thickness limit for letters over 20 g; 300 mm is used here so that only the weight decides.","methods":[{"id":"es_carta","name":"Carta ordinaria","zones":["domestic"],"tracked":false,"steps":[[20,5,0.96],[50,300,1.15],[100,300,1.75],[500,300,3.7],[1000,300,6.9],[2000,300,7.45]]},{"id":"es_certificada","name":"Carta certificada","zones":["domestic"],"tracked":true,"steps":[[20,5,5.74],[50,300,5.93],[100,300,6.53],[500,300,8.48],[1000,300,11.68],[2000,300,12.23]]},{"id":"es_paq_ligero","name":"Paq Ligero","zones":["domestic"],"tracked":true,"steps":[[250,600,6.06],[500,600,7.56],[1000,600,10.61],[2000,600,12.64]]},{"id":"es_carta_z1","name":"Carta internacional","zones":["eu","europe"],"except":["AL","BA","CY","MT","MD"],"tracked":false,"steps":[[20,5,2.0],[50,300,2.3],[100,300,3.1],[500,300,7.4],[1000,300,14.0],[2000,300,22.1]]},{"id":"es_carta_z2","name":"Carta internacional","zones":["eu","europe","world"],"except":["AU","CA","US","JP","NZ"],"tracked":false,"steps":[[20,5,2.1],[50,300,2.6],[100,300,4.3],[500,300,11.08],[1000,300,22.3],[2000,300,38.4]]},{"id":"es_carta_z3","name":"Carta internacional","zones":["AU","CA","US","JP","NZ"],"tracked":false,"steps":[[20,5,2.65],[50,300,3.0],[100,300,5.0],[500,300,11.08],[1000,300,22.3],[2000,300,38.4]]}]},"PT":{"operator":"CTT","currency":"EUR","valid_from":"2026-02-03","sources":["https://www.ctt.pt/application/themes/pdfs/tarifario_2026_MSV4_16_01.pdf (Preços 2026, 3 de fevereiro de 2026)"],"notes":"Normalised and non-normalised letters are for documents only; cards travel as 'pacote postal'. International registered mail is for documents only, so there is no tracked preset for abroad. The price list sets no thickness limit for 'pacote postal'; 300 mm is used here so that only the weight decides.","methods":[{"id":"pt_normal","name":"Correio Normal – pacote postal","zones":["domestic"],"tracked":false,"steps":[[100,300,1.58],[500,300,2.34],[2000,300,5.55]]},{"id":"pt_azul","name":"Correio Azul – pacote postal","zones":["domestic"],"tracked":false,"steps":[[100,300,2.1],[500,300,3.9],[2000,300,7.8]]},{"id":"pt_registado","name":"Correio Registado – pacote postal","zones":["domestic"],"tracked":true,"steps":[[100,300,4.6],[500,300,5.4],[2000,300,8.93]]},{"id":"pt_normal_europe","name":"Correio Normal Internacional – pacote postal","zones":["eu","europe"],"tracked":false,"steps":[[100,300,2.65],[250,300,4.25],[500,300,7.05],[1000,300,10.85],[2000,300,18.47]]},{"id":"pt_normal_world","name":"Correio Normal Internacional – pacote postal","zones":["world"],"except":["US"],"tracked":false,"steps":[[100,300,3.55],[250,300,5.9],[500,300,10.75],[1000,300,19.7],[2000,300,32.3]]},{"id":"pt_azul_europe","name":"Correio Azul Internacional – pacote postal","zones":["eu","europe"],"tracked":false,"steps":[[100,300,5.8],[250,300,7.55],[500,300,9.8],[1000,300,13.2],[2000,300,21.2]]}]},"PL":{"operator":"Poczta Polska","currency":"PLN","valid_from":"2025-03-01","sources":["https://cennik.poczta-polska.pl/plik,1/cennik_uslug_powszechnych_w_obrocie_krajowym_i_zagranicznym_01032025.pdf (still the current list on cennik.poczta-polska.pl on the checked date)"],"notes":"Prices in złoty. They are converted with the PLN rate in 'fx'; until that is set, these presets are not offered.","methods":[{"id":"pl_list_eko","name":"List ekonomiczny","zones":["domestic"],"tracked":false,"steps":[[500,20,4.9],[1000,20,5.6],[2000,300,8.2]]},{"id":"pl_list_prio","name":"List priorytetowy","zones":["domestic"],"tracked":false,"steps":[[500,20,5.8],[1000,20,6.4],[2000,300,9.0]]},{"id":"pl_polecony","name":"Przesyłka polecona ekonomiczna","zones":["domestic"],"tracked":true,"steps":[[500,20,7.8],[1000,20,8.3],[2000,300,15.6]]},{"id":"pl_list_a","name":"List priorytetowy zagraniczny (strefa A)","zones":["eu","europe"],"tracked":false,"steps":[[50,300,10.0],[100,300,13.5],[350,300,15.0],[500,300,18.5],[1000,300,33.0],[2000,300,60.0]]},{"id":"pl_list_b","name":"List priorytetowy zagraniczny (strefa B)","zones":["US","CA"],"tracked":false,"steps":[[50,300,11.0],[100,300,14.5],[350,300,16.0],[500,300,22.5],[1000,300,41.0],[2000,300,80.0]]},{"id":"pl_polecony_a","name":"Polecony priorytetowy zagraniczny (strefa A)","zones":["eu","europe"],"tracked":true,"steps":[[50,300,22.0],[100,300,24.0],[350,300,26.0],[500,300,28.0],[1000,300,38.0],[2000,300,64.2]]}]}},"missing":{"FR":"La Poste's price pages refused automated reading on the checked date.","NL":"PostNL's price pages did not answer on the checked date.","GR":"ELTA's current price lists are on media.elta.gr, which this build could not reach."}}$ship$::jsonb)
+on conflict (id) do update set data = excluded.data, updated_at = now();
