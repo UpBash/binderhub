@@ -151,7 +151,7 @@ Some things to know:
 
 ## Prices on card tiles
 
-Every card tile shows two prices. **Trend** is the market reference price (Magic: Cardmarket trend via Scryfall; Yu-Gi-Oh! and One Piece: TCGplayer, converted to euros at the rate in Settings; none for Pokémon). It is updated daily. **From** is the cheapest Binderhub offer, with the number of offers. With no listings the tile says "No offers yet". The offers come from `offer_summary(game, keys)` in `schema.sql`: up to 300 printings per call, for the tiles on screen. They are kept for a minute and refreshed as soon as you list, edit, remove or buy.
+Every card shows two prices: on every tile (full card list and all browse tabs), on the card's page (and for each printing in its table) and in the wishlist. **Trend** is the market reference price (Magic: Cardmarket trend via Scryfall; Yu-Gi-Oh! and One Piece: TCGplayer, converted to euros at the rate in Settings; none for Pokémon). It is updated daily. **From** is the cheapest Binderhub offer, with the number of offers. With no listings the tile says "No offers yet". The offers come from `offer_summary(game, keys)` in `schema.sql`: up to 300 printings per call, for the tiles on screen. They are kept for a minute and refreshed as soon as you list, edit, remove or buy.
 
 ## Browse categories
 

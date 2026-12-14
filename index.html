@@ -81,6 +81,7 @@ td input.q{width:60px}
 .tile .nm{font-weight:600;line-height:1.3;margin-top:8px}
 .tile .sub{display:flex;justify-content:space-between;gap:8px;color:var(--mut);font-size:13px}
 .tile .sub b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.prices{display:flex;gap:32px;margin-top:10px}.prices .big{margin:0}.prices>div>.st{display:block}
 .tile .of{min-height:19px}.tile .of .from{color:var(--ok)}.tile .of .none{font-style:italic}
 .art{aspect-ratio:63/88;border-radius:10px;overflow:hidden;position:relative;background:var(--soft);transition:transform .15s}
 .tile:hover .art{transform:translateY(-2px)}
@@ -602,21 +603,21 @@ function artHTML(d,i,big){
   return `<div class="art"><div class="fb">${big?`<strong>${esc(c[0])}</strong>`:''}<span class="no">${esc(c[2])}</span></div>${img}</div>`;
 }
 /* a card tile: market trend (reference price in euros) and, once loaded, the cheapest offer on Binderhub */
-function tileHTML(d,i){const c=d.cards[i],ref=refEUR(d,c[6]),k=d.lk?d.lk[i]:ck(d,i);
-  return `<button class="tile" data-i="${i}" data-ck="${esc(k)}">${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span>${d.currency?`<span title="${ref!=null?`Market trend: ${esc(d.priceNote||'')}${d.currency==='USD'?', converted to euros':''}`:'No market price for this printing yet'}">Trend <b>${ref!=null?fmt(ref,'EUR'):'—'}</b></span>`:''}</span>${c[4]?`<span><span class="tag v">${esc(c[4])}</span></span>`:''}<span class="sub of">${offTxt(offerOf(d.key,k))}</span></button>`}
+function tileHTML(d,i,line){const c=d.cards[i],ref=refEUR(d,c[6]),k=d.lk?d.lk[i]:ck(d,i);
+  return `<button class="tile" data-i="${i}" data-ck="${esc(k)}">${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span>${d.currency?`<span title="${ref!=null?`Market trend: ${esc(d.priceNote||'')}${d.currency==='USD'?', converted to euros':''}`:'No market price for this printing yet'}">Trend <b>${ref!=null?fmt(ref,'EUR'):'—'}</b></span>`:''}</span>${c[4]?`<span><span class="tag v">${esc(c[4])}</span></span>`:''}${line?`<span class="sub"><span class="ln">${line}</span></span>`:''}<span class="sub of">${offTxt(offerOf(d.key,k))}</span></button>`}
 /* offers per printing, fetched for the tiles on screen and kept for a minute: OFF[game] = Map(key -> {v, t}) */
 const OFF={},OFF_TTL=60e3;
 function offerOf(g,k){const e=OFF[g]&&OFF[g].get(k);return e&&Date.now()-e.t<OFF_TTL?e.v:undefined}
 const offTxt=o=>o===undefined?'<span>&nbsp;</span>':o===null?'<span class="none">No offers yet</span>':`<b class="from">From ${fmt(o.min,'EUR')}</b><span>${o.offers} ${o.offers===1?'offer':'offers'}</span>`;
 let offRun=0;
-async function fillOffers(){const g=G,run=++offRun,tiles=[...$('#grid').querySelectorAll('.tile[data-ck]')];
+async function fillOffers(){const g=G,run=++offRun,tiles=[...document.querySelectorAll('#grid .tile[data-ck],#catGrid .tile[data-ck]')];
   const need=[...new Set(tiles.map(t=>t.dataset.ck).filter(k=>offerOf(g,k)===undefined))];
   for(let a=0;a<need.length;a+=300){const ks=need.slice(a,a+300);let r;try{r=await BH.offerSummary(g,ks)}catch(e){return}
     const m=OFF[g]||(OFF[g]=new Map()),t=Date.now();ks.forEach(k=>m.set(k,{v:r[k]||null,t}))}
   if(run!==offRun||g!==G)return;
   tiles.forEach(t=>{const o=offerOf(g,t.dataset.ck),el=t.querySelector('.of');if(el&&o!==undefined)el.innerHTML=offTxt(o)})}
 /* a new listing, sale or change shows on the tiles straight away */
-['addListing','updateListing','removeListing','buyCart','checkout','setStatus'].forEach(n=>{const f=BH[n];if(f)BH[n]=function(){for(const g in OFF)delete OFF[g];const r=f.apply(this,arguments);Promise.resolve(r).then(fillOffers,()=>{});return r}});
+['addListing','updateListing','removeListing','buyCart','checkout','setStatus'].forEach(n=>{const f=BH[n];if(f)BH[n]=function(){for(const g in OFF)delete OFF[g];const r=f.apply(this,arguments);Promise.resolve(r).then(()=>{fillOffers();if(dc&&CAT[dc.g]){fillFrom(dc.g,ck(CAT[dc.g],dc.i));fillPrints(dc.g)}},()=>{});return r}});
 let drawn=0;
 function renderGrid(append){
   const d=view;if(!d)return;
@@ -647,7 +648,7 @@ function chase(d,idx,n){const cnt=new Map();idx.forEach(i=>cnt.set(d.cards[i][3]
 function bestPrints(d,ok){const today=localDate(),art=i=>{const sp=d.spr&&d.spr.sets[d.cards[i][1]];return sp&&!sp.m.has(d.rk[i])?'1':'0'};
   const best=new Map(),sc=i=>{const c=d.cards[i],dt=d.sets[c[1]][2]||'';return art(i)+(c[4]?'0':'1')+(dt&&dt>today?'0':'1')+dt};
   for(let i=0;i<d.cards.length;i++){const c=d.cards[i];if(!ok(c))continue;const b=best.get(c[8]);if(b==null||sc(i)>sc(b))best.set(c[8],i)}return [...best.values()]}
-function catTile(d,i,price,line){const c=d.cards[i];return `<button class="tile" data-i="${i}">${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span><b>${price||''}</b></span>${line?`<span class="sub"><span class="ln">${line}</span></span>`:''}</button>`}
+const catTile=(d,i,line)=>tileHTML(d,i,line);
 /* a set's box (or logo, or symbol) over its top card, which shows instead if the cover cannot load */
 /* a set's product image over a grey tile with the set's name, which shows when there is no image or it cannot load.
    Magic has only set symbols: the symbol sits above the name. */
@@ -658,7 +659,6 @@ const setCover=(d,si)=>{const s=d.sets[si],e=d.info&&d.info.by[d.key==='pokemon'
 function setTile(d,si,up){const s=d.sets[si],idx=setIdx(d,si);
   return `<button class="tile setc" data-set="${si}">${setCover(d,si)}<span class="nm">${esc(s[1])}</span><span class="sub"><span>${esc(s[0])}${s[2]?' · '+dayTxt(s[2]):''}</span></span><span class="sub"><span class="${up?'soon':''}">${s[2]?whenTxt(s[2]):''}</span><b>${idx.length} ${up?'so far':idx.length===1?'card':'cards'}</b></span></button>`}
 const coverNote=d=>d.info?` ${{box:'Product images',logo:'Set logos',symbol:'Set symbols'}[d.info.kind]} from ${esc(d.info.source)}.`:'';
-const refTxt=(d,i)=>d.currency&&d.cards[i][6]!=null?fmt(d.cards[i][6],d.currency):'';
 function annTile(a){return `<a class="tile setc" href="${esc(a.url)}" target="_blank" rel="noopener">${coverHTML(a.name,a.f||(imgOK!==false&&a.u),'box')}<span class="nm">${esc(a.name)}</span><span class="sub"><span>${esc(a.code)} · ${dayTxt(a.d)}</span></span><span class="sub"><span class="soon">${whenTxt(a.d)}</span><b>Announced</b></span></a>`}
 function renderCat(){
   const cat=CATG,g=G,tok=++catTok,sec=$('#v-cards');
@@ -667,7 +667,7 @@ function renderCat(){
   sec.classList.toggle('catmode',!!cat);if(!cat)return;
   const T={popular:'Most popular',rising:'Rising this week',new:'New releases',upcoming:'Upcoming sets',deals:'Best deals',listed:'Just listed'}[cat];
   $('#catT').textContent=`${T} · ${GN[g][1]}`;$('#catN').textContent=CAT[g]?'Loading…':`Loading the ${GN[g][1]} catalogue…`;$('#catGrid').innerHTML='';$('#catNote').textContent='';
-  const out=(n,h,note)=>{if(tok!==catTok)return;$('#catN').textContent=n;$('#catGrid').innerHTML=h;$('#catNote').textContent=note||''};
+  const out=(n,h,note)=>{if(tok!==catTok)return;$('#catN').textContent=n;$('#catGrid').innerHTML=h;$('#catNote').textContent=note||'';fillOffers()};
   const empty=(t,x)=>`<div class="empty" style="grid-column:1/-1"><h3>${t}</h3>${x}</div>`;
   loadGame(g).then(async d=>{
     if(tok!==catTok)return;ensureIdx(d);const today=localDate(),skip=CAT_SKIP[g]||[];
@@ -687,7 +687,7 @@ function renderCat(){
       const m=await (d.movers||(d.movers=fetch(`data/${g}/movers.json`).then(r=>r.ok?r.json():null).catch(()=>null)));if(tok!==catTok)return;
       if(!m||!m.ready){const from=m&&m.since;return out('',empty('Collecting a week of prices',from?`We record the reference price of every ${esc(GN[g][1])} card each day, starting ${dayTxt(from)}. The cards that rose and fell most show here once there is a week to compare, from ${dayTxt(new Date(Date.parse(from+'T12:00')+7*864e5).toISOString().slice(0,10))}.`:'Daily price tracking for this game has not started yet.'))}
       const pc=(a,b)=>Math.round((b/a-1)*100),ok=x=>x[0]<d.cards.length,
-        part=(t,L,cls)=>L.length?`<h3 class="gh">${t}</h3>`+L.filter(ok).slice(0,30).map(([i,a,b])=>catTile(d,i,fmt(b,d.currency),`<span class="was">${fmt(a,d.currency)}</span> <span class="${cls}">${b>a?'+':'−'}${Math.abs(pc(a,b))}%</span>`)).join(''):'';
+        part=(t,L,cls)=>L.length?`<h3 class="gh">${t}</h3>`+L.filter(ok).slice(0,30).map(([i,a,b])=>catTile(d,i,`A week ago ${fmt(refEUR(d,a),'EUR')} <span class="${cls}">${b>a?'+':'−'}${Math.abs(pc(a,b))}%</span>`)).join(''):'';
       return out(`Reference price on ${dayTxt(m.to)} against ${dayTxt(m.from)}`,
         (part('Rising',m.up,'off')+part('Falling',m.down,'dn'))||empty('A quiet week','No card worth at least 1 moved by 10% or more this week.'),
         `Cards worth at least ${fmt(1,d.currency)} whose reference price (${d.priceNote}) changed by 10% or more in a week. Each printing counts separately. Prices are recorded daily.`)}
@@ -696,21 +696,21 @@ function renderCat(){
       const hits=rows.map(r=>({r,i:d.byKey.get(r.card_key)})).filter(x=>x.i!=null);
       const why=r=>[r.buyers&&`${r.buyers} bought`,r.wishers&&`${r.wishers} wishlisted`,r.sellers&&`${r.sellers} selling`].filter(Boolean).join(' · ');
       let h='',note='Ranked by how many different people bought, wishlisted or listed each printing on Binderhub in the last 30 days. A purchase counts most.';
-      if(hits.length)h+=`<h3 class="gh">On Binderhub, last 30 days</h3>`+hits.map(({r,i})=>catTile(d,i,refTxt(d,i),esc(why(r)))).join('');
+      if(hits.length)h+=`<h3 class="gh">On Binderhub, last 30 days</h3>`+hits.map(({r,i})=>catTile(d,i,esc(why(r)))).join('');
       if(hits.length<12){
         if(d.stapleSet&&d.stapleSet.size){const pos=new Map((d.staples||[]).map((n,k)=>[n,k]));
           const seen=new Set(hits.map(x=>d.cards[x.i][8])),L=bestPrints(d,c=>d.stapleSet.has(c[8])&&!seen.has(c[8])).sort((a,b)=>pos.get(d.cards[a][8])-pos.get(d.cards[b][8])).slice(0,24);
-          h+=`<h3 class="gh">${esc(d.stapleLabel)}<button data-act="staples">See all ${d.stapleSet.size}</button></h3>`+L.map(i=>catTile(d,i,refTxt(d,i))).join('');
+          h+=`<h3 class="gh">${esc(d.stapleLabel)}<button data-act="staples">See all ${d.stapleSet.size}</button></h3>`+L.map(i=>catTile(d,i)).join('');
           note+=` Until there is more activity, the list is topped up with ${d.stapleLabel.toLowerCase().startsWith('commander')?'the most played Commander cards on EDHREC':'cards played across many tournament decks'}.`}
         else{const si=d.cur0??d.cur,s=d.sets[si],seen=new Set(hits.map(x=>x.i)),L=chase(d,setIdx(d,si).filter(i=>!seen.has(i)),24);
-          h+=`<h3 class="gh">Top cards of ${esc(s[1])}<button data-set="${si}">See the set</button></h3>`+L.map(i=>catTile(d,i,refTxt(d,i),esc(d.cards[i][3]))).join('');
+          h+=`<h3 class="gh">Top cards of ${esc(s[1])}<button data-set="${si}">See the set</button></h3>`+L.map(i=>catTile(d,i,esc(d.cards[i][3]))).join('');
           note+=` Until there is more activity, the list is topped up with the ${d.currency?'highest-priced':'rarest'} cards of the newest set.`}}
       return out(hits.length?`${hits.length} ${hits.length===1?'card':'cards'} with activity on Binderhub`:'Nothing traded on Binderhub yet in the last 30 days',h,note)}
     const L=await BH.recentListings(g,500).catch(e=>{out('',empty('Could not load listings',esc(e.message)));return null});
     if(!L||tok!==catTok)return;
     const who=l=>`${esc(l.condition)} ${esc(l.language)}${l.foil?' · foil':''}${l.seller?.username?' · '+esc(l.seller.username):''}`;
     if(cat==='listed'){const xs=L.map(l=>({l,i:d.byKey.get(l.card_key)})).filter(x=>x.i!=null).slice(0,60);
-      return out(xs.length?`The ${xs.length} newest ${GN[g][1]} listings`:'',xs.length?xs.map(({l,i})=>catTile(d,i,fmt(l.price,'EUR'),`${who(l)} · ${agoTxt(l.created_at)}`)).join(''):empty('Nothing listed yet','Be the first: open any card and list it under “Sell this card”.'),
+      return out(xs.length?`The ${xs.length} newest ${GN[g][1]} listings`:'',xs.length?xs.map(({l,i})=>catTile(d,i,`<b>${fmt(l.price,'EUR')}</b> · ${who(l)} · ${agoTxt(l.created_at)}`)).join(''):empty('Nothing listed yet','Be the first: open any card and list it under “Sell this card”.'),
         xs.length?'Prices are per card and include no postage. Open a card to see every offer and the postage to you.':'')}
     if(!d.currency)return out('',empty('No reference prices for this game',`Our ${esc(GN[g][1])} card data has no prices, so deals cannot be worked out. Try “Just listed” instead.`));
     const best=new Map();
@@ -719,7 +719,7 @@ function renderCat(){
       const b=best.get(i);if(!b||l.price<b.l.price)best.set(i,{l,i,ref,off})}
     const xs=[...best.values()].sort((a,b)=>b.off-a.off||a.l.price-b.l.price).slice(0,48);
     out(xs.length?`${xs.length} ${xs.length===1?'listing':'listings'} at least 15% under the reference price`:'',
-      xs.length?xs.map(({l,i,ref,off})=>catTile(d,i,fmt(l.price,'EUR'),`<span class="was">${fmt(ref,'EUR')}</span> <span class="off">−${Math.min(99,Math.round(off*100))}%</span> · ${who(l)}`)).join(''):empty('No deals right now','No listing in Excellent condition or better is at least 15% under its reference price. Check back later, or see “Just listed”.'),
+      xs.length?xs.map(({l,i,ref,off})=>catTile(d,i,`<b>${fmt(l.price,'EUR')}</b> <span class="off">−${Math.min(99,Math.round(off*100))}%</span> · ${who(l)}`)).join(''):empty('No deals right now','No listing in Excellent condition or better is at least 15% under its reference price. Check back later, or see “Just listed”.'),
       `Only listings in Excellent condition or better, compared with the reference price of the same printing (${d.priceNote}${d.currency==='USD'?', converted to euros':''}). Checked against the 500 newest listings. Postage is not included.`);
   }).catch(err=>out('',empty('Could not load the catalogue',esc(err.message)+'. Check your connection and try again.')));
 }
@@ -739,7 +739,8 @@ function openCard(g,i){
 <div class="dgrid" style="margin-top:14px"><div>${artHTML(d,i,1)}${alts?`<p class="st">This card has ${alts.length} different artworks across its printings.</p>`:''}</div>
 <div>
 <div class="facts"><div><b><button class="lk" id="dSet">${esc(s[1])}</button></b></div>${d.nameTags?d.nameTags[c[8]].map(t=>`<div><button class="lk" data-deck="${t}">${esc(d.tags[t])}</button></div>`).join(''):''}${d.stapleSet&&d.stapleSet.has(c[8])?`<div><span class="tag">${d.stapleLabel.startsWith('Commander')?'Commander staple':'Staple'}</span></div>`:''}<div><b>${esc(c[2])}</b></div><div>${esc(c[3]||'—')}</div>${c[4]?`<div><span class="tag v">${esc(c[4])}</span></div>`:''}</div>
-<div class="big">${d.currency?fmt(c[6],d.currency):'No price yet'}</div><div class="st">${d.currency?'Reference price · ':''}${have?`You have ${have} in stock`:'Not in your stock'}</div>
+<div class="prices"><div><span class="st">Trend</span><div class="big">${d.currency?fmt(refEUR(d,c[6]),'EUR'):'—'}</div><span class="st">${!d.currency?'No market prices for this game':c[6]==null?'No market price yet':d.currency==='USD'?`${fmt(c[6],'USD')} on TCGplayer`:'Cardmarket trend'}</span></div>
+<div><span class="st">From</span><div class="big" id="dFrom">…</div><span class="st" id="dOffers">&nbsp;</span></div></div><div class="st">${have?`You have ${have} in stock`:'Not in your stock'}</div>
 <div class="cw"><svg id="chart" role="img" aria-label="Price history chart"></svg><div id="tip" class="hide"></div></div>
 <p class="note" id="hNote"></p>
 <h3 class="sec">For sale</h3><div id="offers"><p class="st">Loading offers…</p></div>
@@ -756,7 +757,7 @@ ${ME&&PROFILE&&!PROFILE.country_code?'<p class="note">Buyers cannot order until 
 ${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD reference at your rate of ${(+S.fx).toFixed(2)}. Change the rate under Repricing.</p>`:''}
 </div></div>
 <h3 style="margin-top:26px">${prints.length>1?`${prints.length} printings`:'1 printing'}</h3>
-<div class="scroll" style="max-height:340px;overflow-y:auto"><table class="stack prints"><thead><tr><th>Set</th><th>Number</th><th>Rarity</th><th>Version</th><th class="num">Price</th></tr></thead><tbody>${prints.map(j=>{const p=d.cards[j],ps=d.sets[p[1]];return `<tr data-j="${j}" class="${j===i?'cur':''}" tabindex="0"><td>${esc(ps[1])} <span class="st">${esc(ps[2]||'')}</span></td><td>${esc(p[2])}</td><td>${esc(p[3])}</td><td>${p[4]?`<span class="tag v">${esc(p[4])}</span>`:'Regular'}</td><td class="num">${d.currency?fmt(p[6],d.currency):'—'}</td></tr>`}).join('')}</tbody></table></div>`;
+<div class="scroll" style="max-height:340px;overflow-y:auto"><table class="stack prints"><thead><tr><th>Set</th><th>Number</th><th>Rarity</th><th>Version</th><th class="num">Trend</th><th class="num">From</th></tr></thead><tbody>${prints.map(j=>{const p=d.cards[j],ps=d.sets[p[1]];return `<tr data-j="${j}" class="${j===i?'cur':''}" tabindex="0"><td>${esc(ps[1])} <span class="st">${esc(ps[2]||'')}</span></td><td>${esc(p[2])}</td><td>${esc(p[3])}</td><td>${p[4]?`<span class="tag v">${esc(p[4])}</span>`:'Regular'}</td><td class="num">${d.currency&&p[6]!=null?fmt(refEUR(d,p[6]),'EUR'):'—'}</td><td class="num" data-pk="${esc(ck(d,j))}"></td></tr>`}).join('')}</tbody></table></div>`;
   $('#dlg').classList.remove('hide');$('#dClose').focus();
   $('#dClose').onclick=closeCard;
   $('#dSet').onclick=()=>{closeCard();location.hash='cards';if(g!==G){G=g;try{localStorage.setItem('bh-g',G)}catch(e){}renderGames();page=0;sel.clear();renderStock()}d.cur=c[1];cq.value='';shown=PAGE;renderSets();openGame()};
@@ -782,7 +783,7 @@ ${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD refe
   if($('#pShip'))$('#pShip').onclick=()=>closeCard();
   $('#aSellSet').onclick=()=>{$('#aQty').value=PLAY[g];$('#aSell').click()};
   $$('#dbox [data-deck]').forEach(b=>b.onclick=()=>{const t=+b.dataset.deck;closeCard();location.hash='cards';if(g!==G){G=g;try{localStorage.setItem('bh-g',G)}catch(e){}renderGames();openGame()}setDeck(t)});
-  setWishBtn();loadOffers();
+  setWishBtn();loadOffers();fillFrom(g,ck(d,i));fillPrints(g);
   drawChart();
   const hk=g+':s'+c[1];
   if(!HIST[hk]&&d.currency){HIST[hk]=getJSON(`data/${g}/hist/s${c[1]}.json`).catch(()=>({dates:[],p:{}}));}
@@ -1132,6 +1133,14 @@ async function toggleWish(g,i){
   setWishBtn();
 }
 let PLAN=null,OFFERS=new Map();
+/* the card page's "From": cheapest offer and number of offers, the same numbers as on the tiles */
+async function fillFrom(g,k){const o=offerOf(g,k)!==undefined?offerOf(g,k):await BH.offerSummary(g,[k]).then(r=>{const v=r[k]||null;(OFF[g]||(OFF[g]=new Map())).set(k,{v,t:Date.now()});return v}).catch(()=>undefined);
+  if(!dc||dc.g!==g||ck(CAT[g],dc.i)!==k||!$('#dFrom'))return;
+  $('#dFrom').textContent=o?fmt(o.min,'EUR'):'—';$('#dOffers').textContent=o?`${o.offers} ${o.offers===1?'offer':'offers'} · ${o.copies} ${o.copies===1?'copy':'copies'}`:o===null?'No offers yet':''}
+/* "From" for every printing in the card page's table */
+async function fillPrints(g){const cells=[...$$('#dbox [data-pk]')],ks=cells.map(c=>c.dataset.pk).filter(k=>offerOf(g,k)===undefined);
+  if(ks.length){const r=await BH.offerSummary(g,ks).catch(()=>null);if(!r)return;const m=OFF[g]||(OFF[g]=new Map()),t=Date.now();ks.forEach(k=>m.set(k,{v:r[k]||null,t}))}
+  cells.forEach(c=>{if(!c.isConnected)return;const o=offerOf(g,c.dataset.pk);c.innerHTML=o?`<b>${fmt(o.min,'EUR')}</b>`:'<span class="st">—</span>'})}
 async function loadOffers(){
   if(!dc)return;const {g,i}=dc,box=$('#offers');if(!box)return;
   try{
@@ -1455,8 +1464,8 @@ async function renderAccount(){
 <div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th class="num">Qty</th><th class="num">Price €</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr data-lid="${l.id}"><td>${cardCell(l)}${l.quantity?'':'<div><span class="dn">Sold out</span></div>'}</td><td>${vers(l)}</td><td class="num"><input class="ed q" type="number" min="0" max="9999" value="${l.quantity}" data-lf="quantity" aria-label="Quantity"></td><td class="num"><input class="ed" type="number" step="0.01" min="0.02" value="${(+l.price).toFixed(2)}" data-lf="price" aria-label="Price"></td><td><button class="sm" data-rm="${l.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>`
         :`<div class="empty"><h3>Nothing for sale yet</h3>Open any card and press “List for sale”, or select rows in <a href="#stock">Stock</a> and choose “Put up for sale”.</div>`);
     }else if(tab==='wishlist'){
-      const ws=await BH.wishlist();WISH=new Map(ws.map(x=>[x.game+'|'+x.card_key,x]));const low=ws.length?await BH.lowest(ws):{};
-      put(ws.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th class="num">Lowest offer</th><th class="num">Your max €</th><th></th></tr></thead><tbody>${ws.map(w=>{const lo=low[w.game+'|'+w.card_key];return `<tr data-wg="${esc(w.game)}" data-wk="${esc(w.card_key)}"><td>${cardCell(w)}${w.version?`<div><span class="tag v">${esc(w.version)}</span></div>`:''}</td><td class="num">${lo!=null?`<b>${eur(lo)}</b>${w.max_price&&lo<=w.max_price?'<br><span class="up">Within your price</span>':''}`:'<span class="st">No offers yet</span>'}</td><td class="num"><input class="ed" type="number" step="0.01" min="0" value="${w.max_price??''}" placeholder="Any" data-wf="max_price" aria-label="Your max price"></td><td><button class="sm" data-wrm="1">Remove</button></td></tr>`}).join('')}</tbody></table></div>`
+      const ws=await BH.wishlist();WISH=new Map(ws.map(x=>[x.game+'|'+x.card_key,x]));const low=ws.length?await BH.lowest(ws):{};await Promise.all([...new Set(ws.map(w=>w.game))].map(g=>loadGame(g).catch(()=>0)));
+      put(ws.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th class="num">Trend</th><th class="num">Lowest offer</th><th class="num">Your max €</th><th></th></tr></thead><tbody>${ws.map(w=>{const lo=low[w.game+'|'+w.card_key];return `<tr data-wg="${esc(w.game)}" data-wk="${esc(w.card_key)}"><td>${cardCell(w)}${w.version?`<div><span class="tag v">${esc(w.version)}</span></div>`:''}</td><td class="num">${(r=>r!=null?eur(r):'<span class="st">—</span>')(refOf({g:w.game,k:w.card_key}))}</td><td class="num">${lo!=null?`<b>${eur(lo)}</b>${w.max_price&&lo<=w.max_price?'<br><span class="up">Within your price</span>':''}`:'<span class="st">No offers yet</span>'}</td><td class="num"><input class="ed" type="number" step="0.01" min="0" value="${w.max_price??''}" placeholder="Any" data-wf="max_price" aria-label="Your max price"></td><td><button class="sm" data-wrm="1">Remove</button></td></tr>`}).join('')}</tbody></table></div>`
         :`<div class="empty"><h3>Your wishlist is empty</h3>Open any card and press “♡ Wishlist”. You will see the lowest offer for each card here.</div>`);
     }else if(tab==='payouts'){
       const st=await BH.payoutStatus();if(PROFILE)PROFILE.payouts_enabled=st.payouts_enabled;
