@@ -55,6 +55,9 @@ def num(x):
 
 # Each game returns: meta, sets [[code, name, date, series]], cards [[name, set_i, number, rarity, variant, img, price, type]]
 
+MTG_STAPLES = 300
+
+
 def magic(cache, offline):
     bulk = json.load(urllib.request.urlopen(urllib.request.Request("https://api.scryfall.com/bulk-data", headers=UA), timeout=60)) if not offline else None
     if bulk:
@@ -64,6 +67,10 @@ def magic(cache, offline):
     rows = load(os.path.join(cache, "mtg", "default.jsonl.gz"))
     smeta = {s["code"]: s for s in load(os.path.join(cache, "mtg", "sets.json"))["data"]}
     sets, sidx, cards = [], {}, []
+    rank = {}
+    for c in rows:
+        if c.get("edhrec_rank"):
+            rank[c["name"]] = min(rank.get(c["name"], 10**9), c["edhrec_rank"])
     rows.sort(key=lambda c: (c.get("released_at", ""), c["set"]))
     for c in rows:
         if c.get("digital"):
@@ -89,7 +96,8 @@ def magic(cache, offline):
         price = num(p.get("eur")) or num(p.get("eur_foil"))
         cards.append([c["name"], sidx[code], c["collector_number"], (c.get("rarity") or "").title(), " · ".join(v), c["id"], price, c.get("type_line", "")])
     meta = {"source": "Scryfall", "sourceUrl": "https://scryfall.com", "currency": "EUR", "priceNote": "Cardmarket trend price, via Scryfall",
-            "img": "https://cards.scryfall.io/normal/front/{0}/{1}/{id}.jpg"}
+            "img": "https://cards.scryfall.io/normal/front/{0}/{1}/{id}.jpg",
+            "staples": sorted(n for n, r in rank.items() if r <= MTG_STAPLES), "stapleLabel": f"Commander staples (top {MTG_STAPLES} on EDHREC)"}
     return meta, sets, cards
 
 
@@ -123,6 +131,7 @@ def pokemon(cache, offline):
 def yugioh(cache, offline):
     cp = get("https://db.ygoprodeck.com/api/v7/cardinfo.php?misc=yes", os.path.join(cache, "ygo", "cards.json"), offline)
     sp = get("https://db.ygoprodeck.com/api/v7/cardsets.php", os.path.join(cache, "ygo", "sets.json"), offline)
+    st = get("https://db.ygoprodeck.com/api/v7/cardinfo.php?staple=yes", os.path.join(cache, "ygo", "staples.json"), offline)
     smeta = {s["set_name"]: s for s in load(sp)}
     rows = load(cp)["data"]
     by_set = {}
@@ -144,7 +153,9 @@ def yugioh(cache, offline):
             r = p.get("set_rarity") or ""
             cards.append([c["name"], i, p["set_code"], r, "", c["card_images"][0]["id"], num(p.get("set_price")), c.get("humanReadableCardType", c.get("type", ""))])
     meta = {"source": "YGOPRODeck", "sourceUrl": "https://ygoprodeck.com", "currency": "USD", "priceNote": "TCGplayer price for this printing, via YGOPRODeck",
-            "img": "https://images.ygoprodeck.com/images/cards_small/{id}.jpg", "alts": alts}
+            "img": "https://images.ygoprodeck.com/images/cards_small/{id}.jpg", "alts": alts,
+            "tags": {c["name"]: [c["archetype"]] for c in rows if c.get("archetype")}, "tagLabel": "archetype",
+            "staples": sorted({c["name"] for c in load(st)["data"]}), "stapleLabel": "Staples"}
     return meta, sets, cards
 
 
@@ -178,8 +189,13 @@ def onepiece(cache, offline):
                     break
             cards.append([name.strip(), i, c["card_set_id"], c.get("rarity") or "", " · ".join(var), c["card_image_id"], num(c.get("market_price")),
                           " · ".join(x for x in [c.get("card_type"), c.get("card_color")] if x)])
+    tags = {}
+    for c, card in zip([c for sid in sids for c in groups[sid]], cards):
+        for t in (c.get("sub_types") or "").split("/"):
+            if t.strip():
+                tags.setdefault(card[0], set()).add(t.strip())
     meta = {"source": "OPTCG API", "sourceUrl": "https://optcgapi.com", "currency": "USD", "priceNote": "TCGplayer market price, via optcgapi.com",
-            "img": "https://optcgapi.com/media/static/Card_Images/{id}.jpg"}
+            "img": "https://optcgapi.com/media/static/Card_Images/{id}.jpg", "tags": {n: sorted(v) for n, v in tags.items()}, "tagLabel": "type"}
     return meta, sets, cards
 
 
@@ -253,6 +269,7 @@ def write(key, title, meta, sets, cards):
             blocks.append([c[1], 1])
     meta = dict(meta)
     alts = meta.pop("alts", None)
+    tags, staples = meta.pop("tags", None), meta.pop("staples", None)
     out = os.path.join(OUT, key)
     if os.path.isdir(out):
         import shutil; shutil.rmtree(out)
@@ -260,6 +277,15 @@ def write(key, title, meta, sets, cards):
            "blocks": blocks, "stride": 6, "c": flat}
     if alts:
         doc["alts"] = {n: len(v) for n, v in alts.items()}
+    names = list(tabs["names"])
+    if tags:  # decks: archetypes (Yu-Gi-Oh!) or types (One Piece), per card name
+        tl = sorted({t for v in tags.values() for t in v}, key=str.lower)
+        ti = {t: i for i, t in enumerate(tl)}
+        doc["tags"] = tl
+        doc["nameTags"] = [[ti[t] for t in tags.get(n, [])] for n in names]
+    if staples:
+        ni = tabs["names"]
+        doc["staples"] = sorted(ni[n] for n in staples if n in ni)
     size = dump(os.path.join(out, "cat.json"), doc)
     dump(os.path.join(out, "img.json"), [c[5] for c in cards])
     si = default_set(key, sets)

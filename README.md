@@ -90,3 +90,18 @@ supabase functions deploy api --no-verify-jwt
 
 `--no-verify-jwt` is needed because callers send Binderhouse API keys, not Supabase sign-in tokens.
 The endpoint list and examples are on the Seller API page.
+
+## Decks, engines and staples
+
+`cat.json` can carry `tags` (deck families) with `nameTags` (tags per card name), and `staples` (name indexes):
+
+| Game | Decks | Staples |
+|---|---|---|
+| Yu-Gi-Oh! | archetypes from YGOPRODeck (decks and engines) | YGOPRODeck's staple list (`cardinfo.php?staple=yes`) |
+| One Piece | card types (Straw Hat Crew, Navy…) | none in the source |
+| Magic | none in the source | Commander staples: top 300 by EDHREC rank, via Scryfall |
+| Pokémon | none in the source | none in the source |
+
+Under the search box, Decks opens a searchable list and Staples toggles the staple filter; both show one printing per card.
+Archetype and type names are also searchable text. In a card window, Buy a playset (3 for Yu-Gi-Oh!, 4 for the other
+games) buys the cheapest copies across sellers, and List a playset lists that many.

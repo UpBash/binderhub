@@ -48,6 +48,8 @@ main{max-width:1200px;margin:auto;padding:24px max(4vw,16px) 60px}
 .ctl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:var(--mut);font-size:14px;margin:8px 0 20px}
 .ctl button{all:unset;cursor:pointer;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--ln)}
 .ctl button:focus-visible{outline:2px solid var(--ink)}
+.ctl button[aria-pressed=true]{text-decoration-color:var(--ink);text-decoration-thickness:2px}
+.facts .lk{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--ln)}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
 .bar input[type=search]{flex:1 1 240px}
 .scroll{overflow-x:auto}
@@ -171,7 +173,7 @@ textarea.plain{min-height:80px;font:inherit}
 <section id="v-cards">
 <div class="search"><input type="search" id="cq" placeholder="Search any card or number" aria-label="Search cards"></div>
 <h1 id="cT">Loading…</h1>
-<div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="fBtn">Filter</button></div>
+<div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="deckBtn" class="hide">Decks</button><button id="stapleBtn" class="hide" aria-pressed="false">Staples</button><button id="fBtn">Filter</button><button id="clrBtn" class="hide">Clear</button></div>
 <div class="bar hide" id="filters">
 <select id="cRar" aria-label="Rarity"></select>
 <select id="cVar" aria-label="Version"></select>
@@ -311,6 +313,8 @@ textarea.plain{min-height:80px;font:inherit}
 </main>
 
 <div class="dlg hide" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dName"><div class="dbox" id="dbox"></div></div>
+<div class="dlg hide" id="deckDlg" role="dialog" aria-modal="true" aria-labelledby="deckT"><div class="dbox sheet"><div class="dh"><h2 id="deckT">Decks</h2><button class="sm" id="deckClose">Close</button></div>
+<input type="search" id="dq" placeholder="Find a deck or engine" aria-label="Find a deck" style="width:100%;margin-top:12px"><div class="slist" id="dlist"></div></div></div>
 <div class="dlg hide" id="setsDlg" role="dialog" aria-modal="true" aria-labelledby="setsT"><div class="dbox sheet"><div class="dh"><h2 id="setsT">Sets</h2><button class="sm" id="setsClose">Close</button></div>
 <input type="search" id="sq" placeholder="Find a set" aria-label="Find a set" style="width:100%;margin-top:12px"><div class="slist" id="slist"></div></div></div>
 <div class="dlg hide" id="authDlg" role="dialog" aria-modal="true" aria-labelledby="authT"><div class="dbox sheet">
@@ -342,6 +346,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=(n,cur)=>n==null?'—':(cur==='USD'?'$':'€')+(+n).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
 const eur=n=>fmt(n,'EUR');
 const GAMES=[['yugioh','Yu-Gi-Oh!','#8b3fd1'],['pokemon','Pokémon','#c99700'],['magic','Magic','#d9480f'],['onepiece','One Piece','#1d5fd8']];
+/* a playset: the most copies a deck may run */
+const PLAY={yugioh:3,pokemon:4,magic:4,onepiece:4};
 const GN=Object.fromEntries(GAMES.map(g=>[g[0],g])),CONDS=['MT','NM','EX','GD','LP','PL','PO'];
 const KEY='bh-v3';
 const IMG={magic:id=>`https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg`,pokemon:id=>id.startsWith("http")?id:`https://images.pokemontcg.io/${id}`,yugioh:id=>`https://images.ygoprodeck.com/images/cards_small/${id}.jpg`,onepiece:id=>`https://optcgapi.com/media/static/Card_Images/${id}.jpg`};
@@ -384,12 +390,12 @@ function loadGame(g){
   return loading[g]=Promise.all([getJSON(`data/${g}/cat.json`,(got,total)=>{const est=total||({magic:3.5e6,yugioh:1.7e6,pokemon:5e5,onepiece:1.5e5}[g]);LP[g]=Math.min(99,Math.round(got/est*100));if(g===G&&!CAT[g]&&cq.value.trim())$('#cN').textContent=`Loading all ${GN[g][1]} cards for search… ${LP[g]}%`}),getSpr(g)]).then(([raw,sp])=>{
     const t=performance.now(),f=raw.c,k=raw.stride,n=f.length/k,N=raw.names,Rr=raw.rars,V=raw.vars,T=raw.types,NT=raw.nameType;
     const d={...raw,c:null,key:g,cards:new Array(n)};
-    let r=0;for(const [si,cnt] of raw.blocks)for(let e=r+cnt;r<e;r++){const j=r*k,ni=f[j];d.cards[r]=[N[ni],si,String(f[j+1]),Rr[f[j+2]],V[f[j+3]],null,f[j+4],T[f[j+5]?f[j+5]-1:NT[ni]]]}
+    let r=0;for(const [si,cnt] of raw.blocks)for(let e=r+cnt;r<e;r++){const j=r*k,ni=f[j];d.cards[r]=[N[ni],si,String(f[j+1]),Rr[f[j+2]],V[f[j+3]],null,f[j+4],T[f[j+5]?f[j+5]-1:NT[ni]],ni]}
     const today=localDate();
     d.order=d.sets.map((s,i)=>i).sort((a,b)=>(d.sets[b][2]||'0').localeCompare(d.sets[a][2]||'0')||b-a);
     d.rank=new Map(d.order.map((i,k)=>[i,k]));const MAIN={magic:['expansion','core','masters','draft innovation'],onepiece:['Booster']}[g];
     d.cur=d.order.find(i=>(!d.sets[i][2]||d.sets[i][2]<=today)&&(!MAIN||MAIN.includes(d.sets[i][3])))??d.order[0];
-    d.rar=raw.rars.filter(Boolean);d.vars=[...new Set(raw.vars.flatMap(v=>v?v.split(' · '):[]))].slice(0,20);
+    d.stapleSet=new Set(raw.staples||[]);d.rar=raw.rars.filter(Boolean);d.vars=[...new Set(raw.vars.flatMap(v=>v?v.split(' · '):[]))].slice(0,20);
     attachSpr(d,sp);
     d.prep=performance.now()-t;
     (window.requestIdleCallback||setTimeout)(()=>ensureIdx(d));
@@ -401,7 +407,7 @@ function loadGame(g){
 function ensureIdx(d){
   if(d.byKey)return d;
   const seen=new Map();d.keys=d.cards.map(c=>{const b=`${d.sets[c[1]][0]}|${c[2]}|${c[3]}|${c[4]}`,m=seen.get(b)||0;seen.set(b,m+1);return b+'|'+m});
-  d.hay=d.cards.map(c=>{const s=d.sets[c[1]];return (c[0]+' '+s[0]+' '+c[2]+' '+s[0]+'-'+c[2]+' '+c[4]).toLowerCase()});
+  d.hay=d.cards.map(c=>{const s=d.sets[c[1]];return (c[0]+' '+s[0]+' '+c[2]+' '+s[0]+'-'+c[2]+' '+c[4]+(d.nameTags?' '+d.nameTags[c[8]].map(t=>d.tags[t]).join(' '):'')).toLowerCase()});
   d.byName=new Map();d.byKey=new Map();d.byNum=new Map();
   d.cards.forEach((c,i)=>{let a=d.byName.get(c[0]);if(!a)d.byName.set(c[0],a=[]);a.push(i);d.byKey.set(d.keys[i],i);const nk=(d.sets[c[1]][0]+'|'+c[2]).toLowerCase();if(!d.byNum.has(nk))d.byNum.set(nk,i);const nn=c[2].toLowerCase();if(!d.byNum.has(nn))d.byNum.set(nn,i)});
   return d;
@@ -419,7 +425,7 @@ function renderGames(){
   $('#games').innerHTML=GAMES.map(([k,t,c])=>`<button data-gm="${k}" class="${G===k?'on':''}" aria-pressed="${G===k}" style="--c:${c}"><i></i>${t}</button>`).join('');
   document.documentElement.style.setProperty('--gc',GN[G][2]);
 }
-$('#games').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.gm===G)return;G=b.dataset.gm;try{localStorage.setItem('bh-g',G)}catch(e){}cq.value='';shown=PAGE;page=0;sel.clear();if($('#csv').value===lastSample){$('#csv').value='';$('#prev2').innerHTML='';$('#doImport').disabled=true}renderGames();route();openGame();renderStock();renderRule()});
+$('#games').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.gm===G)return;G=b.dataset.gm;try{localStorage.setItem('bh-g',G)}catch(e){}cq.value='';DECK=null;STAPLE=false;setDeckUI(null);shown=PAGE;page=0;sel.clear();if($('#csv').value===lastSample){$('#csv').value='';$('#prev2').innerHTML='';$('#doImport').disabled=true}renderGames();route();openGame();renderStock();renderRule()});
 
 /* ---------- catalogue view ---------- */
 const cq=$('#cq');const PAGE=60;let shown=PAGE,results=[],view=null;
@@ -455,30 +461,63 @@ function renderSets(){
   $('#setsT').textContent=`${d.sets.length.toLocaleString('en-GB')} ${GN[G][1]} sets`;
 }
 $('#sq').addEventListener('input',renderSets);
-$('#slist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=CAT[G];d.cur=+b.dataset.s;cq.value='';shown=PAGE;renderSets();runQuery();$('#setsDlg').classList.add('hide');scrollTo({top:0})});
+$('#slist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=CAT[G];d.cur=+b.dataset.s;DECK=null;STAPLE=false;cq.value='';shown=PAGE;renderSets();runQuery();$('#setsDlg').classList.add('hide');scrollTo({top:0})});
 $('#setBtn').onclick=()=>{renderSets();$('#setsDlg').classList.remove('hide');$('#sq').focus()};
 $('#setsClose').onclick=()=>$('#setsDlg').classList.add('hide');
 $('#setsDlg').addEventListener('click',e=>{if(e.target.id==='setsDlg')$('#setsDlg').classList.add('hide')});
 $('#fBtn').onclick=()=>$('#filters').classList.toggle('hide');
+let DECK=null,STAPLE=false;
+const deckWord=d=>d.tagLabel==='type'?'type':'archetype';
+function setDeckUI(d){
+  const hasD=!!(d&&d.tags),hasS=!!(d&&d.stapleSet&&d.stapleSet.size);
+  $('#deckBtn').classList.toggle('hide',!hasD);$('#stapleBtn').classList.toggle('hide',!hasS);
+  $('#deckBtn').textContent=DECK!=null?`Deck: ${d.tags[DECK]}`:(d&&d.tagLabel==='type'?'Types':'Decks');$('#deckBtn').setAttribute('aria-pressed',DECK!=null);
+  $('#stapleBtn').textContent=hasS&&d.stapleLabel.startsWith('Commander')?'Commander staples':'Staples';$('#stapleBtn').setAttribute('aria-pressed',STAPLE);
+  $('#clrBtn').classList.toggle('hide',DECK==null&&!STAPLE);
+}
+function renderDecks(){
+  const d=CAT[G];if(!d||!d.tags)return;const q=$('#dq').value.trim().toLowerCase();
+  if(!d.tagCount){d.tagCount=new Array(d.tags.length).fill(0);d.nameTags.forEach(a=>a.forEach(t=>d.tagCount[t]++))}
+  const list=d.tags.map((t,i)=>i).filter(i=>d.tagCount[i]&&(!q||d.tags[i].toLowerCase().includes(q))).sort((a,b)=>{const r=i=>!q?0:d.tags[i].toLowerCase()===q?0:d.tags[i].toLowerCase().startsWith(q)?1:2;return r(a)-r(b)||d.tagCount[b]-d.tagCount[a]||d.tags[a].localeCompare(d.tags[b])});
+  $('#deckT').textContent=d.tagLabel==='type'?'Types':'Decks and engines';
+  $('#dq').placeholder=d.tagLabel==='type'?'Find a type, such as Straw Hat Crew':'Find an archetype, such as Snake-Eye';
+  $('#dlist').innerHTML=(DECK!=null?`<button data-t="-1"><span>All cards</span><small>clear</small></button>`:'')+list.slice(0,400).map(i=>`<button data-t="${i}" class="${i===DECK?'on':''}"><span>${esc(d.tags[i])}</span><small>${d.tagCount[i]} ${d.tagCount[i]===1?'card':'cards'}</small></button>`).join('')||'<p class="st">Nothing matches.</p>';
+}
+function setDeck(t){DECK=t;cq.value='';shown=PAGE;runQuery();scrollTo({top:0})}
+$('#deckBtn').onclick=()=>{const g=G;loadGame(g).then(()=>{if(g!==G)return;$('#dq').value='';renderDecks();$('#deckDlg').classList.remove('hide');$('#dq').focus()})};
+$('#dq').addEventListener('input',renderDecks);
+$('#dlist').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;$('#deckDlg').classList.add('hide');setDeck(+b.dataset.t<0?null:+b.dataset.t)});
+$('#deckClose').onclick=()=>$('#deckDlg').classList.add('hide');
+$('#deckDlg').addEventListener('click',e=>{if(e.target.id==='deckDlg')$('#deckDlg').classList.add('hide')});
+$('#stapleBtn').onclick=()=>{STAPLE=!STAPLE;shown=PAGE;runQuery();scrollTo({top:0})};
+$('#clrBtn').onclick=()=>{DECK=null;STAPLE=false;shown=PAGE;runQuery()};
 function runQuery(){
   const d=CAT[G];if(!d){if(cq.value.trim()){$('#cN').textContent=`Loading all ${GN[G][1]} cards for search… ${LP[G]||0}%`;loadGame(G)}return}view=d;
   const q=cq.value.trim().toLowerCase(),rar=$('#cRar').value,vr=$('#cVar').value,so=$('#cSort').value;
   let idx=[];
-  const okF=c=>(!rar||c[3]===rar)&&(!vr||(vr==='*'?c[4]:vr==='-'?!c[4]:c[4].split(' · ').includes(vr)));
+  const okF=c=>(!rar||c[3]===rar)&&(!vr||(vr==='*'?c[4]:vr==='-'?!c[4]:c[4].split(' · ').includes(vr)))
+    &&(DECK==null||(d.nameTags&&d.nameTags[c[8]].includes(DECK)))&&(!STAPLE||d.stapleSet.has(c[8]));
+  const narrow=DECK!=null||STAPLE,today=localDate();
   if(q){ensureIdx(d);const tk=q.split(/\s+/);for(let i=0;i<d.cards.length;i++){const h=d.hay[i];if(tk.every(x=>h.includes(x))&&okF(d.cards[i]))idx.push(i)}}
+  else if(narrow){/* one card per name: its newest regular, released printing */
+    const art=i=>{const sp=d.spr&&d.spr.sets[d.cards[i][1]];return sp&&!sp.m.has(d.rk[i])?'1':'0'};
+    const best=new Map(),sc=i=>{const c=d.cards[i],dt=d.sets[c[1]][2]||'';return art(i)+(c[4]?'0':'1')+(dt&&dt>today?'0':'1')+dt};
+    for(let i=0;i<d.cards.length;i++){const c=d.cards[i];if(!okF(c))continue;const b=best.get(c[8]);if(b==null||sc(i)>sc(b))best.set(c[8],i)}
+    idx=[...best.values()];}
   else for(let i=0;i<d.cards.length;i++){const c=d.cards[i];if(c[1]===d.cur&&okF(c))idx.push(i)}
   const C=d.cards,date=i=>d.sets[C[i][1]][2]||'';
   const nnum=s=>{const m=/(\d+)/.exec(s);return m?+m[1]:0};
-  if(so==='name')idx.sort((a,b)=>C[a][0].localeCompare(C[b][0])||date(b).localeCompare(date(a)));
+  if(so==='name'||(narrow&&!q&&so==='set'))idx.sort((a,b)=>C[a][0].localeCompare(C[b][0])||date(b).localeCompare(date(a)));
   else if(so==='hi')idx.sort((a,b)=>(C[b][6]??-1)-(C[a][6]??-1));
   else if(so==='lo')idx.sort((a,b)=>(C[a][6]??1e9)-(C[b][6]??1e9));
   else if(so==='new'||q){const nm=q;const rank=i=>{const n=C[i][0].toLowerCase();return n===nm?0:n.startsWith(nm)?1:2};idx.sort((a,b)=>(so==='new'?0:rank(a)-rank(b))||date(b).localeCompare(date(a))||nnum(C[a][2])-nnum(C[b][2]))}
   else idx.sort((a,b)=>nnum(C[a][2])-nnum(C[b][2])||C[a][2].localeCompare(C[b][2])||a-b);
   results=idx;
   const s=d.sets[d.cur];
-  $('#cT').textContent=q?`Results for “${cq.value.trim()}”`:s[1];
-  $('#cN').textContent=q?`${idx.length.toLocaleString('en-GB')} results in all sets`:`${s[0]} · ${idx.length} cards${s[2]?' · '+new Date(s[2]+'T12:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'}):''}`;
-  $('#setBtn').textContent=q?'Browse sets':'Change set';
+  const nl=[DECK!=null?d.tags[DECK]:'',STAPLE?d.stapleLabel:''].filter(Boolean).join(' · ');
+  $('#cT').textContent=q?`Results for “${cq.value.trim()}”${nl?' in '+nl:''}`:narrow?nl:s[1];
+  $('#cN').textContent=q?`${idx.length.toLocaleString('en-GB')} results in all sets`:narrow?`${idx.length.toLocaleString('en-GB')} ${idx.length===1?'card':'cards'} · one printing of each, open a card for all`:`${s[0]} · ${idx.length} cards${s[2]?' · '+new Date(s[2]+'T12:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'}):''}`;
+  $('#setBtn').textContent=q||narrow?'Browse sets':'Change set';setDeckUI(d);
   renderGrid();
 }
 function artHTML(d,i,big){
@@ -515,7 +554,7 @@ function openCard(g,i){
   $('#dbox').innerHTML=`<div class="dh"><div><h2 id="dName">${esc(c[0])}</h2><div class="st">${esc(c[7]||'')}</div></div><div class="bar" style="margin:0;flex-wrap:nowrap"><button class="sm" id="dWish" aria-pressed="false">Wishlist</button><button class="sm" id="dClose">Close</button></div></div>
 <div class="dgrid" style="margin-top:14px"><div>${artHTML(d,i,1)}${alts?`<p class="st">This card has ${alts.length} different artworks across its printings.</p>`:''}</div>
 <div>
-<div class="facts"><div><b><button class="lk" id="dSet">${esc(s[1])}</button></b></div><div><b>${esc(c[2])}</b></div><div>${esc(c[3]||'—')}</div>${c[4]?`<div><span class="tag v">${esc(c[4])}</span></div>`:''}</div>
+<div class="facts"><div><b><button class="lk" id="dSet">${esc(s[1])}</button></b></div>${d.nameTags?d.nameTags[c[8]].map(t=>`<div><button class="lk" data-deck="${t}">${esc(d.tags[t])}</button></div>`).join(''):''}${d.stapleSet&&d.stapleSet.has(c[8])?`<div><span class="tag">${d.stapleLabel.startsWith('Commander')?'Commander staple':'Staple'}</span></div>`:''}<div><b>${esc(c[2])}</b></div><div>${esc(c[3]||'—')}</div>${c[4]?`<div><span class="tag v">${esc(c[4])}</span></div>`:''}</div>
 <div class="big">${d.currency?fmt(c[6],d.currency):'No price yet'}</div><div class="st">${d.currency?'Reference price · ':''}${have?`You have ${have} in stock`:'Not in your stock'}</div>
 <div class="cw"><svg id="chart" role="img" aria-label="Price history chart"></svg><div id="tip" class="hide"></div></div>
 <p class="note" id="hNote"></p>
@@ -527,7 +566,7 @@ function openCard(g,i){
 <div><label for="aPrice">Price (€)</label><input id="aPrice" type="number" step="0.01" min="0" value="${(refEUR(d,c[6])??'')}"></div>
 <div><label class="chk" style="min-height:44px;margin:0"><input type="checkbox" id="aFoil"> Foil</label></div>
 </div>
-<div class="bar" style="margin-top:10px"><button class="pri" id="aSell">List for sale</button><button id="aAdd">Add to stock only</button></div>
+<div class="bar" style="margin-top:10px"><button class="pri" id="aSell">List for sale</button><button id="aSellSet">List a playset (${PLAY[g]}×)</button><button id="aAdd">Add to stock only</button></div>
 ${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD reference at your rate of ${(+S.fx).toFixed(2)}. Change the rate under Repricing.</p>`:''}
 </div></div>
 <h3 style="margin-top:26px">${prints.length>1?`${prints.length} printings`:'1 printing'}</h3>
@@ -553,6 +592,8 @@ ${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD refe
       .then(()=>{toast(`Listed ${qty}× ${c[0]} at ${eur(price)}`,false);loadOffers()}).catch(e=>toast(e.message,false)).finally(()=>{b.disabled=false});
   };
   $('#dWish').onclick=()=>toggleWish(g,i);
+  $('#aSellSet').onclick=()=>{$('#aQty').value=PLAY[g];$('#aSell').click()};
+  $$('#dbox [data-deck]').forEach(b=>b.onclick=()=>{const t=+b.dataset.deck;closeCard();location.hash='cards';if(g!==G){G=g;try{localStorage.setItem('bh-g',G)}catch(e){}renderGames();openGame()}setDeck(t)});
   setWishBtn();loadOffers();
   drawChart();
   const hk=g+':'+(c[1]%32);
@@ -862,14 +903,28 @@ async function toggleWish(g,i){
   catch(e){toast(e.message,false)}
   setWishBtn();
 }
+let PLAN=null;
 async function loadOffers(){
   if(!dc)return;const {g,i}=dc,box=$('#offers');if(!box)return;
   try{
     const ls=await BH.cardListings(g,ck(CAT[g],i));if(!dc||dc.g!==g||dc.i!==i)return;
-    box.innerHTML=ls.length?`<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Condition</th><th class="num">Available</th><th class="num">Price</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr data-l="${l.id}"><td><b>${esc(l.seller?.username||'—')}</b>${l.seller?.country?` <span class="st">${esc(l.seller.country)}</span>`:''}</td><td>${vers(l)}</td><td class="num">${l.quantity}</td><td class="num"><b>${eur(l.price)}</b></td><td>${ME&&l.seller_id===ME.id?'<span class="st">Your listing</span>':`<span class="buy">${l.quantity>1?`<input class="ed q" type="number" min="1" max="${l.quantity}" value="1" aria-label="Quantity to buy">`:''}<button class="sm pri" data-buy="${l.id}" data-p="${l.price}">Buy</button></span>`}</td></tr>`).join('')}</tbody></table></div>`
+    const N=PLAY[g],plan=[];let need=N,tot=0;
+    for(const l of ls){if(!need)break;if(ME&&l.seller_id===ME.id)continue;const q=Math.min(need,l.quantity);plan.push([l.id,q,+l.price]);need-=q;tot+=q*l.price}
+    PLAN=need?null:plan;
+    const setBar=PLAN?`<div class="bar" style="margin:0 0 10px"><button class="pri" id="buySet" data-total="${tot.toFixed(2)}">Buy a playset · ${N}× for ${eur(tot)}</button><span class="st">${PLAN.length===1?'from one seller':`cheapest copies from ${PLAN.length} sellers`}</span></div>`:'';
+    box.innerHTML=ls.length?setBar+`<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Condition</th><th class="num">Available</th><th class="num">Price</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr data-l="${l.id}"><td><b>${esc(l.seller?.username||'—')}</b>${l.seller?.country?` <span class="st">${esc(l.seller.country)}</span>`:''}</td><td>${vers(l)}</td><td class="num">${l.quantity}</td><td class="num"><b>${eur(l.price)}</b></td><td>${ME&&l.seller_id===ME.id?'<span class="st">Your listing</span>':`<span class="buy">${l.quantity>1?`<input class="ed q" type="number" min="1" max="${l.quantity}" value="1" aria-label="Quantity to buy">`:''}<button class="sm pri" data-buy="${l.id}" data-p="${l.price}">Buy</button></span>`}</td></tr>`).join('')}</tbody></table></div>`
       :`<p class="st">Nobody is selling this printing yet. Add it to your wishlist to find it later.</p>`;
   }catch(e){box.innerHTML=`<p class="dn">${esc(e.message)}</p>`}
 }
+$('#dbox').addEventListener('click',async e=>{
+  const s=e.target.closest('#buySet');if(!s||!dc||!PLAN)return;const {g,i}=dc,N=PLAY[g];
+  if(!needAuth('Sign in to buy cards.',()=>{if(dc&&dc.g===g&&dc.i===i)loadOffers()}))return;
+  if(!s.dataset.c){s.dataset.c=1;s.textContent=`Confirm ${N}× for ${eur(+s.dataset.total)}`;setTimeout(()=>{if(s.isConnected){delete s.dataset.c;s.textContent=`Buy a playset · ${N}× for ${eur(+s.dataset.total)}`}},5000);return}
+  s.disabled=true;let got=0,err='';
+  for(const [id,q] of PLAN){try{await BH.buy(id,q);got+=q}catch(x){err=x.message;break}}
+  toast(got===N?`Bought a playset: ${N}× ${CAT[g].cards[i][0]}. See Account → Purchases`:`Bought ${got} of ${N}: ${err}. Check the offers and try again`,false);
+  loadOffers();
+});
 $('#dbox').addEventListener('click',async e=>{
   const b=e.target.closest('[data-buy]');if(!b||!dc)return;const {g,i}=dc;
   if(!needAuth('Sign in to buy cards.',()=>{if(dc&&dc.g===g&&dc.i===i)loadOffers()}))return;
@@ -964,7 +1019,7 @@ function route(){const v=curView(),sub=location.hash.slice(1).split('/')[1];$('#
   if(v==='import'&&!$('#csv').value)loadGame(G).then(d=>{if(!$('#csv').value){$('#csv').value=sampleCSV(d);parseCSV()}})}
 addEventListener('hashchange',route);
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if(!$('#authDlg').classList.contains('hide')){closeAuth();return}if(dc){closeCard();return}$('#setsDlg').classList.add('hide')}
+  if(e.key==='Escape'){if(!$('#authDlg').classList.contains('hide')){closeAuth();return}if(!$('#deckDlg').classList.contains('hide')){$('#deckDlg').classList.add('hide');return}if(dc){closeCard();return}$('#setsDlg').classList.add('hide')}
   const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if(e.key==='/'&&!typing){e.preventDefault();const v=location.hash.slice(1);if(v==='stock')$('#q').focus();else{location.hash='cards';cq.focus()}}
   if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!typing){e.preventDefault();undo()}
