@@ -69,7 +69,7 @@ def magic(cache, offline):
     sets, sidx, cards = [], {}, []
     rank = {}
     for c in rows:
-        if c.get("edhrec_rank"):
+        if c.get("edhrec_rank") and c.get("layout") != "art_series":  # art cards share the real card's rank
             rank[c["name"]] = min(rank.get(c["name"], 10**9), c["edhrec_rank"])
     rows.sort(key=lambda c: (c.get("released_at", ""), c["set"]))
     for c in rows:
@@ -97,7 +97,7 @@ def magic(cache, offline):
         cards.append([c["name"], sidx[code], c["collector_number"], (c.get("rarity") or "").title(), " · ".join(v), c["id"], price, c.get("type_line", "")])
     meta = {"source": "Scryfall", "sourceUrl": "https://scryfall.com", "currency": "EUR", "priceNote": "Cardmarket trend price, via Scryfall",
             "img": "https://cards.scryfall.io/normal/front/{0}/{1}/{id}.jpg",
-            "staples": sorted(n for n, r in rank.items() if r <= MTG_STAPLES), "stapleLabel": f"Commander staples (top {MTG_STAPLES} on EDHREC)"}
+            "staples": sorted((n for n, r in rank.items() if r <= MTG_STAPLES), key=lambda n: (rank[n], n)), "stapleLabel": f"Commander staples (top {MTG_STAPLES} on EDHREC)"}
     return meta, sets, cards
 
 
@@ -285,7 +285,7 @@ def write(key, title, meta, sets, cards):
         doc["nameTags"] = [[ti[t] for t in tags.get(n, [])] for n in names]
     if staples:
         ni = tabs["names"]
-        doc["staples"] = sorted(ni[n] for n in staples if n in ni)
+        doc["staples"] = [ni[n] for n in staples if n in ni]  # in the order given: Magic by EDHREC rank, Yu-Gi-Oh! by name
     size = dump(os.path.join(out, "cat.json"), doc)
     dump(os.path.join(out, "img.json"), [c[5] for c in cards])
     si = default_set(key, sets)

@@ -142,6 +142,15 @@ Some things to know:
 
 **Setup.** Run `supabase/shipping_data.sql` after `supabase/schema.sql`. When you change `data/shipping.json`, run `python3 tools/build_shipping.py`: it checks the data, rewrites the file and regenerates the SQL. The database computes postage itself (`_ship_quote`, `buy_cart`) with the same rules as `js/shipping.js`, so a buyer's browser cannot set the price. To check that the two agree, run `node tools/shipcheck.mjs "psql -X -q -t -A -d <db>" 2000`, which compares them on random baskets.
 
+## Browse categories
+
+The Cards page has tabs (`#cards/popular`, `/new`, `/upcoming`, `/deals`, `/listed`), per game:
+
+- **Most popular**: printings ranked by distinct buyers (×3), people who wishlisted them (×2) and sellers listing them (×1) on Binderhub in the last 30 days (`popular_cards` in `schema.sql`: counts only, never names). While there is little activity it is topped up with Commander staples by EDHREC rank (Magic), tournament staples (Yu-Gi-Oh!), or the highest-priced / rarest cards of the newest set (Pokémon, One Piece). Each part has its own heading.
+- **New releases** and **Upcoming**: sets released in the last four months, and sets dated after today, from the release dates in the card data. Pokémon's source lists sets only once released, and One Piece's has no dates (its newest sets are shown instead).
+- **Best deals**: of the 500 newest listings, those in Excellent condition or better at least 15% under the reference price of the same printing (not for Pokémon, whose data has no prices).
+- **Just listed**: the 60 newest listings.
+
 ## Seller ratings and notifications
 
 - **Ratings:** once an order is received, the buyer can rate the seller (1 to 5 stars and a comment) from Account →

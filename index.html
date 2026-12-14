@@ -146,6 +146,15 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--ln);border-radius:4p
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--ln);margin:18px 0;overflow-x:auto;scrollbar-width:none}
 .tabs a{padding:10px 12px;text-decoration:none;color:var(--mut);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
 .tabs a.on{color:var(--ink);border-color:var(--ink)}
+.cats{margin:0 0 14px}.cats a{flex:none}
+#catBody{display:none}#v-cards.catmode #catBody{display:block}
+#v-cards.catmode #cT,#v-cards.catmode .ctl,#v-cards.catmode #filters,#v-cards.catmode #grid,#v-cards.catmode .pg{display:none}
+#catN{margin:-4px 0 20px;font-size:14px}
+.gh{grid-column:1/-1;margin:10px 0 -8px;font-size:17px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.gh:first-child{margin-top:0}
+.gh button{all:unset;cursor:pointer;font-size:14px;font-weight:600;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
+.tile .sub .ln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .was{text-decoration:line-through}.tile .off{color:light-dark(#15803d,#4ade80);font-weight:700}
+.setc .soon{color:var(--gc);font-weight:600}
 .msg{color:var(--red);font-size:14px;margin:10px 0 0}.msg:empty{display:none}.msg.okm{color:var(--ok)}
 .banner{background:var(--soft);border-radius:12px;padding:10px 14px;font-size:14px;color:var(--mut);margin:0 0 18px}
 .buy{display:inline-flex;gap:6px;align-items:center}.buy input{width:64px}
@@ -200,6 +209,7 @@ h3.sec .rate{margin-left:6px}
 <main>
 <section id="v-cards">
 <div class="search"><input type="search" id="cq" placeholder="Search any card or number" aria-label="Search cards"></div>
+<nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards" data-cat="">Cards</a><a href="#cards/popular" data-cat="popular">Most popular</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/upcoming" data-cat="upcoming">Upcoming</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/listed" data-cat="listed">Just listed</a></nav>
 <h1 id="cT">Loading…</h1>
 <div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="deckBtn" class="hide">Decks</button><button id="stapleBtn" class="hide" aria-pressed="false">Staples</button><button id="fBtn">Filter</button><button id="clrBtn" class="hide">Clear</button></div>
 <div class="bar hide" id="filters">
@@ -212,6 +222,7 @@ h3.sec .rate{margin-left:6px}
 <div id="loading" class="hide"><p id="loadT">Loading catalogue…</p><div class="loadbar"><div id="loadB"></div></div></div>
 <div class="grid" id="grid"></div>
 <div class="pg"><span id="cInfo"></span><button id="more">Show more</button></div>
+<div id="catBody"><h1 id="catT"></h1><p class="st" id="catN"></p><div class="grid" id="catGrid"></div><p class="note" id="catNote"></p></div>
 <p class="note" id="srcNote" style="margin-top:32px"></p>
 </section>
 
@@ -444,7 +455,7 @@ function loadGame(g){
     const today=localDate();
     d.order=d.sets.map((s,i)=>i).sort((a,b)=>(d.sets[b][2]||'0').localeCompare(d.sets[a][2]||'0')||b-a);
     d.rank=new Map(d.order.map((i,k)=>[i,k]));const MAIN={magic:['expansion','core','masters','draft innovation'],onepiece:['Booster']}[g];
-    d.cur=d.order.find(i=>(!d.sets[i][2]||d.sets[i][2]<=today)&&(!MAIN||MAIN.includes(d.sets[i][3])))??d.order[0];
+    d.cur0=d.cur=d.order.find(i=>(!d.sets[i][2]||d.sets[i][2]<=today)&&(!MAIN||MAIN.includes(d.sets[i][3])))??d.order[0];
     d.stapleSet=new Set(raw.staples||[]);d.rar=raw.rars.filter(Boolean);d.vars=[...new Set(raw.vars.flatMap(v=>v?v.split(' · '):[]))].slice(0,20);
     attachSpr(d,sp);
     d.prep=performance.now()-t;
@@ -589,10 +600,87 @@ function renderGrid(append){
   $('#more').classList.toggle('hide',shown>=results.length);
 }
 const moreIO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&shown<results.length){shown+=PAGE;renderGrid(true)}},{rootMargin:'800px'});moreIO.observe($('#more'));
-let qt;cq.addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(()=>{shown=PAGE;renderSets();runQuery()},120)});
+let qt;cq.addEventListener('input',()=>{if(CATG)location.hash='cards';clearTimeout(qt);qt=setTimeout(()=>{shown=PAGE;renderSets();runQuery()},120)});
 ['#cRar','#cVar','#cSort'].forEach(s=>$(s).addEventListener('input',()=>{shown=PAGE;runQuery()}));
 $('#more').onclick=()=>{shown+=PAGE;renderGrid(true)};
 $('#grid').addEventListener('click',e=>{const b=e.target.closest('.tile');if(!b)return;const g=G,i=+b.dataset.i;if(CAT[g])openCard(g,i);else{b.style.opacity=.5;loadGame(g).then(()=>{b.style.opacity='';if(g===G)openCard(g,i)})}});
+
+/* ---------- browse categories: #cards/popular, /new, /upcoming, /deals, /listed ---------- */
+let CATG='',catTok=0;
+const CAT_SKIP={magic:['token','memorabilia','minigame']};
+const dayDiff=iso=>Math.round((new Date(iso+'T12:00')-new Date(localDate()+'T12:00'))/864e5);
+const whenTxt=iso=>{const n=dayDiff(iso),a=Math.abs(n),u=a<60?`${a} days`:`${Math.round(a/30)} months`;return n===0?'today':n===1?'tomorrow':n===-1?'yesterday':n>0?'in '+u:u+' ago'};
+const agoTxt=ts=>{const m=Math.max(0,Math.round((Date.now()-Date.parse(ts))/6e4));return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} h ago`:`${Math.round(m/1440)} d ago`};
+const dayTxt=iso=>new Date(iso+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+function setIdx(d,si){if(!d.setIdx){d.setIdx=new Map();d.cards.forEach((c,i)=>{let a=d.setIdx.get(c[1]);if(!a)d.setIdx.set(c[1],a=[]);a.push(i)})}return d.setIdx.get(si)||[]}
+/* the cards people chase in a set: highest reference price, or (without prices) the scarcest rarity */
+function chase(d,idx,n){const cnt=new Map();idx.forEach(i=>cnt.set(d.cards[i][3],(cnt.get(d.cards[i][3])||0)+1));
+  return idx.slice().sort((a,b)=>((d.cards[b][6]??-1)-(d.cards[a][6]??-1))||cnt.get(d.cards[a][3])-cnt.get(d.cards[b][3])||a-b).slice(0,n)}
+/* one printing per card name: its newest regular, released printing with art */
+function bestPrints(d,ok){const today=localDate(),art=i=>{const sp=d.spr&&d.spr.sets[d.cards[i][1]];return sp&&!sp.m.has(d.rk[i])?'1':'0'};
+  const best=new Map(),sc=i=>{const c=d.cards[i],dt=d.sets[c[1]][2]||'';return art(i)+(c[4]?'0':'1')+(dt&&dt>today?'0':'1')+dt};
+  for(let i=0;i<d.cards.length;i++){const c=d.cards[i];if(!ok(c))continue;const b=best.get(c[8]);if(b==null||sc(i)>sc(b))best.set(c[8],i)}return [...best.values()]}
+function catTile(d,i,price,line){const c=d.cards[i];return `<button class="tile" data-i="${i}">${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span><b>${price||''}</b></span>${line?`<span class="sub"><span class="ln">${line}</span></span>`:''}</button>`}
+function setTile(d,si,up){const s=d.sets[si],idx=setIdx(d,si),top=chase(d,idx,1)[0];
+  return `<button class="tile setc" data-set="${si}">${top!=null?artHTML(d,top):'<div class="art"></div>'}<span class="nm">${esc(s[1])}</span><span class="sub"><span>${esc(s[0])}${s[2]?' · '+dayTxt(s[2]):''}</span></span><span class="sub"><span class="${up?'soon':''}">${s[2]?whenTxt(s[2]):''}</span><b>${idx.length} ${up?'so far':idx.length===1?'card':'cards'}</b></span></button>`}
+const refTxt=(d,i)=>d.currency&&d.cards[i][6]!=null?fmt(d.cards[i][6],d.currency):'';
+function renderCat(){
+  const cat=CATG,g=G,tok=++catTok,sec=$('#v-cards');
+  $$('#cats a').forEach(a=>{const on=a.dataset.cat===cat;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  {const bar=$('#cats'),on=$('#cats a.on');if(on&&bar.scrollWidth>bar.clientWidth){const r=on.getBoundingClientRect(),br=bar.getBoundingClientRect();if(r.left<br.left||r.right>br.right)bar.scrollLeft+=r.left-br.left-24}}
+  sec.classList.toggle('catmode',!!cat);if(!cat)return;
+  const T={popular:'Most popular',new:'New releases',upcoming:'Upcoming sets',deals:'Best deals',listed:'Just listed'}[cat];
+  $('#catT').textContent=`${T} · ${GN[g][1]}`;$('#catN').textContent=CAT[g]?'Loading…':`Loading the ${GN[g][1]} catalogue…`;$('#catGrid').innerHTML='';$('#catNote').textContent='';
+  const out=(n,h,note)=>{if(tok!==catTok)return;$('#catN').textContent=n;$('#catGrid').innerHTML=h;$('#catNote').textContent=note||''};
+  const empty=(t,x)=>`<div class="empty" style="grid-column:1/-1"><h3>${t}</h3>${x}</div>`;
+  loadGame(g).then(async d=>{
+    if(tok!==catTok)return;ensureIdx(d);const today=localDate(),skip=CAT_SKIP[g]||[];
+    if(cat==='new'||cat==='upcoming'){
+      const ok=si=>!skip.includes(d.sets[si][3])&&setIdx(d,si).length;
+      if(cat==='upcoming'){const L=d.order.filter(si=>ok(si)&&d.sets[si][2]>today).reverse();
+        return out(L.length?`${L.length} ${L.length===1?'set':'sets'} with a release date after today, soonest first`:'',
+          L.length?L.map(si=>setTile(d,si,true)).join(''):empty('No upcoming sets yet',`Our ${esc(GN[g][1])} card data (from ${esc(d.source)}) has no sets with a release date after today. Sets appear here once their first cards are revealed.`),
+          L.length?`Release dates and revealed cards from ${d.source}. The card count grows as more of each set is revealed.`:'')}
+      const rel=d.order.filter(si=>ok(si)&&(!d.sets[si][2]||d.sets[si][2]<=today)),dated=rel.some(si=>d.sets[si][2]);
+      let L=dated?rel.filter(si=>d.sets[si][2]&&dayDiff(d.sets[si][2])>=-120):[];if(L.length<8)L=rel.slice(0,8);L=L.slice(0,24);
+      return out(dated?`${L.length} sets released in the last months, newest first`:`The ${L.length} newest sets`,L.map(si=>setTile(d,si,false)).join(''),
+        dated?`Release dates from ${d.source}.`:`${d.source} has no release dates for ${GN[g][1]} sets, so these are the newest sets in its list.`)}
+    if(cat==='popular'){
+      const rows=await BH.popular(g).catch(()=>[]);if(tok!==catTok)return;
+      const hits=rows.map(r=>({r,i:d.byKey.get(r.card_key)})).filter(x=>x.i!=null);
+      const why=r=>[r.buyers&&`${r.buyers} bought`,r.wishers&&`${r.wishers} wishlisted`,r.sellers&&`${r.sellers} selling`].filter(Boolean).join(' · ');
+      let h='',note='Ranked by how many different people bought, wishlisted or listed each printing on Binderhub in the last 30 days. A purchase counts most.';
+      if(hits.length)h+=`<h3 class="gh">On Binderhub, last 30 days</h3>`+hits.map(({r,i})=>catTile(d,i,refTxt(d,i),esc(why(r)))).join('');
+      if(hits.length<12){
+        if(d.stapleSet&&d.stapleSet.size){const pos=new Map((d.staples||[]).map((n,k)=>[n,k]));
+          const seen=new Set(hits.map(x=>d.cards[x.i][8])),L=bestPrints(d,c=>d.stapleSet.has(c[8])&&!seen.has(c[8])).sort((a,b)=>pos.get(d.cards[a][8])-pos.get(d.cards[b][8])).slice(0,24);
+          h+=`<h3 class="gh">${esc(d.stapleLabel)}<button data-act="staples">See all ${d.stapleSet.size}</button></h3>`+L.map(i=>catTile(d,i,refTxt(d,i))).join('');
+          note+=` Until there is more activity, the list is topped up with ${d.stapleLabel.toLowerCase().startsWith('commander')?'the most played Commander cards on EDHREC':'cards played across many tournament decks'}.`}
+        else{const si=d.cur0??d.cur,s=d.sets[si],seen=new Set(hits.map(x=>x.i)),L=chase(d,setIdx(d,si).filter(i=>!seen.has(i)),24);
+          h+=`<h3 class="gh">Top cards of ${esc(s[1])}<button data-set="${si}">See the set</button></h3>`+L.map(i=>catTile(d,i,refTxt(d,i),esc(d.cards[i][3]))).join('');
+          note+=` Until there is more activity, the list is topped up with the ${d.currency?'highest-priced':'rarest'} cards of the newest set.`}}
+      return out(hits.length?`${hits.length} ${hits.length===1?'card':'cards'} with activity on Binderhub`:'Nothing traded on Binderhub yet in the last 30 days',h,note)}
+    const L=await BH.recentListings(g,500).catch(e=>{out('',empty('Could not load listings',esc(e.message)));return null});
+    if(!L||tok!==catTok)return;
+    const who=l=>`${esc(l.condition)} ${esc(l.language)}${l.foil?' · foil':''}${l.seller?.username?' · '+esc(l.seller.username):''}`;
+    if(cat==='listed'){const xs=L.map(l=>({l,i:d.byKey.get(l.card_key)})).filter(x=>x.i!=null).slice(0,60);
+      return out(xs.length?`The ${xs.length} newest ${GN[g][1]} listings`:'',xs.length?xs.map(({l,i})=>catTile(d,i,fmt(l.price,'EUR'),`${who(l)} · ${agoTxt(l.created_at)}`)).join(''):empty('Nothing listed yet','Be the first: open any card and list it under “Sell this card”.'),
+        xs.length?'Prices are per card and include no postage. Open a card to see every offer and the postage to you.':'')}
+    if(!d.currency)return out('',empty('No reference prices for this game',`Our ${esc(GN[g][1])} card data has no prices, so deals cannot be worked out. Try “Just listed” instead.`));
+    const best=new Map();
+    for(const l of L){if(!['MT','NM','EX'].includes(l.condition))continue;const i=d.byKey.get(l.card_key);if(i==null)continue;
+      const ref=refEUR(d,d.cards[i][6]);if(!ref||ref<0.5)continue;const off=1-l.price/ref;if(off<0.15)continue;
+      const b=best.get(i);if(!b||l.price<b.l.price)best.set(i,{l,i,ref,off})}
+    const xs=[...best.values()].sort((a,b)=>b.off-a.off||a.l.price-b.l.price).slice(0,48);
+    out(xs.length?`${xs.length} ${xs.length===1?'listing':'listings'} at least 15% under the reference price`:'',
+      xs.length?xs.map(({l,i,ref,off})=>catTile(d,i,fmt(l.price,'EUR'),`<span class="was">${fmt(ref,'EUR')}</span> <span class="off">−${Math.min(99,Math.round(off*100))}%</span> · ${who(l)}`)).join(''):empty('No deals right now','No listing in Excellent condition or better is at least 15% under its reference price. Check back later, or see “Just listed”.'),
+      `Only listings in Excellent condition or better, compared with the reference price of the same printing (${d.priceNote}${d.currency==='USD'?', converted to euros':''}). Checked against the 500 newest listings. Postage is not included.`);
+  }).catch(err=>out('',empty('Could not load the catalogue',esc(err.message)+'. Check your connection and try again.')));
+}
+$('#catGrid').addEventListener('click',e=>{const d=CAT[G];if(!d)return;
+  const st=e.target.closest('[data-set]');if(st){d.cur=+st.dataset.set;DECK=null;STAPLE=false;cq.value='';shown=PAGE;runQuery();location.hash='cards';scrollTo({top:0});return}
+  if(e.target.closest('[data-act=staples]')){DECK=null;STAPLE=true;cq.value='';shown=PAGE;runQuery();location.hash='cards';scrollTo({top:0});return}
+  const t=e.target.closest('.tile[data-i]');if(t)openCard(G,+t.dataset.i)});
 
 /* ---------- card dialog ---------- */
 let dc=null;
@@ -1416,7 +1504,8 @@ function wireShip(D){const f=$('#shipF');if(!f)return;
 /* ---------- routing ---------- */
 const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
-function route(){const v=curView(),sub=location.hash.slice(1).split('/')[1];$('#acct').classList.toggle('on',v==='account');
+function route(){const v=curView(),sub=location.hash.slice(1).split('/')[1];
+  if(v==='cards'){const c=['popular','new','upcoming','deals','listed'].includes(sub)?sub:'';if(c||c!==CATG){CATG=c;renderCat()}}$('#acct').classList.toggle('on',v==='account');
   if(v==='cart'){const deck=sub==='deck';$$('#cartTabs a').forEach(a=>a.classList.toggle('on',a.hash===(deck?'#cart/deck':'#cart')));$('#cartBody').classList.toggle('hide',deck);$('#deckBody').classList.toggle('hide',!deck);if(deck)fillDeckGames();else renderCart()}
   $('#cartL').classList.toggle('on',v==='cart');
   if(v==='account'){acTab=['purchases','listings','wishlist','shipping','settings',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}

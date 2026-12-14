@@ -1024,3 +1024,33 @@ grant execute on function public.ship_quote(uuid, text, int, numeric) to anon, a
 revoke all on function public._reserve(uuid, jsonb, text, numeric, bigint) from public, anon, authenticated;
 revoke all on function public.buy_cart(jsonb) from public, anon;
 grant execute on function public.buy_cart(jsonb) to authenticated;
+
+-- ---------- browse categories: "Most popular" and "Just listed" ----------
+-- Most popular: distinct buyers (x3), people who wishlisted it (x2) and sellers listing it (x1) in the last
+-- p_days days, per printing. It returns counts only, never who, so it can read the private tables.
+create index if not exists listings_recent on public.listings (game, created_at desc) where status = 'active';
+create or replace function public.popular_cards(p_game text, p_days int default 30, p_limit int default 48)
+returns table (card_key text, card_name text, buyers int, wishers int, sellers int, score int)
+language sql stable security definer set search_path = public as $$
+  with since as (select now() - make_interval(days => least(greatest(coalesce(p_days, 30), 1), 365)) as t),
+  ev as (
+    select o.card_key, o.card_name, 'b' as k, o.buyer_id as who from public.orders o, since
+      where o.game = p_game and o.created_at >= since.t and o.status in ('placed', 'shipped', 'received')
+    union all
+    select w.card_key, w.card_name, 'w', w.user_id from public.wishlist w, since
+      where w.game = p_game and w.created_at >= since.t
+    union all
+    select l.card_key, l.card_name, 's', l.seller_id from public.listings l, since
+      where l.game = p_game and l.status = 'active' and l.quantity > 0 and l.created_at >= since.t
+  ), agg as (
+    select ev.card_key, max(ev.card_name) as card_name,
+      (count(distinct who) filter (where k = 'b'))::int as buyers,
+      (count(distinct who) filter (where k = 'w'))::int as wishers,
+      (count(distinct who) filter (where k = 's'))::int as sellers
+    from ev group by ev.card_key
+  )
+  select card_key, card_name, buyers, wishers, sellers, 3 * buyers + 2 * wishers + sellers as score
+  from agg order by score desc, card_name, card_key limit least(greatest(coalesce(p_limit, 48), 1), 100);
+$$;
+revoke all on function public.popular_cards(text, int, int) from public;
+grant execute on function public.popular_cards(text, int, int) to anon, authenticated;

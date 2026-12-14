@@ -113,6 +113,12 @@
         return q(sb.from('listings').select('*, seller:profiles(username,country)').eq('game', game).eq('card_key', key)
           .eq('status', 'active').gt('quantity', 0).order('price').limit(50));
       },
+      /* browse categories */
+      async popular(game) { return (await q(sb.rpc('popular_cards', { p_game: game, p_days: 30, p_limit: 48 }))).map(r => ({ ...r, score: +r.score })) },
+      async recentListings(game, limit) {
+        return q(sb.from('listings').select('*, seller:profiles(username,country)').eq('game', game).eq('status', 'active').gt('quantity', 0)
+          .order('created_at', { ascending: false }).limit(Math.min(+limit || 200, 500)));
+      },
       async myListings() { return q(sb.from('listings').select('*').eq('seller_id', uid()).neq('status', 'removed').order('created_at', { ascending: false }).limit(1000)) },
       async addListing(r) {
         const row = { ...pick(r, [...CARD_FIELDS, 'condition', 'language', 'foil', 'price', 'quantity']), seller_id: uid() };
@@ -273,6 +279,20 @@
       async cardListings(game, key) {
         fresh(); return db.listings.filter(l => l.game === game && l.card_key === key && l.status === 'active' && l.quantity > 0)
           .sort((a, b) => a.price - b.price).slice(0, 50).map(l => ({ ...l, seller: prof(l.seller_id) }));
+      },
+      /* the same ranking as popular_cards in schema.sql */
+      async popular(game) {
+        fresh(); const since = new Date(Date.now() - 30 * 864e5).toISOString(), m = new Map();
+        const add = (key, name, field, who) => { let r = m.get(key); if (!r) m.set(key, r = { card_key: key, card_name: name, buyers: new Set(), wishers: new Set(), sellers: new Set() }); r[field].add(who) };
+        db.orders.filter(o => o.game === game && o.created_at >= since && ['placed', 'shipped', 'received'].includes(o.status)).forEach(o => add(o.card_key, o.card_name, 'buyers', o.buyer_id));
+        db.wishlist.filter(w => w.game === game && w.created_at >= since).forEach(w => add(w.card_key, w.card_name, 'wishers', w.user_id));
+        db.listings.filter(l => l.game === game && l.status === 'active' && l.quantity > 0 && l.created_at >= since).forEach(l => add(l.card_key, l.card_name, 'sellers', l.seller_id));
+        return [...m.values()].map(r => ({ card_key: r.card_key, card_name: r.card_name, buyers: r.buyers.size, wishers: r.wishers.size, sellers: r.sellers.size, score: 3 * r.buyers.size + 2 * r.wishers.size + r.sellers.size }))
+          .sort((a, b) => b.score - a.score || a.card_name.localeCompare(b.card_name) || a.card_key.localeCompare(b.card_key)).slice(0, 48);
+      },
+      async recentListings(game, limit) {
+        fresh(); return db.listings.filter(l => l.game === game && l.status === 'active' && l.quantity > 0)
+          .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id).slice(0, Math.min(+limit || 200, 500)).map(l => ({ ...l, seller: prof(l.seller_id) }));
       },
       async myListings() { fresh(); return db.listings.filter(l => l.seller_id === uid() && l.status !== 'removed').sort((a, b) => b.id - a.id) },
       async addListing(r) {
