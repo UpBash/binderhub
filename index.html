@@ -4,191 +4,174 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Binderhouse seller hub</title>
-<meta name="claude:search" content="A trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece. Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Steel grey control-room look with red accents, like a marketplace seller back office.">
+<meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece. Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--pn:light-dark(#fff,#1f2327);--ink:light-dark(#0c0d0e,#eef1f3);--mut:light-dark(#555d65,#9aa3ab);--ln:light-dark(#c3cad0,#30363c);--red:#e8251a;--ok:light-dark(#1d6b3a,#5cc883);--blk:light-dark(#0c0d0e,#000);--gc:#8b3fd1}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121314);--soft:light-dark(#f4f4f5,#1c1d1f);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#6e6e73,#9a9aa0);--ln:light-dark(#e7e7ea,#2b2c2f);--red:#e8251a;--ok:light-dark(#1d7a40,#5cc883);--gc:#8b3fd1}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
-h1{font-size:clamp(26px,4vw,40px)}h2{font-size:22px}h3{font-size:17px}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,4vw,40px)}h2{font-size:22px}h3{font-size:17px;margin-top:4px}
 a{color:inherit}
 button,input,select,textarea{font:inherit;color:inherit}
-button{min-height:44px;padding:0 16px;border:1px solid var(--ln);background:var(--pn);border-radius:8px;cursor:pointer;font-weight:600}
-button:hover{border-color:var(--ink)}
-button.pri{background:var(--red);border-color:var(--red);color:#fff}
-button.sm{min-height:36px;padding:0 10px;font-size:14px}
-button:disabled{opacity:.45;cursor:default}
-input,select,textarea{min-height:44px;padding:8px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--pn);font-size:16px}
-:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-.top{background:var(--blk);color:#fff;padding:14px max(4vw,16px)}
-.top .row{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;max-width:1240px;margin:auto}
-.logo{font:700 22px "Inter Tight",sans-serif;display:flex;gap:10px;align-items:center}
-.logo i{width:22px;height:30px;border-radius:4px;background:var(--red);display:inline-block;transform:rotate(-8deg);box-shadow:6px 2px 0 #fff}
-nav{display:flex;gap:4px;overflow-x:auto;flex:1}
-nav a{flex:none;color:#c9d0d6;text-decoration:none;padding:10px 12px;border-radius:8px;white-space:nowrap;font-weight:600}
-nav a.on{background:#fff;color:#000}
-.stat{font-size:13px;color:#c9d0d6;display:flex;gap:8px;align-items:center}
-.stat b{width:9px;height:9px;border-radius:50%;background:#5cc883;flex:none}
-.games{background:var(--pn);border-bottom:1px solid var(--ln)}
-.games>div{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:8px;padding:12px max(4vw,16px)}
-.games button{flex:none;display:flex;gap:8px;align-items:center;border-radius:99px;min-height:48px;padding:0 18px;font-size:16px}
-.games button i{width:14px;height:14px;border-radius:50%;background:var(--c)}
-.games button small{color:var(--mut);font-weight:500}
-.games button.on{background:var(--ink);color:var(--pn);border-color:var(--ink)}
-.games button.on small{color:inherit;opacity:.75}
-main{max-width:1240px;margin:auto;padding:20px max(4vw,16px) 60px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:2px;background:var(--ln);border:1px solid var(--ln);border-radius:12px;overflow:hidden;margin:16px 0 20px}
-.kpis div{background:var(--pn);padding:14px 16px}
-.kpis small{color:var(--mut);font-size:13px;display:block}
-.kpis strong{font:700 clamp(22px,3vw,30px) "Inter Tight",sans-serif}
-.kpis em{font-style:normal;font-size:13px;color:var(--red);font-weight:600}
-.pn{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:16px}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+button{min-height:44px;padding:0 16px;border:0;background:var(--soft);border-radius:10px;cursor:pointer;font-weight:600}
+button:hover{background:var(--ln)}
+button.pri{background:var(--ink);color:var(--bg)}
+button.sm{min-height:36px;padding:0 12px;font-size:14px}
+button:disabled{opacity:.4;cursor:default}
+input,select,textarea{min-height:44px;padding:8px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);font-size:16px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--ln);padding:10px max(4vw,16px)}
+.top .row{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;max-width:1200px;margin:auto}
+.logo{font:700 19px "Inter Tight",sans-serif;display:flex;gap:8px;align-items:center;text-decoration:none}
+.logo i{width:16px;height:22px;border-radius:3px;background:var(--red);transform:rotate(-8deg)}
+.seg{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none}
+.seg button{flex:none;min-height:38px;border-radius:99px;background:none;color:var(--mut);display:flex;gap:7px;align-items:center;padding:0 14px}
+.seg button i{width:8px;height:8px;border-radius:50%;background:var(--c);opacity:0}
+.seg button.on{background:var(--soft);color:var(--ink)}.seg button.on i{opacity:1}
+nav{display:flex;gap:2px;align-items:center}
+nav a,.more summary{color:var(--mut);text-decoration:none;padding:8px 10px;border-radius:8px;font-weight:600;cursor:pointer;list-style:none;white-space:nowrap}
+.more summary::-webkit-details-marker{display:none}
+nav a.on,.more.on summary{color:var(--ink)}
+.more{position:relative}
+.more div{position:absolute;right:0;top:calc(100% + 6px);background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:6px;display:grid;min-width:170px;box-shadow:0 10px 30px #0002}
+.more div a{color:var(--ink);font-weight:500}
+.more div a:hover{background:var(--soft)}
+@media(max-width:700px){.seg{order:3;flex:1 1 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.seg button{padding:0 4px;font-size:14px;justify-content:center}.seg button i{display:none}.top .row{justify-content:space-between;flex-wrap:wrap}nav a,.more summary{padding:8px 7px}.logo{font-size:17px}}
+@media(max-width:480px){.logo span{display:none}.top .row{flex-wrap:wrap}nav{margin-left:auto}.dgrid .art{max-width:150px}}
+main{max-width:1200px;margin:auto;padding:24px max(4vw,16px) 60px}
+.pn{padding:0}
+.search{position:relative;margin-bottom:22px}
+.search input{width:100%;min-height:52px;font-size:17px;border-radius:14px;background:var(--soft);border-color:transparent;padding-left:18px}
+.search input:focus{background:var(--bg);border-color:var(--ln)}
+.ctl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:var(--mut);font-size:14px;margin:8px 0 20px}
+.ctl button{all:unset;cursor:pointer;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--ln)}
+.ctl button:focus-visible{outline:2px solid var(--ink)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
 .bar input[type=search]{flex:1 1 240px}
-.bulk{position:sticky;top:0;z-index:5;background:var(--blk);color:#fff;border-radius:10px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
-.bulk button{background:#25292d;color:#fff;border-color:#3a4046}
-.bulk input{background:#25292d;color:#fff;border-color:#3a4046;width:90px}
 .scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:15px}
-th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;padding:8px;border-bottom:2px solid var(--ink);white-space:nowrap}
-td{padding:6px 8px;border-bottom:1px solid var(--ln);vertical-align:middle}
-tr.sel td{background:light-dark(#fdecea,#3a1f1d)}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:500;padding:8px;border-bottom:1px solid var(--ln);white-space:nowrap}
+td{padding:10px 8px;border-bottom:1px solid var(--ln);vertical-align:middle}
+tr.sel td{background:var(--soft)}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 td input.ed{width:84px;min-height:36px;text-align:right;padding:4px 8px}
 td input.q{width:60px}
-.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 7px;border-radius:99px;border:1px solid var(--ln);white-space:nowrap}
-.tag.v{background:var(--gc);border-color:var(--gc);color:#fff}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:99px;background:var(--soft);white-space:nowrap}
+.tag.v{background:color-mix(in srgb,var(--gc) 14%,transparent);color:var(--gc)}
 .dn{color:var(--red);font-weight:600}.up{color:var(--ok);font-weight:600}
 .st{color:var(--mut);font-size:13px}
-.lk{all:unset;cursor:pointer;font-weight:600}.lk:hover{text-decoration:underline}.lk:focus-visible{outline:3px solid var(--red)}
-.pg{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap;color:var(--mut);font-size:14px}
-.empty{text-align:center;padding:40px 16px;color:var(--mut)}
+.lk{all:unset;cursor:pointer;font-weight:600}.lk:hover{text-decoration:underline}.lk:focus-visible{outline:2px solid var(--ink)}
+.pg{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:24px;flex-wrap:wrap;color:var(--mut);font-size:14px}
+.empty{text-align:center;padding:56px 16px;color:var(--mut)}
 .empty h3{color:var(--ink);margin-bottom:6px}
-/* catalogue */
-.cat{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:14px}
-@media(min-width:900px){.cat{grid-template-columns:300px minmax(0,1fr)}}
-.sets summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none}
-.sets summary::-webkit-details-marker{display:none}
-.sets summary::after{content:"Show";font-size:14px;color:var(--mut);font-weight:600}
-.sets[open] summary::after{content:"Hide"}
-@media(min-width:900px){.sets summary::after{display:none}}
-.slist{max-height:min(70vh,720px);overflow-y:auto;margin:8px -8px 0;padding:0 8px}
-.slist h4{margin:14px 0 4px;font:700 13px Inter,sans-serif;color:var(--mut)}
-.slist button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:8px;width:100%;padding:8px;border-radius:8px;cursor:pointer;font-size:14px;align-items:center}
-.slist button:hover{background:light-dark(#eef1f3,#2a2f34)}
-.slist button.on{background:var(--ink);color:var(--pn)}
-.slist button:focus-visible{outline:3px solid var(--red)}
-.slist b{font-weight:700;font-size:12px;overflow:hidden;text-overflow:ellipsis}
-.slist small{color:inherit;opacity:.7}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:14px}
-.tile{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;font-size:14px}
-.tile:focus-visible{outline:3px solid var(--red);outline-offset:3px;border-radius:10px}
-.tile .nm{font-weight:600;line-height:1.25}
-.tile .pr{font-weight:700;font-variant-numeric:tabular-nums}
-.art{aspect-ratio:63/88;border-radius:9px;overflow:hidden;position:relative;background:linear-gradient(160deg,color-mix(in srgb,var(--gc) 85%,#fff),color-mix(in srgb,var(--gc) 70%,#000));box-shadow:0 2px 0 #0002,0 6px 14px #0002;transition:transform .15s}
-.tile:hover .art{transform:translateY(-3px)}
+.slist{max-height:60vh;overflow-y:auto;margin-top:10px}
+.slist h4{margin:16px 0 4px;font:600 13px Inter,sans-serif;color:var(--mut)}
+.slist button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;width:100%;padding:10px;border-radius:10px;cursor:pointer;font-size:15px}
+.slist button:hover,.slist button.on{background:var(--soft)}
+.slist button.on{font-weight:700}
+.slist button:focus-visible{outline:2px solid var(--ink)}
+.slist small{color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:22px 16px}
+.tile{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;font-size:14px}
+.tile:focus-visible{outline:2px solid var(--ink);outline-offset:4px;border-radius:10px}
+.tile .nm{font-weight:600;line-height:1.3;margin-top:8px}
+.tile .sub{display:flex;justify-content:space-between;gap:8px;color:var(--mut);font-size:13px}
+.tile .sub b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.art{aspect-ratio:63/88;border-radius:10px;overflow:hidden;position:relative;background:var(--soft);transition:transform .15s}
+.tile:hover .art{transform:translateY(-2px)}
 .art img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1}
-.art .fb{position:absolute;inset:6%;border-radius:6px;background:light-dark(#fffdf8,#24282c);display:flex;flex-direction:column;padding:9% 8%;gap:4px;color:var(--ink)}
+.art .fb{position:absolute;inset:0;display:flex;flex-direction:column;padding:12% 10%;gap:4px;border-top:4px solid var(--gc)}
 .art .fb small{font-size:11px;color:var(--mut);font-weight:600}
-.art .fb strong{font:700 clamp(14px,1.4vw,17px)/1.15 "Inter Tight",sans-serif;overflow-wrap:anywhere}
+.art .fb strong{font:700 clamp(14px,1.4vw,16px)/1.2 "Inter Tight",sans-serif;overflow-wrap:anywhere}
 .art .fb em{margin-top:auto;font-style:normal;font-size:11px;color:var(--mut)}
-.art .fb .win{flex:1;margin:6px 0;border-radius:4px;background:linear-gradient(170deg,color-mix(in srgb,var(--gc) 25%,transparent),color-mix(in srgb,var(--gc) 55%,transparent))}
-.loadbar{height:8px;background:var(--ln);border-radius:99px;overflow:hidden;margin:12px 0}
-.loadbar div{height:100%;width:0;background:var(--red);transition:width .2s}
-/* orders */
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
-.colh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:6px}
-.colh span{font:700 28px "Inter Tight",sans-serif}
+.art .fb{align-items:center;justify-content:center;text-align:center}.art .fb .no{font:600 15px Inter,sans-serif;color:var(--mut)}
+.loadbar{height:4px;background:var(--soft);border-radius:99px;overflow:hidden;margin:12px 0}
+.loadbar div{height:100%;width:0;background:var(--ink);transition:width .2s}
+.kpis{display:flex;flex-wrap:wrap;gap:6px 28px;margin:10px 0 16px}
+.kpis small{color:var(--mut);font-size:13px;display:block}
+.kpis strong{font:700 22px "Inter Tight",sans-serif}
+.kpis em{display:none}
+.bulk{position:sticky;top:70px;z-index:5;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.bulk button{background:#ffffff1f;color:inherit}
+.bulk input{background:transparent;color:inherit;border-color:#ffffff40;width:80px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}
+.colh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--ln);padding-bottom:6px}
+.colh span{font:700 24px "Inter Tight",sans-serif}
 textarea{width:100%;min-height:170px;font:14px/1.4 ui-monospace,Menlo,monospace}
 .err td{background:light-dark(#fdecea,#3a1f1d)}
-.warn td{background:light-dark(#fff6db,#3a321a)}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
-label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
-.chk{display:flex;gap:8px;align-items:center;font-weight:500;margin:6px 0}
+.warn td{background:light-dark(#fff7e0,#33301c)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px;margin-top:20px}
+label{display:block;font-size:14px;font-weight:500;color:var(--mut);margin:12px 0 4px}
+.chk{display:flex;gap:8px;align-items:center;color:var(--ink);margin:8px 0}
 .chk input{min-height:auto;width:20px;height:20px}
-pre{background:var(--blk);color:#e6e9ec;border-radius:10px;padding:14px;font-size:13px;overflow-x:auto}
+pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px;overflow-x:auto}
 code{overflow-wrap:anywhere}
-.key{font:14px ui-monospace,Menlo,monospace;background:light-dark(#eef1f3,#25292d);padding:6px 8px;border-radius:6px;display:inline-block;overflow-wrap:anywhere}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--blk);color:#fff;padding:12px 16px;border-radius:10px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px #0005;z-index:40;max-width:calc(100% - 32px)}
-.toast button{background:#fff;color:#000;min-height:36px}
+.key{font:14px ui-monospace,Menlo,monospace;background:var(--soft);padding:6px 8px;border-radius:6px;display:inline-block;overflow-wrap:anywhere}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;display:flex;gap:12px;align-items:center;z-index:50;max-width:calc(100% - 32px)}
+.toast button{background:var(--bg);color:var(--ink);min-height:34px}
 .hide{display:none!important}
-.feebar{height:28px;display:flex;border-radius:6px;overflow:hidden;margin:10px 0}
-.feebar div{display:flex;align-items:center;padding:0 8px;font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.feebar{height:10px;display:flex;border-radius:99px;overflow:hidden;margin:14px 0}
+.feebar div{font-size:0}
 .note{font-size:13px;color:var(--mut)}
-.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin-top:28px}
-.why div{border-top:3px solid var(--ink);padding-top:8px;font-size:14px}
-.why b{display:block;font-family:"Inter Tight",sans-serif;font-size:16px;margin-bottom:2px}
+p{max-width:70ch}
 kbd{font:12px ui-monospace,monospace;border:1px solid var(--ln);border-radius:4px;padding:1px 5px}
-/* card dialog */
-.dlg{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:16px;z-index:30}
-.dbox{width:min(980px,100%);max-height:100%;overflow:auto}
-.dgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
-@media(min-width:760px){.dgrid{grid-template-columns:260px minmax(0,1fr)}}
-.dgrid .art{max-width:260px;width:100%}
+.dlg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:40}
+.dbox{background:var(--bg);border-radius:18px;padding:22px;width:min(940px,100%);max-height:100%;overflow:auto}
+.sheet{width:min(520px,100%)}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+@media(min-width:760px){.dgrid{grid-template-columns:240px minmax(0,1fr)}}
+.dgrid .art{max-width:240px;width:100%}
 .dh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:10px;margin:14px 0}
-.facts small{display:block;color:var(--mut);font-size:13px}.facts b{font:700 18px "Inter Tight",sans-serif;overflow-wrap:anywhere}
-.cw{position:relative}
-#chart{width:100%;height:220px;display:block;touch-action:pan-y}
+.facts{display:flex;flex-wrap:wrap;gap:4px 10px;color:var(--mut);font-size:15px;margin:6px 0 16px}
+.facts small,.facts .lbl{display:none}.facts b{font-weight:500;color:var(--ink)}
+.facts div:not(:last-child)::after{content:"·";margin-left:10px;color:var(--mut)}
+.big{font:700 34px "Inter Tight",sans-serif;margin:4px 0 2px}
+.cw{position:relative;margin-top:6px}
+#chart{width:100%;height:170px;display:block;touch-action:pan-y}
 #chart text{font:12px Inter,sans-serif;fill:var(--mut)}
-#tip{position:absolute;top:0;background:var(--blk);color:#fff;font-size:13px;padding:4px 8px;border-radius:6px;pointer-events:none;white-space:nowrap;transform:translateX(-50%)}
-.prints tr{cursor:pointer}.prints tr:hover td{background:light-dark(#eef1f3,#2a2f34)}.prints tr.cur td{font-weight:700}
-.addf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px;align-items:end}
+#tip{position:absolute;top:0;background:var(--ink);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:6px;pointer-events:none;white-space:nowrap;transform:translateX(-50%)}
+.prints tr{cursor:pointer}.prints tr:hover td{background:var(--soft)}.prints tr.cur td{font-weight:700}
+.addf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:8px;align-items:end;margin-top:8px}
 .addf label{margin:0 0 4px}
-.addf input,.addf select{width:100%}
-@media(max-width:960px){nav{order:3;flex:1 1 100%}}
-@media(max-width:600px){.games>div{display:grid;grid-template-columns:1fr 1fr}.games button{padding:0 12px;font-size:15px;justify-content:flex-start}.games button small{display:none}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--ln)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack td.num{text-align:start}}
+.addf input,.addf select{width:100%}.addf .chk input{width:20px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--ln)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack td.num{text-align:start}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header class="top"><div class="row">
-<div class="logo"><i></i>Binderhouse</div>
-<nav id="nav">
-<a href="#cards">Cards</a><a href="#stock">My stock</a><a href="#orders">Orders</a><a href="#import">Import</a><a href="#pricing">Repricing</a><a href="#api">API keys</a><a href="#fees">Fees</a>
-</nav>
-<div class="stat"><b></b><span id="speed">Ready</span></div>
+<a class="logo" href="#cards" aria-label="Binderhouse"><i></i><span>Binderhouse</span></a>
+<div id="games" class="seg" role="group" aria-label="Card game"></div>
+<nav id="nav"><a href="#cards">Cards</a><a href="#stock">Stock</a><a href="#orders">Orders</a>
+<details class="more" id="more2"><summary>More</summary><div><a href="#import">Import CSV</a><a href="#pricing">Repricing</a><a href="#api">API keys</a><a href="#fees">Fees</a></div></details></nav>
 </div></header>
-<div class="games"><div id="games" role="group" aria-label="Card game"></div></div>
-
 <main>
 <section id="v-cards">
-<div class="cat">
-<details class="pn sets" id="setsBox">
-<summary><span id="setsT">Sets</span></summary>
-<input type="search" id="sq" placeholder="Find a set" aria-label="Find a set" style="width:100%;margin-top:8px">
-<div class="slist" id="slist"></div>
-</details>
-<div>
-<div class="bar">
-<input type="search" id="cq" placeholder="Search card name or number, e.g. OP01-001 (press /)" aria-label="Search cards">
-</div>
-<div class="bar">
+<div class="search"><input type="search" id="cq" placeholder="Search any card or number" aria-label="Search cards"></div>
+<h1 id="cT">Loading…</h1>
+<div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="fBtn">Filter</button></div>
+<div class="bar hide" id="filters">
 <select id="cRar" aria-label="Rarity"></select>
 <select id="cVar" aria-label="Version"></select>
 <select id="cSort" aria-label="Sort">
 <option value="set">Set order</option><option value="name">Name A–Z</option><option value="hi">Price high to low</option><option value="lo">Price low to high</option><option value="new">Newest first</option>
 </select>
 </div>
-<div class="dh" style="align-items:baseline;margin:6px 0 12px"><h2 id="cT">Loading…</h2><span class="st" id="cN"></span></div>
-<div id="loading" class="pn hide"><p id="loadT">Loading catalogue…</p><div class="loadbar"><div id="loadB"></div></div></div>
+<div id="loading" class="hide"><p id="loadT">Loading catalogue…</p><div class="loadbar"><div id="loadB"></div></div></div>
 <div class="grid" id="grid"></div>
 <div class="pg"><span id="cInfo"></span><button id="more">Show more</button></div>
-<p class="note" id="srcNote"></p>
-</div>
-</div>
+<p class="note" id="srcNote" style="margin-top:32px"></p>
 </section>
 
 <section id="v-stock" class="hide">
-<h1 id="stT">My stock</h1>
+<h1 id="stT">Stock</h1>
 <div class="kpis" id="kpis"></div>
-<div class="pn">
+<div>
 <div class="bar">
 <input type="search" id="q" placeholder="Search your stock" aria-label="Search stock">
 <select id="fCond" aria-label="Condition"><option value="">Any condition</option></select>
@@ -207,7 +190,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--ln);border-radius:4p
 <div id="stockBody"></div>
 <div class="pg"><span id="pgInfo"></span><span><button class="sm" id="prev">Previous</button> <button class="sm" id="next">Next</button></span></div>
 </div>
-<p class="note">Your stock is saved in this browser. Shortcuts: <kbd>/</kbd> search, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo.</p>
+<p class="note" style="margin-top:24px">Saved in this browser. <kbd>/</kbd> search · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</p>
 </section>
 
 <section id="v-orders" class="hide">
@@ -281,15 +264,11 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--ln);border-radius:4p
 </div>
 </section>
 
-<div class="why">
-<div><b>Every card</b>Full catalogues with sets, numbers, rarities and alt arts.</div>
-<div><b>Fast</b>Search and filters run in your browser with no page reloads.</div>
-<div><b>Open API</b>Self-serve keys with scopes. Third-party tools are welcome.</div>
-<div><b>Clear fees</b>See your net on every sale before you list it.</div>
-</div>
 </main>
 
-<div class="dlg hide" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dName"><div class="pn dbox" id="dbox"></div></div>
+<div class="dlg hide" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dName"><div class="dbox" id="dbox"></div></div>
+<div class="dlg hide" id="setsDlg" role="dialog" aria-modal="true" aria-labelledby="setsT"><div class="dbox sheet"><div class="dh"><h2 id="setsT">Sets</h2><button class="sm" id="setsClose">Close</button></div>
+<input type="search" id="sq" placeholder="Find a set" aria-label="Find a set" style="width:100%;margin-top:12px"><div class="slist" id="slist"></div></div></div>
 <div class="toast hide" id="toast"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
 
 <script>
@@ -353,7 +332,7 @@ const refEUR=(d,p)=>p==null?null:d.currency==='USD'?+(p*(+S.fx||0.9)).toFixed(2)
 
 /* ---------- game picker ---------- */
 function renderGames(){
-  $('#games').innerHTML=GAMES.map(([k,t,c])=>{const n=(INDEX.find(x=>x.key===k)||{}).cards;return `<button data-gm="${k}" class="${G===k?'on':''}" aria-pressed="${G===k}" style="--c:${c}"><i></i>${t}${n?` <small>${n.toLocaleString('en-GB')} cards</small>`:''}</button>`}).join('');
+  $('#games').innerHTML=GAMES.map(([k,t,c])=>`<button data-gm="${k}" class="${G===k?'on':''}" aria-pressed="${G===k}" style="--c:${c}"><i></i>${t}</button>`).join('');
   document.documentElement.style.setProperty('--gc',GN[G][2]);
 }
 $('#games').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.gm===G)return;G=b.dataset.gm;try{localStorage.setItem('bh-g',G)}catch(e){}cq.value='';shown=PAGE;page=0;sel.clear();if($('#csv').value===lastSample){$('#csv').value='';$('#prev2').innerHTML='';$('#doImport').disabled=true}renderGames();route();openGame();renderStock();renderRule()});
@@ -374,12 +353,16 @@ function renderSets(){
   const d=CAT[G];if(!d)return;const q=$('#sq').value.trim().toLowerCase();let yr='',h='';
   for(const i of d.order){const s=d.sets[i];if(q&&!(s[1]+' '+s[0]).toLowerCase().includes(q))continue;
     const y=(s[2]||'').slice(0,4)||s[3]||'Other';if(y!==yr){h+=`<h4>${y}</h4>`;yr=y}
-    h+=`<button data-s="${i}" class="${i===d.cur&&!cq.value.trim()?'on':''}"><b>${esc(s[0])}</b><span>${esc(s[1])}</span><small>${s[s.length-1]}</small></button>`}
+    h+=`<button data-s="${i}" class="${i===d.cur&&!cq.value.trim()?'on':''}"><span>${esc(s[1])}</span><small>${esc(s[0])}</small></button>`}
   $('#slist').innerHTML=h||'<p class="st">No set matches.</p>';
-  $('#setsT').textContent=`Sets (${d.sets.length})`;
+  $('#setsT').textContent=`${d.sets.length.toLocaleString('en-GB')} ${GN[G][1]} sets`;
 }
 $('#sq').addEventListener('input',renderSets);
-$('#slist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=CAT[G];d.cur=+b.dataset.s;cq.value='';shown=PAGE;renderSets();runQuery();if(innerWidth<900)$('#setsBox').open=false;scrollTo({top:$('#cT').getBoundingClientRect().top+scrollY-80})});
+$('#slist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=CAT[G];d.cur=+b.dataset.s;cq.value='';shown=PAGE;renderSets();runQuery();$('#setsDlg').classList.add('hide');scrollTo({top:0})});
+$('#setBtn').onclick=()=>{renderSets();$('#setsDlg').classList.remove('hide');$('#sq').focus()};
+$('#setsClose').onclick=()=>$('#setsDlg').classList.add('hide');
+$('#setsDlg').addEventListener('click',e=>{if(e.target.id==='setsDlg')$('#setsDlg').classList.add('hide')});
+$('#fBtn').onclick=()=>$('#filters').classList.toggle('hide');
 function runQuery(){
   const d=CAT[G];if(!d)return;const t=performance.now();
   const q=cq.value.trim().toLowerCase(),rar=$('#cRar').value,vr=$('#cVar').value,so=$('#cSort').value;
@@ -397,19 +380,19 @@ function runQuery(){
   results=idx;
   const s=d.sets[d.cur];
   $('#cT').textContent=q?`Results for “${cq.value.trim()}”`:s[1];
-  $('#cN').textContent=q?`${idx.length.toLocaleString('en-GB')} printings`:`${s[0]}${s[2]?' · released '+s[2]:''} · ${idx.length} cards`;
-  $('#speed').textContent=`Searched ${d.cards.length.toLocaleString('en-GB')} printings in ${(performance.now()-t).toFixed(0)} ms`;
+  $('#cN').textContent=q?`${idx.length.toLocaleString('en-GB')} results in all sets`:`${s[0]} · ${idx.length} cards${s[2]?' · '+new Date(s[2]+'T12:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'}):''}`;
+  $('#setBtn').textContent=q?'Browse sets':'Change set';
   renderGrid();
 }
 function artHTML(d,i,big){
   const c=d.cards[i],s=d.sets[c[1]];
   const img=imgOK!==false&&c[5]?`<img src="${esc(IMG[d.key](String(c[5])))}" alt="" loading="lazy" onerror="this.remove();window.__imgFail&&window.__imgFail()">`:'';
-  return `<div class="art"><div class="fb"><small>${esc(s[0])} · ${esc(c[2])}</small><strong>${esc(c[0])}</strong><div class="win"></div><em>${esc(c[3]||'')}${c[4]?' · '+esc(c[4]):''}</em></div>${img}</div>`;
+  return `<div class="art"><div class="fb">${big?`<strong>${esc(c[0])}</strong>`:''}<span class="no">${esc(c[2])}</span></div>${img}</div>`;
 }
 window.__imgFail=()=>{if(imgOK===null){imgOK=false}};
 function renderGrid(){
   const d=CAT[G];const sl=results.slice(0,shown);
-  $('#grid').innerHTML=sl.map(i=>{const c=d.cards[i],s=d.sets[c[1]];return `<button class="tile" data-i="${i}">${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="st">${esc(s[0])} · ${esc(c[2])} · ${esc(c[3])}</span>${c[4]?`<span><span class="tag v">${esc(c[4])}</span></span>`:''}<span class="pr">${d.currency?fmt(c[6],d.currency):''}</span></button>`}).join('')||`<div class="empty"><h3>No cards match</h3>Try fewer words, another rarity or another set.</div>`;
+  $('#grid').innerHTML=sl.map(i=>{const c=d.cards[i],s=d.sets[c[1]];return `<button class="tile" data-i="${i}">${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span><b>${d.currency&&c[6]!=null?fmt(c[6],d.currency):''}</b></span>${c[4]?`<span><span class="tag v">${esc(c[4])}</span></span>`:''}</button>`}).join('')||`<div class="empty"><h3>No cards match</h3>Try fewer words, another rarity or another set.</div>`;
   $('#cInfo').textContent=results.length?`Showing ${sl.length.toLocaleString('en-GB')} of ${results.length.toLocaleString('en-GB')}`:'';
   $('#more').classList.toggle('hide',shown>=results.length);
 }
@@ -426,21 +409,20 @@ function openCard(g,i){
   const alts=d.alts&&d.alts[c[0]];
   const have=S.stock.filter(x=>x.g===g&&x.k===ck(d,i)).reduce((a,x)=>a+x.qty,0);
   $('#dbox').innerHTML=`<div class="dh"><div><h2 id="dName">${esc(c[0])}</h2><div class="st">${esc(c[7]||'')}</div></div><button class="sm" id="dClose">Close</button></div>
-<div class="dgrid" style="margin-top:14px"><div>${artHTML(d,i)}${alts?`<p class="st">This card has ${alts.length} different artworks across its printings.</p>`:''}</div>
+<div class="dgrid" style="margin-top:14px"><div>${artHTML(d,i,1)}${alts?`<p class="st">This card has ${alts.length} different artworks across its printings.</p>`:''}</div>
 <div>
-<div class="facts"><div><small>Set</small><b><button class="lk" id="dSet">${esc(s[1])}</button></b></div><div><small>Number</small><b>${esc(c[2])}</b></div><div><small>Rarity</small><b>${esc(c[3]||'—')}</b></div><div><small>Version</small><b>${esc(c[4]||'Regular')}</b></div><div><small>Reference price</small><b>${d.currency?fmt(c[6],d.currency):'Not in source'}</b></div><div><small>In your stock</small><b>${have}</b></div></div>
-<h3>Price trend</h3>
+<div class="facts"><div><b><button class="lk" id="dSet">${esc(s[1])}</button></b></div><div><b>${esc(c[2])}</b></div><div>${esc(c[3]||'—')}</div>${c[4]?`<div><span class="tag v">${esc(c[4])}</span></div>`:''}</div>
+<div class="big">${d.currency?fmt(c[6],d.currency):'No price yet'}</div><div class="st">${have?`You have ${have} in stock`:'Not in your stock'}</div>
 <div class="cw"><svg id="chart" role="img" aria-label="Price history chart"></svg><div id="tip" class="hide"></div></div>
 <p class="note" id="hNote"></p>
-<h3 style="margin-top:16px">Add to my stock</h3>
 <div class="addf"><div><label for="aCond">Condition</label><select id="aCond">${CONDS.map(x=>`<option ${x==='NM'?'selected':''}>${x}</option>`).join('')}</select></div>
 <div><label for="aQty">Quantity</label><input id="aQty" type="number" min="1" value="1"></div>
 <div><label for="aPrice">Price (€)</label><input id="aPrice" type="number" step="0.01" min="0" value="${(refEUR(d,c[6])??'')}"></div>
 <div><label class="chk" style="min-height:44px;margin:0"><input type="checkbox" id="aFoil"> Foil</label></div>
-<div><button class="pri" id="aAdd" style="width:100%">Add</button></div></div>
+<div><button class="pri" id="aAdd" style="width:100%">Add to stock</button></div></div>
 ${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD reference at your rate of ${(+S.fx).toFixed(2)}. Change the rate under Repricing.</p>`:''}
 </div></div>
-<h3 style="margin-top:18px">All printings of this card (${prints.length})</h3>
+<h3 style="margin-top:26px">${prints.length>1?`${prints.length} printings`:'1 printing'}</h3>
 <div class="scroll" style="max-height:340px;overflow-y:auto"><table class="stack prints"><thead><tr><th>Set</th><th>Number</th><th>Rarity</th><th>Version</th><th class="num">Price</th></tr></thead><tbody>${prints.map(j=>{const p=d.cards[j],ps=d.sets[p[1]];return `<tr data-j="${j}" class="${j===i?'cur':''}" tabindex="0"><td>${esc(ps[1])} <span class="st">${esc(ps[2]||'')}</span></td><td>${esc(p[2])}</td><td>${esc(p[3])}</td><td>${p[4]?`<span class="tag v">${esc(p[4])}</span>`:'Regular'}</td><td class="num">${d.currency?fmt(p[6],d.currency):'—'}</td></tr>`}).join('')}</tbody></table></div>`;
   $('#dlg').classList.remove('hide');$('#dClose').focus();
   $('#dClose').onclick=closeCard;
@@ -464,7 +446,7 @@ const dayLbl=iso=>new Date(iso+'T12:00').toLocaleDateString('en-GB',{day:'numeri
 let pts=[];
 function drawChart(){
   if(!dc)return;const svg=$('#chart');if(!svg)return;const d=CAT[dc.g],c=d.cards[dc.i];
-  const W=svg.clientWidth||600,H=220,L=52,Rr=14,T=16,B=26;
+  const W=svg.clientWidth||600,H=170,L=52,Rr=14,T=16,B=26;
   if(!d.currency){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No prices in this game's data source yet</text>`;$('#hNote').textContent='Price tracking for this game starts once a price source is connected.';return}
   const h=HIST[dc.g];
   if(!h||h.then){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Loading price history…</text>`;return}
@@ -498,10 +480,10 @@ function kpis(){
   const mine=S.stock.filter(x=>x.g===G),listed=mine.filter(x=>x.listed),val=listed.reduce((a,x)=>a+x.price*x.qty,0);
   const over=listed.filter(x=>{const r=refOf(x);return r!=null&&x.price>r*1.05}).length;
   const open=S.orders.filter(o=>o.status!=='shipped').length;
-  $('#kpis').innerHTML=[['Listed value',eur(val),''],['Cards in stock',mine.reduce((a,x)=>a+x.qty,0),''],['Above reference',over,over?'may sell slowly':''],['Orders to ship',open,'']].map(([a,b,e])=>`<div><small>${a}</small><strong>${b}</strong> <em>${e}</em></div>`).join('');
+  $('#kpis').innerHTML=[['Listed value',eur(val),''],['Cards',mine.reduce((a,x)=>a+x.qty,0),''],['Orders to ship',open,'']].map(([a,b,e])=>`<div><small>${a}</small><strong>${b}</strong> <em>${e}</em></div>`).join('');
 }
 function renderStock(){
-  $('#stT').textContent=`My ${GN[G][1]} stock`;
+  $('#stT').textContent=`${GN[G][1]} stock`;
   const rows=stockRows(),pages=Math.max(1,Math.ceil(rows.length/PER));page=Math.min(page,pages-1);
   const slice=rows.slice(page*PER,page*PER+PER);const d=CAT[G];
   const any=S.stock.some(x=>x.g===G);
@@ -515,7 +497,7 @@ function renderStock(){
 <td class="num"><input class="ed" type="number" step="0.01" min="0" value="${x.price.toFixed(2)}" data-f="price" aria-label="Price"></td>
 <td class="num">${r==null?(d?'—':'…'):r.toFixed(2)+`<br><span class="${cls}">${dd>0?'+':''}${Math.round(dd*100)}%</span>`}</td>
 <td>${x.listed?'Listed':'<span class="dn">Not listed</span>'}</td></tr>`}).join('')||'<tr><td colspan="7">No cards match.</td></tr>'}</tbody></table></div>`;
-  $('#pgInfo').textContent=any?`${rows.length} rows · page ${page+1} of ${pages}`:'';
+  $('#pgInfo').textContent=pages>1?`Page ${page+1} of ${pages}`:'';$('#prev').classList.toggle('hide',pages<2);$('#next').classList.toggle('hide',pages<2);
   $('#prev').disabled=page===0;$('#next').disabled=page>=pages-1;
   if($('#all'))$('#all').checked=slice.length&&slice.every(x=>sel.has(x.id));
   $('#bulk').classList.toggle('hide',!sel.size);$('#selN').textContent=sel.size+' selected';
@@ -665,16 +647,15 @@ function renderFees(){
 
 /* ---------- routing ---------- */
 const VIEWS=['cards','stock','orders','import','pricing','api','fees'];
-function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'cards';VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'cards';VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',['import','pricing','api','fees'].includes(v));$('#more2').open=false;
   if(v==='import'&&!$('#csv').value)loadGame(G).then(d=>{if(!$('#csv').value){$('#csv').value=sampleCSV(d);parseCSV()}})}
 addEventListener('hashchange',route);
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&dc){closeCard();return}
+  if(e.key==='Escape'){if(dc){closeCard();return}$('#setsDlg').classList.add('hide')}
   const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if(e.key==='/'&&!typing){e.preventDefault();const v=location.hash.slice(1);if(v==='stock')$('#q').focus();else{location.hash='cards';cq.focus()}}
   if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!typing){e.preventDefault();undo()}
 });
-if(innerWidth>=900)$('#setsBox').open=true;
 function renderAll(){renderGames();renderStock();renderOrders();renderKeys();renderRule();renderFees()}
 renderAll();route();openGame();
 }
