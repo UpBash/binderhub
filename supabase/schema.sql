@@ -2,6 +2,18 @@
 -- Run once in the Supabase dashboard: SQL Editor -> New query -> paste -> Run.
 -- Safe to run again: it drops and recreates only Binderhouse's own functions and policies.
 
+-- ---------- access for the site's roles ----------
+-- Older Supabase projects gave the API roles every right on new tables in "public" by default; newer ones
+-- give none. Grant them explicitly here, for every object this script creates (also on a second run), and
+-- let the revoke/grant lines further down narrow them, so the result is the same on old and new projects.
+grant usage on schema public to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+grant all on all tables in schema public to anon, authenticated, service_role;
+grant all on all sequences in schema public to anon, authenticated, service_role;
+grant execute on all functions in schema public to anon, authenticated, service_role;
+
 -- ---------- profiles: one per account, public ----------
 create table if not exists public.profiles (
   id uuid primary key references auth.users on delete cascade,
