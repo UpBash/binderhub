@@ -88,12 +88,26 @@ create trigger orders_touch before update on public.orders for each row execute 
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
-  wanted text := coalesce(new.raw_user_meta_data ->> 'username', '');
+  meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  wanted text := coalesce(meta ->> 'username', '');
+  base text;
 begin
-  if wanted !~ '^[A-Za-z0-9_]{3,20}$'
-     or exists (select 1 from public.profiles where lower(username) = lower(wanted)) then
+  -- accounts made with Google or Facebook bring a name instead of a username: build one from it
+  if wanted !~ '^[A-Za-z0-9_]{3,20}$' then
+    base := coalesce(nullif(meta ->> 'full_name', ''), nullif(meta ->> 'name', ''), split_part(coalesce(new.email, ''), '@', 1));
+    base := translate(base, 'ÀÁÂÃÄÅàáâãäåÇçÈÉÊËèéêëÌÍÎÏìíîïÑñÒÓÔÕÖØòóôõöøÙÚÛÜùúûüÝýÿŁłŚśŹźŻżĆćĘęĄąŃńŠšŽžČčŘřĎďŤťŇňŮůŐőŰű',
+                             'AAAAAAaaaaaaCcEEEEeeeeIIIIiiiiNnOOOOOOooooooUUUUuuuuYyyLlSsZzZzCcEeAaNnSsZzCcRrDdTtNnUuOoUu');
+    wanted := left(regexp_replace(regexp_replace(base, '[\s-]+', '_', 'g'), '[^A-Za-z0-9_]', '', 'g'), 15);
+  end if;
+  if wanted !~ '^[A-Za-z0-9_]{3,20}$' then
     wanted := 'user_' || substr(replace(new.id::text, '-', ''), 1, 8);
   end if;
+  -- taken: add up to five tries of 4 random digits, then fall back to part of the account id
+  for i in 1..6 loop
+    exit when not exists (select 1 from public.profiles where lower(username) = lower(wanted));
+    wanted := case when i < 6 then left(regexp_replace(wanted, '_\d{4}$', ''), 15) || '_' || lpad((floor(random() * 10000))::int::text, 4, '0')
+                   else 'user_' || substr(replace(new.id::text, '-', ''), 1, 12) end;
+  end loop;
   insert into public.profiles (id, username) values (new.id, wanted);
   return new;
 end $$;

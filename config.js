@@ -4,5 +4,7 @@
    Leave both empty to run in demo mode, where accounts are kept in each visitor's browser only. */
 window.BH_CONFIG = {
   supabaseUrl: '',
-  supabaseAnonKey: ''
+  supabaseAnonKey: '',
+  // Sign-in buttons to show. Switch each one on in Supabase first: Authentication -> Sign In / Providers.
+  providers: ['google', 'facebook']
 };

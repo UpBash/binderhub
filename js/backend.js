@@ -45,7 +45,7 @@
       }));
     }
     const api = {
-      mode: 'supabase', LANGS,
+      mode: 'supabase', LANGS, providers: cfg.providers || [],
       async init(onChange) {
         await load();
         sb.auth.onAuthStateChange((ev, session) => {
@@ -69,6 +69,11 @@
       },
       async signIn({ email, password }) { await load(); await q(sb.auth.signInWithPassword({ email, password })) },
       async signOut() { await q(sb.auth.signOut()) },
+      /* Google or Facebook: leaves the page, and comes back signed in */
+      async signInWith(provider) {
+        if (!api.providers.includes(provider)) fail('This sign-in option is not switched on');
+        await load(); await q(sb.auth.signInWithOAuth({ provider, options: { redirectTo: here() } }));
+      },
       async resetPassword(email) { await load(); await q(sb.auth.resetPasswordForEmail(email, { redirectTo: here() })) },
       async setPassword(password) { if ((password || '').length < 8) fail('Password: at least 8 characters'); await q(sb.auth.updateUser({ password })) },
       async profile() { return q(sb.from('profiles').select('*').eq('id', uid()).single()) },
@@ -128,7 +133,7 @@
     const set = u => { const was = me && me.id; me = u ? { id: u.id, email: u.email } : null; try { u ? localStorage.setItem(SES, u.id) : localStorage.removeItem(SES) } catch (e) { } return was };
     const fresh = () => { db = read() || db };
     const api = {
-      mode: 'demo', LANGS,
+      mode: 'demo', LANGS, providers: cfg.providers || [],
       async init(onChange) {
         cb = onChange; let id = null; try { id = localStorage.getItem(SES) } catch (e) { }
         const u = db.users.find(x => x.id === id); set(u || null); return me;
@@ -150,6 +155,7 @@
         const was = set(u); cb('SIGNED_IN', me, was !== u.id);
       },
       async signOut() { set(null); cb('SIGNED_OUT', null, true) },
+      async signInWith(provider) { fail(`Sign-in with ${provider === 'google' ? 'Google' : 'Facebook'} works once the site is connected to its database. In demo mode, use email instead`) },
       async resetPassword() { fail('Password reset by email works once the site is connected to its server. In demo mode, create a new account instead') },
       async setPassword(pw) { if ((pw || '').length < 8) fail('Password: at least 8 characters'); const u = db.users.find(x => x.id === uid()); u.salt = crypto.randomUUID(); u.pw = await hash(u.salt, pw); save() },
       async profile() { fresh(); return pub(db.users.find(x => x.id === uid())) },

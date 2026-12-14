@@ -46,5 +46,25 @@ Serve the folder over HTTP (`python3 -m http.server`) because the app fetches `d
    and add it under Redirect URLs, so confirmation and password reset emails link back to the site.
 4. Project Settings → API: copy the Project URL and the anon public key into `config.js`.
 
+### Google and Facebook sign-in
+
+The buttons listed in `providers` in `config.js` show in the sign-in window. Each provider sends people back to
+Supabase's callback address, `https://<your-project>.supabase.co/auth/v1/callback`, which Supabase shows on each
+provider's settings page. Accounts made this way get a username from the person's name; they can change it in Settings.
+
+**Google**
+1. console.cloud.google.com → create a project → APIs & Services → OAuth consent screen: app name, support email,
+   your domain, and links to your home page and privacy policy.
+2. Credentials → Create credentials → OAuth client ID → Web application. Authorized JavaScript origins: your site's
+   address. Authorized redirect URIs: the Supabase callback address above.
+3. Supabase → Authentication → Sign In / Providers → Google: switch on, paste the client ID and client secret.
+
+**Facebook**
+1. developers.facebook.com → My Apps → Create app → use case "Authenticate and request data from users with Facebook Login".
+2. Facebook Login → Settings → Valid OAuth Redirect URIs: the Supabase callback address above.
+3. App settings → Basic: add a privacy policy address and data deletion instructions, then switch the app to Live
+   (until then only people you add to the app can sign in).
+4. Supabase → Authentication → Sign In / Providers → Facebook: switch on, paste the App ID and App secret.
+
 Orders are placed without payment for now: the buyer and seller arrange it. Card payments (for example Stripe Connect)
 are the next step before real trading.
