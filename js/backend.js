@@ -20,6 +20,13 @@
     if (!(Number.isInteger(stars) && stars >= 1 && stars <= 5)) fail('Give 1 to 5 stars');
     if ((comment || '').length > 500) fail('Keep the review under 500 characters');
   };
+  // shipping settings are checked by the same rules as the database (js/shipping.js)
+  const cleanShipping = v => v == null ? null : window.BHShip.clean(v);
+  const PROFILE_FIELDS = ['username', 'country', 'bio', 'country_code', 'shipping'];
+  const checkCountry = c => { if (c != null && !/^[A-Z]{2}$/.test(c)) fail('Choose a country from the list') };
+  let shipFile = null;
+  const shipFromFile = () => shipFile || (shipFile = fetch('data/shipping.json').then(r => { if (!r.ok) throw 0; return r.json() })
+    .catch(() => { shipFile = null; fail('Could not load the postage table. Check your connection and try again') }));
   const checkListing = r => {
     if (!(r.price >= 0.02 && r.price <= 100000)) fail('Price must be between €0.02 and €100,000');
     if (!(Number.isInteger(r.quantity) && r.quantity >= 0 && r.quantity <= 9999)) fail('Quantity must be 0 to 9,999');
@@ -97,7 +104,9 @@
       async profile() { return q(sb.from('profiles').select('*').eq('id', uid()).single()) },
       async saveProfile(p) {
         if (p.username !== undefined && !USER_RE.test(p.username)) fail('Username: 3 to 20 letters, numbers or _');
-        try { return await q(sb.from('profiles').update(pick(p, ['username', 'country', 'bio'])).eq('id', uid()).select().single()) }
+        checkCountry(p.country_code);
+        const row = pick(p, PROFILE_FIELDS); if ('shipping' in row) row.shipping = cleanShipping(row.shipping);
+        try { return await q(sb.from('profiles').update(row).eq('id', uid()).select().single()) }
         catch (e) { if (/duplicate|unique/i.test(e.message)) fail('That username is taken'); throw e }
       },
       async cardListings(game, key) {
@@ -125,6 +134,22 @@
         return out;
       },
       async buy(id, qty) { return q(sb.rpc('buy_listing', { p_listing: id, p_qty: qty })) },
+      // the whole cart in one step: every card or none, one parcel (and one postage) per seller
+      async buyCart(items) { return q(sb.rpc('buy_cart', { p_items: items.map(i => ({ listing_id: +i.listing_id, qty: +i.qty })) })) },
+      // the postal presets the database charges by (falls back to the file before shipping_data.sql is loaded)
+      async shipData() {
+        await load();
+        const { data } = await sb.from('shipping_data').select('data').maybeSingle();
+        return data ? data.data : shipFromFile();
+      },
+      async shipProfiles(ids) {
+        ids = [...new Set(ids)].filter(Boolean).slice(0, 1000); const out = {};
+        for (let i = 0; i < ids.length; i += 100) {
+          (await q(sb.from('profiles').select('id,country_code,shipping').in('id', ids.slice(i, i + 100))))
+            .forEach(p => out[p.id] = { country: p.country_code, shipping: p.shipping });
+        }
+        return out;
+      },
       async purchases() { return q(sb.from('orders').select('*, seller:profiles!orders_seller_id_fkey(username,country), review:reviews(stars,comment), payment:payments(checkout_url,status,expires_at)').eq('buyer_id', uid()).order('created_at', { ascending: false }).limit(500)) },
       async sales() { return q(sb.from('orders').select('*, buyer:profiles!orders_buyer_id_fkey(username,country)').eq('seller_id', uid()).order('created_at', { ascending: false }).limit(500)) },
       async setStatus(id, status) { return q(sb.rpc('set_order_status', { p_order: id, p_status: status })) },
@@ -205,7 +230,7 @@
       return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
     };
     const prof = id => { const u = db.users.find(x => x.id === id); return u ? { username: u.username, country: u.country || null } : null };
-    const pub = u => ({ id: u.id, username: u.username, country: u.country || null, bio: u.bio || null, created_at: u.created_at });
+    const pub = u => ({ id: u.id, username: u.username, country: u.country || null, bio: u.bio || null, created_at: u.created_at, country_code: u.country_code || null, shipping: u.shipping || null });
     const set = u => { const was = me && me.id; me = u ? { id: u.id, email: u.email } : null; try { u ? localStorage.setItem(SES, u.id) : localStorage.removeItem(SES) } catch (e) { } return was };
     const fresh = () => { db = read() || db };
     const api = {
@@ -241,7 +266,9 @@
           if (!USER_RE.test(p.username)) fail('Username: 3 to 20 letters, numbers or _');
           if (db.users.some(x => x !== u && x.username.toLowerCase() === p.username.toLowerCase())) fail('That username is taken');
         }
-        Object.assign(u, pick(p, ['username', 'country', 'bio'])); save(); return pub(u);
+        checkCountry(p.country_code);
+        const row = pick(p, PROFILE_FIELDS); if ('shipping' in row) row.shipping = cleanShipping(row.shipping);
+        Object.assign(u, row); save(); return pub(u);
       },
       async cardListings(game, key) {
         fresh(); return db.listings.filter(l => l.game === game && l.card_key === key && l.status === 'active' && l.quantity > 0)
@@ -272,16 +299,50 @@
         db.listings.forEach(l => { const k = l.game + '|' + l.card_key; if (want.has(k) && l.status === 'active' && l.quantity > 0 && !(out[k] <= l.price)) out[k] = l.price });
         return out;
       },
-      async buy(id, qty) {
-        await wait(); fresh(); const me_ = uid();
-        if (!(qty >= 1)) fail('Quantity must be 1 or more');
-        const l = db.listings.find(x => x.id === id);
-        if (!l || l.status !== 'active') fail('This listing is no longer for sale');
-        if (l.seller_id === me_) fail('You cannot buy your own listing');
-        if (l.quantity < qty) fail(`Only ${l.quantity} left`);
-        l.quantity -= qty;
-        const o = { id: db.seq++, buyer_id: me_, seller_id: l.seller_id, listing_id: l.id, ...pick(l, [...CARD_FIELDS, 'condition', 'language', 'foil']), unit_price: l.price, quantity: qty, total: +(l.price * qty).toFixed(2), status: 'placed', created_at: now(), updated_at: now() };
-        db.orders.push(o); orderNote(o, me_); save(); return o;
+      async buy(id, qty) { const r = await api.buyCart([{ listing_id: id, qty }]); return db.orders.find(o => o.id === r.order_ids[0]) },
+      // same rules as public._reserve in schema.sql: all or nothing, postage per seller on that seller's first order
+      async buyCart(items) {
+        await wait(); fresh(); const me_ = uid(), data = await shipFromFile();
+        if (!Array.isArray(items) || !items.length || items.length > 100) fail('Send 1 to 100 items');
+        const dest = db.users.find(x => x.id === me_).country_code;
+        if (!dest) fail('Choose the country you live in (Account → Settings) so sellers can quote postage');
+        const take = new Map(), groups = new Map();
+        for (const it of [...items].sort((a, b) => a.listing_id - b.listing_id)) {
+          const q = +it.qty, l = db.listings.find(x => x.id === +it.listing_id);
+          if (!(Number.isInteger(q) && q >= 1)) fail('Quantity must be 1 or more');
+          if (!l || l.status !== 'active') fail('A listing is no longer for sale');
+          if (l.seller_id === me_) fail('You cannot buy your own listing');
+          const used = (take.get(l.id) || 0) + q;
+          if (l.quantity < used) fail(`Only ${l.quantity} left of ${l.card_name}`);
+          take.set(l.id, used);
+          if (!groups.has(l.seller_id)) groups.set(l.seller_id, { cards: 0, value: 0 });
+          const g = groups.get(l.seller_id); g.cards += q; g.value += l.price * q;
+        }
+        const quotes = new Map();
+        for (const [sid, g] of groups) {
+          const u = db.users.find(x => x.id === sid) || {};
+          const qt = window.BHShip.quote(data, { country: u.country_code, shipping: u.shipping }, dest, g.cards, +g.value.toFixed(2));
+          if (qt.error) fail(`${u.username || 'A seller'}: ${qt.error}`);
+          quotes.set(sid, qt);
+        }
+        const ids = [], first = new Map(); let amount = 0, shipping = 0;
+        for (const it of [...items].sort((a, b) => a.listing_id - b.listing_id)) {
+          const l = db.listings.find(x => x.id === +it.listing_id), q = +it.qty;
+          l.quantity -= q;
+          if (!first.has(l.seller_id)) first.set(l.seller_id, crypto.randomUUID());
+          const o = { id: db.seq++, buyer_id: me_, seller_id: l.seller_id, listing_id: l.id, ...pick(l, [...CARD_FIELDS, 'condition', 'language', 'foil']), unit_price: l.price, quantity: q, total: +(l.price * q).toFixed(2), status: 'placed', shipping: 0, ship_method: null, ship_group: first.get(l.seller_id), ship_to: dest, created_at: now(), updated_at: now() };
+          db.orders.push(o); ids.push(o.id); amount += o.total;
+          const qt = quotes.get(l.seller_id);
+          if (qt) { o.shipping = qt.cost; o.ship_method = qt.name; shipping += qt.cost; quotes.delete(l.seller_id) }
+          orderNote(o, me_);
+        }
+        save(); return { order_ids: ids, shipping: +shipping.toFixed(2), amount: +(amount + shipping).toFixed(2) };
+      },
+      async shipData() { return shipFromFile() },
+      async shipProfiles(ids) {
+        fresh(); const out = {};
+        new Set(ids).forEach(id => { const u = db.users.find(x => x.id === id); if (u) out[id] = { country: u.country_code || null, shipping: u.shipping || null } });
+        return out;
       },
       async purchases() { fresh(); return db.orders.filter(o => o.buyer_id === uid()).sort((a, b) => b.id - a.id).map(o => ({ ...o, seller: prof(o.seller_id), review: (db.reviews || []).find(r => r.order_id === o.id) || null })) },
       async sales() { fresh(); return db.orders.filter(o => o.seller_id === uid()).sort((a, b) => b.id - a.id).map(o => ({ ...o, buyer: prof(o.buyer_id) })) },
@@ -289,7 +350,11 @@
         fresh(); const me_ = uid(), o = db.orders.find(x => x.id === id && (x.buyer_id === me_ || x.seller_id === me_)) || fail('Order not found');
         const ok = (status === 'shipped' && me_ === o.seller_id && o.status === 'placed') || (status === 'received' && me_ === o.buyer_id && o.status === 'shipped') || (status === 'cancelled' && o.status === 'placed');
         if (!ok) fail(`This order cannot change from ${o.status} to ${status}`);
-        if (status === 'cancelled') { const l = db.listings.find(x => x.id === o.listing_id); if (l) l.quantity += o.quantity }
+        if (status === 'cancelled') {
+          const l = db.listings.find(x => x.id === o.listing_id); if (l) l.quantity += o.quantity;
+          const t = o.shipping > 0 && db.orders.filter(x => x.ship_group && x.ship_group === o.ship_group && x.id !== o.id && ['placed', 'shipped'].includes(x.status)).sort((a, b) => a.id - b.id)[0];
+          if (t) { t.shipping = +(t.shipping + o.shipping).toFixed(2); t.ship_method = t.ship_method || o.ship_method; o.shipping = 0 }
+        }
         o.status = status; o.updated_at = now(); orderNote(o, me_); save(); return o;
       },
       async listKeys() { fresh(); const me_ = uid(); return (db.keys || []).filter(k => k.user_id === me_ && !k.revoked_at).sort((a, b) => b.id - a.id) },

@@ -122,6 +122,21 @@ create table if not exists public.payment_jobs (
 );
 create index if not exists payment_jobs_pending on public.payment_jobs (id) where state in ('pending', 'running');
 
+-- ---------- shipping: where each account is, how sellers ship, and what each order paid for postage ----------
+-- the postal presets themselves are one row loaded by supabase/shipping_data.sql (built from data/shipping.json)
+create table if not exists public.shipping_data (
+  id boolean primary key default true check (id),
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.profiles add column if not exists country_code text check (country_code ~ '^[A-Z]{2}$');
+alter table public.profiles add column if not exists shipping jsonb;
+alter table public.orders add column if not exists ship_group uuid;
+alter table public.orders add column if not exists shipping numeric(10, 2) not null default 0;
+alter table public.orders add column if not exists ship_method text;
+alter table public.orders add column if not exists ship_to text;
+create index if not exists orders_ship_group on public.orders (ship_group);
+
 -- ---------- updated_at ----------
 create or replace function public.touch() returns trigger language plpgsql as $$
 begin new.updated_at := now(); return new; end $$;
@@ -196,31 +211,18 @@ create policy "see own orders" on public.orders for select to authenticated
 
 -- profile id, username format and created_at cannot be changed by the owner
 revoke update on public.profiles from anon, authenticated;
-grant update (username, country, bio) on public.profiles to authenticated;
+grant update (username, country, bio, country_code, shipping) on public.profiles to authenticated;
 revoke insert, update, delete on public.orders from anon, authenticated;
 
 -- ---------- buying: checks and takes stock in one locked step ----------
 create or replace function public.buy_listing(p_listing bigint, p_qty int)
 returns public.orders language plpgsql security definer set search_path = public as $$
 declare
-  l public.listings;
+  r jsonb;
   o public.orders;
 begin
-  if auth.uid() is null then raise exception 'Sign in to buy'; end if;
-  if exists (select 1 from public.app_settings where payments_required) then
-    raise exception 'Pay at checkout: this marketplace takes card payments';
-  end if;
-  if p_qty is null or p_qty < 1 then raise exception 'Quantity must be 1 or more'; end if;
-  select * into l from public.listings where id = p_listing for update;
-  if not found or l.status <> 'active' then raise exception 'This listing is no longer for sale'; end if;
-  if l.seller_id = auth.uid() then raise exception 'You cannot buy your own listing'; end if;
-  if l.quantity < p_qty then raise exception 'Only % left', l.quantity; end if;
-  update public.listings set quantity = quantity - p_qty where id = l.id;
-  insert into public.orders (buyer_id, seller_id, listing_id, game, card_key, card_name, set_code, set_name,
-    number, version, condition, language, foil, unit_price, quantity, total)
-  values (auth.uid(), l.seller_id, l.id, l.game, l.card_key, l.card_name, l.set_code, l.set_name,
-    l.number, l.version, l.condition, l.language, l.foil, l.price, p_qty, l.price * p_qty)
-  returning * into o;
+  r := public.buy_cart(jsonb_build_array(jsonb_build_object('listing_id', p_listing, 'qty', p_qty)));
+  select * into o from public.orders where id = (r -> 'order_ids' ->> 0)::bigint;
   return o;
 end $$;
 
@@ -240,6 +242,14 @@ begin
   elsif p_status = 'received' and p_user = o.buyer_id and o.status = 'shipped' then null;
   elsif p_status = 'cancelled' and o.status = 'placed' then
     update public.listings set quantity = quantity + o.quantity where id = o.listing_id;
+    if o.shipping > 0 then
+      update public.orders t set shipping = t.shipping + o.shipping, ship_method = coalesce(t.ship_method, o.ship_method)
+      where t.id = (select id from public.orders where ship_group = o.ship_group and id <> o.id
+                      and status in ('awaiting_payment', 'placed', 'shipped') order by id limit 1);
+      if found then
+        update public.orders set shipping = 0 where id = o.id returning * into o;
+      end if;
+    end if;
     if o.payout = 'held' then
       insert into public.payment_jobs (kind, order_id) values ('refund', o.id);
       update public.orders set payout = 'refunding' where id = o.id;
@@ -629,42 +639,13 @@ create or replace function public.pay_reserve(p_user uuid, p_items jsonb, p_fee_
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   pay public.payments;
-  l public.listings;
-  it jsonb;
-  q int;
-  o public.orders;
-  lines jsonb := '[]';
-  total numeric := 0;
+  r jsonb;
 begin
   if p_user is null then raise exception 'Sign in first' using errcode = 'BH401'; end if;
-  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 100 then
-    raise exception 'Send 1 to 100 items' using errcode = 'BH422';
-  end if;
   insert into public.payments (buyer_id, amount) values (p_user, 0) returning * into pay;
-  for it in select * from jsonb_array_elements(p_items) loop
-    q := (it ->> 'qty')::int;
-    select * into l from public.listings where id = (it ->> 'listing_id')::bigint for update;
-    if not found or l.status <> 'active' then raise exception 'A listing is no longer for sale' using errcode = 'BH409'; end if;
-    if l.seller_id = p_user then raise exception 'You cannot buy your own listing' using errcode = 'BH422'; end if;
-    if q is null or q < 1 then raise exception 'Quantity must be 1 or more' using errcode = 'BH422'; end if;
-    if l.quantity < q then raise exception 'Only % left of %', l.quantity, l.card_name using errcode = 'BH409'; end if;
-    if not (select payouts_enabled from public.profiles where id = l.seller_id) then
-      raise exception 'The seller of % has not set up payouts yet', l.card_name using errcode = 'BH409';
-    end if;
-    update public.listings set quantity = quantity - q where id = l.id;
-    insert into public.orders (buyer_id, seller_id, listing_id, game, card_key, card_name, set_code, set_name, number, version,
-      condition, language, foil, unit_price, quantity, total, status, payment_id, fee)
-    values (p_user, l.seller_id, l.id, l.game, l.card_key, l.card_name, l.set_code, l.set_name, l.number, l.version,
-      l.condition, l.language, l.foil, l.price, q, l.price * q, 'awaiting_payment', pay.id,
-      round(l.price * q * greatest(coalesce(p_fee_percent, 0), 0) / 100, 2))
-    returning * into o;
-    total := total + o.total;
-    lines := lines || jsonb_build_object('order_id', o.id, 'name', o.card_name,
-      'description', concat_ws(' · ', o.set_name, o.number, o.condition, o.language, case when o.foil then 'Foil' end),
-      'qty', q, 'unit_cents', (o.unit_price * 100)::int);
-  end loop;
-  update public.payments set amount = total where id = pay.id;
-  return jsonb_build_object('payment_id', pay.id, 'amount_cents', (total * 100)::int, 'lines', lines);
+  r := public._reserve(p_user, p_items, 'awaiting_payment', p_fee_percent, pay.id);
+  update public.payments set amount = (r ->> 'amount')::numeric where id = pay.id;
+  return jsonb_build_object('payment_id', pay.id, 'amount_cents', round((r ->> 'amount')::numeric * 100)::int, 'lines', r -> 'lines');
 end $$;
 
 create or replace function public.pay_attach_session(p_payment bigint, p_session text, p_url text, p_expires timestamptz)
@@ -743,7 +724,7 @@ begin
   up as (
     update public.payment_jobs j set state = 'running', claimed_at = now(), tries = tries + 1 from c where j.id = c.id returning j.*)
   select coalesce(jsonb_agg(jsonb_build_object('id', up.id, 'kind', up.kind, 'order_id', o.id, 'payment_id', o.payment_id,
-           'amount_cents', ((o.total - case when up.kind = 'transfer' then o.fee else 0 end) * 100)::int,
+           'amount_cents', ((o.total + o.shipping - case when up.kind = 'transfer' then o.fee else 0 end) * 100)::int,
            'destination', s.stripe_account, 'payment_intent', p.payment_intent, 'charge', p.charge)), '[]')
     into rows
   from up join public.orders o on o.id = up.order_id join public.payments p on p.id = o.payment_id
@@ -809,3 +790,225 @@ language sql stable set search_path = public as $$
   limit 5000;
 $$;
 grant execute on function public.offers_for_names(text, text[]) to anon, authenticated;
+
+-- =====================================================================
+-- Shipping: postage per seller, from postal presets (shipping_data) and each seller's own settings
+-- The rules match js/shipping.js exactly; tools/shipcheck.mjs compares the two on random baskets.
+-- One parcel per seller per checkout: its postage is stored on the first order of that seller's group.
+-- =====================================================================
+alter table public.shipping_data enable row level security;
+drop policy if exists "shipping presets are public" on public.shipping_data;
+create policy "shipping presets are public" on public.shipping_data for select using (true);
+revoke insert, update, delete, truncate on public.shipping_data from anon, authenticated;
+
+-- a seller's shipping settings, as the website saves them (see clean() in js/shipping.js)
+create or replace function public.ship_settings_ok(s jsonb)
+returns boolean language sql immutable set search_path = public as $$
+  select s is null or (
+    jsonb_typeof(s) = 'object'
+    and (select bool_and(k in ('untracked_max', 'free_over', 'handling', 'off', 'custom')) from jsonb_object_keys(s) k) is not false
+    and (s -> 'untracked_max' is null or jsonb_typeof(s -> 'untracked_max') = 'null'
+         or (jsonb_typeof(s -> 'untracked_max') = 'number' and (s ->> 'untracked_max')::numeric between 0 and 100000))
+    and (s -> 'free_over' is null or jsonb_typeof(s -> 'free_over') = 'null'
+         or (jsonb_typeof(s -> 'free_over') = 'number' and (s ->> 'free_over')::numeric between 1 and 100000))
+    and (s -> 'handling' is null or (jsonb_typeof(s -> 'handling') = 'number' and (s ->> 'handling')::numeric between 0 and 50))
+    and (s -> 'off' is null or (jsonb_typeof(s -> 'off') = 'array' and jsonb_array_length(s -> 'off') <= 60
+         and not exists (select 1 from jsonb_array_elements(s -> 'off') x
+                         where jsonb_typeof(x) <> 'string' or x #>> '{}' !~ '^[a-z0-9_]{1,40}$')))
+    and (s -> 'custom' is null or (jsonb_typeof(s -> 'custom') = 'array' and jsonb_array_length(s -> 'custom') <= 10
+         and not exists (
+           select 1 from jsonb_array_elements(s -> 'custom') c
+           where jsonb_typeof(c) <> 'object'
+              or jsonb_typeof(c -> 'name') is distinct from 'string' or length(c ->> 'name') not between 1 and 60
+              or jsonb_typeof(c -> 'zones') is distinct from 'array' or jsonb_array_length(c -> 'zones') not between 1 and 40
+              or exists (select 1 from jsonb_array_elements(c -> 'zones') z
+                         where jsonb_typeof(z) <> 'string' or (z #>> '{}' !~ '^[A-Z]{2}$' and z #>> '{}' not in ('domestic', 'eu', 'europe', 'world')))
+              or jsonb_typeof(c -> 'max_cards') is distinct from 'number' or (c ->> 'max_cards')::numeric <> trunc((c ->> 'max_cards')::numeric)
+              or (c ->> 'max_cards')::numeric not between 1 and 10000
+              or jsonb_typeof(c -> 'price') is distinct from 'number' or (c ->> 'price')::numeric not between 0 and 500
+              or (c -> 'tracked' is not null and jsonb_typeof(c -> 'tracked') <> 'boolean'))))
+    and length(s::text) <= 8000)
+$$;
+alter table public.profiles drop constraint if exists profiles_shipping_ok;
+alter table public.profiles add constraint profiles_shipping_ok check (public.ship_settings_ok(shipping));
+
+-- the quote itself, from the presets d, the seller's country and settings, and the basket
+create or replace function public._ship_quote(d jsonb, p_from text, s jsonb, p_to text, p_cards int, p_value numeric)
+returns jsonb language plpgsql immutable set search_path = public as $$
+declare
+  n int := greatest(1, coalesce(p_cards, 1));
+  band jsonb;
+  grams numeric;
+  mm numeric;
+  zone text;
+  preset jsonb;
+  fx numeric;
+  m jsonb;
+  best numeric;
+  cands jsonb := '[]';
+  lim numeric;
+  pick jsonb;
+  warn text;
+  free boolean;
+  handling numeric;
+begin
+  if coalesce(p_to, '') = '' then return jsonb_build_object('error', 'Choose the country to ship to'); end if;
+  if coalesce(p_from, '') = '' then return jsonb_build_object('error', 'This seller has not set their country yet'); end if;
+  select b into band from jsonb_array_elements(d -> 'packaging' -> 'bands') b
+  where n <= (b ->> 0)::int order by (b ->> 0)::int limit 1;
+  if band is null then return jsonb_build_object('error', 'Too many cards for one parcel: ask the seller'); end if;
+  grams := (band ->> 1)::numeric + (d -> 'packaging' ->> 'per_card_g')::numeric * n;
+  mm := (band ->> 2)::numeric;
+  s := coalesce(s, '{}');
+  zone := case when p_from = p_to then 'domestic'
+               when d -> 'eu' ? p_from and d -> 'eu' ? p_to then 'eu'
+               when d -> 'eu' ? p_to or d -> 'europe' ? p_to then 'europe'
+               else 'world' end;
+  preset := d -> 'countries' -> p_from;
+  if preset is not null then
+    fx := case when preset ->> 'currency' = 'EUR' then 1 else (d -> 'fx' ->> (preset ->> 'currency'))::numeric end;
+  end if;
+  if preset is not null and fx is not null then
+    for m in select x from jsonb_array_elements(preset -> 'methods') x loop
+      continue when coalesce(s -> 'off', '[]') ? (m ->> 'id');
+      continue when not (m -> 'zones' ? zone or m -> 'zones' ? p_to) or coalesce(m -> 'except', '[]') ? p_to;
+      continue when mm < coalesce((m ->> 'min_mm')::numeric, 0);
+      select min((st ->> 2)::numeric) into best from jsonb_array_elements(m -> 'steps') st
+      where grams <= (st ->> 0)::numeric and mm <= (st ->> 1)::numeric;
+      continue when best is null;
+      cands := cands || jsonb_build_object('method', m ->> 'id', 'name', m ->> 'name',
+        'tracked', coalesce((m ->> 'tracked')::boolean, false), 'cents', round(round(best * 100) * fx));
+    end loop;
+  end if;
+  cands := cands || coalesce((
+    select jsonb_agg(jsonb_build_object('method', 'c' || i, 'name', c ->> 'name',
+             'tracked', coalesce((c ->> 'tracked')::boolean, false), 'cents', round((c ->> 'price')::numeric * 100)))
+    from jsonb_array_elements(coalesce(s -> 'custom', '[]')) with ordinality as t(c, i)
+    where n <= (c ->> 'max_cards')::numeric and (c -> 'zones' ? zone or c -> 'zones' ? p_to)), '[]');
+  if jsonb_array_length(cands) = 0 then return jsonb_build_object('error', 'This seller does not ship there yet'); end if;
+  lim := coalesce((s ->> 'untracked_max')::numeric, (d ->> 'untracked_max_default')::numeric);
+  if p_value > lim and exists (select 1 from jsonb_array_elements(cands) c where (c ->> 'tracked')::boolean) then
+    select c into pick from jsonb_array_elements(cands) c where (c ->> 'tracked')::boolean
+    order by (c ->> 'cents')::numeric, c ->> 'method' collate "C" limit 1;
+  else
+    if p_value > lim then warn := 'untracked'; end if;
+    select c into pick from jsonb_array_elements(cands) c
+    order by (c ->> 'cents')::numeric, (c ->> 'tracked')::boolean desc, c ->> 'method' collate "C" limit 1;
+  end if;
+  free := (s ->> 'free_over') is not null and p_value >= (s ->> 'free_over')::numeric;
+  handling := coalesce((s ->> 'handling')::numeric, 0);
+  return jsonb_build_object(
+    'cost', case when free then 0 else round(((pick ->> 'cents')::numeric + round(handling * 100)) / 100, 2) end,
+    'method', pick ->> 'method', 'name', pick ->> 'name', 'tracked', (pick ->> 'tracked')::boolean,
+    'zone', zone, 'grams', grams, 'mm', mm, 'free', free, 'warn', warn);
+end $$;
+
+-- postage for a seller's parcel to a country (anyone may ask: it is what the cart shows)
+create or replace function public.ship_quote(p_seller uuid, p_to text, p_cards int, p_value numeric)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select public._ship_quote((select data from public.shipping_data where id), p.country_code, p.shipping, p_to, p_cards, p_value)
+  from public.profiles p where p.id = p_seller;
+$$;
+
+-- take the cards and open one order per listing, grouped per seller, with that seller's postage on the group's first order.
+-- p_status is 'placed' (pay the seller directly) or 'awaiting_payment' (card checkout, p_payment is the payment).
+create or replace function public._reserve(p_user uuid, p_items jsonb, p_status text, p_fee_percent numeric, p_payment bigint)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  dest text;
+  it jsonb;
+  l public.listings;
+  q int;
+  o public.orders;
+  g record;
+  groups jsonb := '{}';
+  grp uuid;
+  quote jsonb;
+  ids jsonb := '[]';
+  lines jsonb := '[]';
+  amount numeric := 0;
+  postage numeric := 0;
+  d jsonb;
+begin
+  if p_user is null then raise exception 'Sign in first' using errcode = 'BH401'; end if;
+  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 100 then
+    raise exception 'Send 1 to 100 items' using errcode = 'BH422';
+  end if;
+  select country_code into dest from public.profiles where id = p_user;
+  if dest is null then
+    raise exception 'Choose the country you live in (Account → Profile) so sellers can quote postage' using errcode = 'BH422';
+  end if;
+  select data into d from public.shipping_data where id;
+  if d is null then raise exception 'Shipping is not set up yet (run supabase/shipping_data.sql)' using errcode = 'BH409'; end if;
+  -- lock listings in id order so two carts never wait on each other
+  for it in select x from jsonb_array_elements(p_items) x
+            order by case when jsonb_typeof(x -> 'listing_id') = 'number' then (x ->> 'listing_id')::numeric end loop
+    if jsonb_typeof(it -> 'listing_id') is distinct from 'number' or jsonb_typeof(it -> 'qty') is distinct from 'number' then
+      raise exception 'Each item needs a listing_id and a qty' using errcode = 'BH422';
+    end if;
+    q := (it ->> 'qty')::int;
+    if q is null or q < 1 then raise exception 'Quantity must be 1 or more' using errcode = 'BH422'; end if;
+    select * into l from public.listings where id = (it ->> 'listing_id')::bigint for update;
+    if not found or l.status <> 'active' then raise exception 'A listing is no longer for sale' using errcode = 'BH409'; end if;
+    if l.seller_id = p_user then raise exception 'You cannot buy your own listing' using errcode = 'BH422'; end if;
+    if l.quantity < q then raise exception 'Only % left of %', l.quantity, l.card_name using errcode = 'BH409'; end if;
+    if p_status = 'awaiting_payment' and not (select payouts_enabled from public.profiles where id = l.seller_id) then
+      raise exception 'The seller of % has not set up payouts yet', l.card_name using errcode = 'BH409';
+    end if;
+    grp := (groups ->> l.seller_id::text)::uuid;
+    if grp is null then
+      grp := gen_random_uuid();
+      groups := groups || jsonb_build_object(l.seller_id::text, grp);
+    end if;
+    update public.listings set quantity = quantity - q where id = l.id;
+    insert into public.orders (buyer_id, seller_id, listing_id, game, card_key, card_name, set_code, set_name, number, version,
+      condition, language, foil, unit_price, quantity, total, status, payment_id, fee, ship_group, ship_to)
+    values (p_user, l.seller_id, l.id, l.game, l.card_key, l.card_name, l.set_code, l.set_name, l.number, l.version,
+      l.condition, l.language, l.foil, l.price, q, l.price * q, p_status, p_payment,
+      round(l.price * q * greatest(coalesce(p_fee_percent, 0), 0) / 100, 2), grp, dest)
+    returning * into o;
+    ids := ids || to_jsonb(o.id);
+    amount := amount + o.total;
+    lines := lines || jsonb_build_object('order_id', o.id, 'name', o.card_name,
+      'description', concat_ws(' · ', o.set_name, o.number, o.condition, o.language, case when o.foil then 'Foil' end),
+      'qty', q, 'unit_cents', round(o.unit_price * 100)::int);
+  end loop;
+  -- one parcel per seller
+  for g in select o2.seller_id, o2.ship_group, min(o2.id) as first_id, sum(o2.quantity)::int as cards, sum(o2.total) as value,
+                  p.username, p.country_code, p.shipping
+           from public.orders o2 join public.profiles p on p.id = o2.seller_id
+           where o2.ship_group in (select (v #>> '{}')::uuid from jsonb_each(groups) e(k, v))
+           group by o2.seller_id, o2.ship_group, p.username, p.country_code, p.shipping order by min(o2.id) loop
+    quote := public._ship_quote(d, g.country_code, g.shipping, dest, g.cards, g.value);
+    if quote ? 'error' then
+      raise exception '%: %', g.username, quote ->> 'error' using errcode = 'BH409';
+    end if;
+    update public.orders set shipping = (quote ->> 'cost')::numeric, ship_method = quote ->> 'name' where id = g.first_id;
+    postage := postage + (quote ->> 'cost')::numeric;
+    if (quote ->> 'cost')::numeric > 0 then
+      lines := lines || jsonb_build_object('order_id', g.first_id, 'name', 'Postage from ' || g.username,
+        'description', concat_ws(' · ', quote ->> 'name', case when (quote ->> 'tracked')::boolean then 'tracked' end),
+        'qty', 1, 'unit_cents', round((quote ->> 'cost')::numeric * 100)::int);
+    end if;
+  end loop;
+  return jsonb_build_object('order_ids', ids, 'lines', lines, 'shipping', postage, 'amount', amount + postage);
+end $$;
+
+-- buy a whole cart at once (marketplaces without card payments): all or nothing
+create or replace function public.buy_cart(p_items jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Sign in to buy'; end if;
+  if exists (select 1 from public.app_settings where payments_required) then
+    raise exception 'Pay at checkout: this marketplace takes card payments';
+  end if;
+  return public._reserve(auth.uid(), p_items, 'placed', 0, null);
+end $$;
+
+revoke all on function public._ship_quote(jsonb, text, jsonb, text, int, numeric) from public;
+grant execute on function public._ship_quote(jsonb, text, jsonb, text, int, numeric) to anon, authenticated;
+revoke all on function public.ship_quote(uuid, text, int, numeric) from public;
+grant execute on function public.ship_quote(uuid, text, int, numeric) to anon, authenticated;
+revoke all on function public._reserve(uuid, jsonb, text, numeric, bigint) from public, anon, authenticated;
+revoke all on function public.buy_cart(jsonb) from public, anon;
+grant execute on function public.buy_cart(jsonb) to authenticated;

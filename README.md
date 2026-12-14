@@ -106,6 +106,34 @@ The endpoint list and examples are on the Seller API page.
     above the lowest price get them as a group, which saves shipping.
   - Missing cards go to the wishlist with one click, so you are told when they go on sale.
 
+## Shipping
+
+Every seller has a country and shipping settings. Buyers see real postage for their own country on every offer, in the cart and in “Buy a deck”. Each seller sends one parcel per order basket, so postage is charged once per seller, on the first order of that seller's group. If that order is cancelled, the postage moves to the next order still open.
+
+**How the price is chosen.** A parcel is estimated at about 2 g a card plus packaging (8 g up to 3 cards, 25 g up to 12, 40 g up to 40, 80 g up to 100, 150 g up to 300, 300 g up to 1000), with a thickness for each band. Every method the seller allows that reaches the buyer's country and fits the weight and thickness is priced, and the cheapest wins. If the cards are worth more than the seller's limit (default €25), only tracked methods count. Sellers can also set free postage over an amount, add a handling fee, switch preset methods off, and add up to 10 methods of their own, for example a courier, a flat rate, or rates for a country with no presets. All of this is under Account → Shipping, with a preview of what buyers pay.
+
+**Official price lists** are in `data/shipping.json`. Each one was taken from the operator's own published tariff and checked on 2026-12-14:
+
+| Country | Operator | Valid from | Source |
+|---|---|---|---|
+| Germany | Deutsche Post / DHL | 2026-01-01 (list dated 01.09.2026) | deutschepost.de “Leistungen und Preise” |
+| Austria | Österreichische Post | 2026-01-01 | post.at “Brief und Päckchen” folder |
+| Belgium | bpost | 2026-01-01 | bpost 2026 practical guide and pricing leaflet |
+| Italy | Poste Italiane | 2026-05-01 | Poste listino, Ed. Maggio 2026 |
+| Spain | Correos | 2026-01-01 | Tarifas 2026, Península y Baleares |
+| Portugal | CTT | 2026-02-03 | Preços 2026 |
+| Poland | Poczta Polska | 2025-03-01 (still current) | cennik.poczta-polska.pl |
+
+Some things to know:
+
+- International letters and registered letters are for documents only in Germany (Brief International), Belgium, Spain and Portugal. For cards going abroad from those countries, the presets use the operator's small-goods products (Päckchen, parcels, Paq Ligero, pacote).
+- **France, the Netherlands and Greece have no presets yet.** La Poste's pages refused automated reading, PostNL's did not answer, and ELTA's price lists are on a host this build could not reach. Sellers there add their own methods.
+- **Poland's prices are in złoty.** They stay off until `fx.PLN` in `data/shipping.json` holds a euro rate (no exchange-rate source could be reached for this build).
+- Deutsche Post's 2027 prices are not included yet.
+- Buyers' street addresses are not collected yet. Only their country is, and the seller sees it on the order.
+
+**Setup.** Run `supabase/shipping_data.sql` after `supabase/schema.sql`. When you change `data/shipping.json`, run `python3 tools/build_shipping.py`: it checks the data, rewrites the file and regenerates the SQL. The database computes postage itself (`_ship_quote`, `buy_cart`) with the same rules as `js/shipping.js`, so a buyer's browser cannot set the price. To check that the two agree, run `node tools/shipcheck.mjs "psql -X -q -t -A -d <db>" 2000`, which compares them on random baskets.
+
 ## Seller ratings and notifications
 
 - **Ratings:** once an order is received, the buyer can rate the seller (1 to 5 stars and a comment) from Account →

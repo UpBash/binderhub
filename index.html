@@ -178,6 +178,9 @@ nav a.cartl:hover,nav a.cartl.on{background:var(--soft);color:var(--ink)}
 .total{border-top:1px solid var(--ln);margin-top:18px;padding-top:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .total strong{display:block;font-size:26px}
 .changed{background:var(--soft);border-radius:12px;padding:12px 14px;margin:12px 0}
+.shipbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}.shipbar label{margin:0}.shipbar select{max-width:240px}
+.post{font-weight:400}.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 18px;max-width:760px}
+.own td input:not([type=checkbox]),.own td select{width:100%;min-width:70px}
 h3.sec .rate{margin-left:6px}
 .stars{display:flex;gap:4px;margin:8px 0}
 .stars button{min-height:44px;width:44px;padding:0;font-size:24px;background:var(--soft);color:var(--mut)}
@@ -267,7 +270,7 @@ h3.sec .rate{margin-left:6px}
 <div id="acIn" class="hide">
 <h1 id="acName"></h1>
 <div class="ctl" id="acMeta"></div>
-<nav class="tabs" id="acTabs" aria-label="Account"><a href="#account/purchases">Purchases</a><a href="#account/listings">Listings</a><a href="#account/wishlist">Wishlist</a><a href="#account/payouts" id="payTab" class="hide">Payouts</a><a href="#account/settings">Settings</a></nav>
+<nav class="tabs" id="acTabs" aria-label="Account"><a href="#account/purchases">Purchases</a><a href="#account/listings">Listings</a><a href="#account/wishlist">Wishlist</a><a href="#account/payouts" id="payTab" class="hide">Payouts</a><a href="#account/shipping">Shipping</a><a href="#account/settings">Settings</a></nav>
 <div id="acBody"></div>
 </div>
 </section>
@@ -384,6 +387,7 @@ h3.sec .rate{margin-left:6px}
 <div class="toast hide" id="toast"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
 
 <script src="config.js"></script>
+<script src="js/shipping.js"></script>
 <script src="js/backend.js"></script>
 <script>
 {
@@ -613,6 +617,7 @@ function openCard(g,i){
 <div><label class="chk" style="min-height:44px;margin:0"><input type="checkbox" id="aFoil"> Foil</label></div>
 </div>
 ${BH.payments&&PROFILE&&!PROFILE.payouts_enabled?'<p class="note">Buyers pay by card. <a href="#account/payouts" id="pSetup">Set up payouts</a> so they can buy your listings.</p>':''}
+${ME&&PROFILE&&!PROFILE.country_code?'<p class="note">Buyers cannot order until they know your postage. <a href="#account/shipping" id="pShip">Set your country and shipping</a>.</p>':''}
 <div class="bar" style="margin-top:10px"><button class="pri" id="aSell">List for sale</button><button id="aSellSet">List a playset (${PLAY[g]}×)</button><button id="aAdd">Add to stock only</button></div>
 ${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD reference at your rate of ${(+S.fx).toFixed(2)}. Change the rate under Repricing.</p>`:''}
 </div></div>
@@ -640,6 +645,7 @@ ${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD refe
   };
   $('#dWish').onclick=()=>toggleWish(g,i);
   if($('#pSetup'))$('#pSetup').onclick=()=>closeCard();
+  if($('#pShip'))$('#pShip').onclick=()=>closeCard();
   $('#aSellSet').onclick=()=>{$('#aQty').value=PLAY[g];$('#aSell').click()};
   $$('#dbox [data-deck]').forEach(b=>b.onclick=()=>{const t=+b.dataset.deck;closeCard();location.hash='cards';if(g!==G){G=g;try{localStorage.setItem('bh-g',G)}catch(e){}renderGames();openGame()}setDeck(t)});
   setWishBtn();loadOffers();
@@ -748,7 +754,7 @@ function renderOrders(){
   if(!ME){$('#pick').classList.add('hide');$('#board').innerHTML=`<div class="empty" style="grid-column:1/-1"><h3>Sign in to see your orders</h3><p style="margin:0 auto 16px">When someone buys a card you listed, the order shows here.</p><button class="pri" data-auth="signin">Sign in</button></div>`;kpis();return}
   if(!SALES.length){$('#board').innerHTML=`<div class="empty" style="grid-column:1/-1"><h3>No orders yet</h3>When someone buys one of your listings, it appears here to ship. Put cards up for sale from any card's window or from <a href="#stock">Stock</a>.</div>`;kpis();return}
   $('#board').innerHTML=COLS.map(([k,t])=>{const os=SALES.filter(o=>o.status===k);
-    return `<div><div class="colh"><h3>${t}</h3><span>${os.length}</span></div>${os.slice(0,100).map(o=>`<div class="ocard" data-o="${o.id}"><div class="dh"><b>${o.quantity}× <button class="lk" data-card="${esc(o.game)}|${esc(o.card_key)}">${esc(o.card_name)}</button></b><b>${eur(o.total)}</b></div><div class="st">${cardLine(o)}</div><div style="margin-top:4px">${vers(o)}</div><div class="st" style="margin-top:4px">#${o.id} · ${when(o.created_at)} · buyer ${esc(o.buyer?.username||'—')}${o.buyer?.country?' ('+esc(o.buyer.country)+')':''}</div>${PAYOUT[o.payout]?`<div class="st">${PAYOUT[o.payout]}</div>`:''}${k==='placed'?`<div class="bar"><button class="sm pri" data-os="shipped">Mark shipped</button><button class="sm" data-os="cancelled">Cancel</button></div>`:''}</div>`).join('')}</div>`}).join('');
+    return `<div><div class="colh"><h3>${t}</h3><span>${os.length}</span></div>${os.slice(0,100).map(o=>`<div class="ocard" data-o="${o.id}"><div class="dh"><b>${o.quantity}× <button class="lk" data-card="${esc(o.game)}|${esc(o.card_key)}">${esc(o.card_name)}</button></b><b>${eur(o.total)}</b></div>${+o.shipping?`<div class="st">+ ${eur(o.shipping)} postage · ${esc(o.ship_method||'')}</div>`:''}<div class="st">${cardLine(o)}</div><div style="margin-top:4px">${vers(o)}</div><div class="st" style="margin-top:4px">#${o.id} · ${when(o.created_at)} · buyer ${esc(o.buyer?.username||'—')}${o.ship_to?' · ship to '+esc(cname(o.ship_to)):o.buyer?.country?' ('+esc(o.buyer.country)+')':''}</div>${PAYOUT[o.payout]?`<div class="st">${PAYOUT[o.payout]}</div>`:''}${k==='placed'?`<div class="bar"><button class="sm pri" data-os="shipped">Mark shipped</button><button class="sm" data-os="cancelled">Cancel</button></div>`:''}</div>`).join('')}</div>`}).join('');
   kpis();
 }
 $('#pickBtn').onclick=()=>{const m={};SALES.filter(o=>o.status==='placed').forEach(o=>{const k=o.game+o.set_code+' '+o.number+o.condition+o.foil;m[k]=m[k]||{...o,q:0};m[k].q+=o.quantity});
@@ -997,12 +1003,13 @@ async function loadOffers(){
   try{
     const ls=await BH.cardListings(g,ck(CAT[g],i));if(!dc||dc.g!==g||dc.i!==i)return;
     const st=ls.length?await BH.sellerStats(ls.map(l=>l.seller_id)).catch(()=>({})):{};if(!dc||dc.g!==g||dc.i!==i)return;
+    const D=ls.length?await shipD().catch(()=>null):null;if(D)await shipProfs(ls.map(l=>l.seller_id)).catch(()=>{});if(!dc||dc.g!==g||dc.i!==i)return;
     OFFERS=new Map(ls.map(l=>[l.id,{...l,game:g}]));
     const N=PLAY[g],plan=[];let need=N,tot=0;
     for(const l of ls){if(!need)break;if(ME&&l.seller_id===ME.id)continue;const q=Math.min(need,l.quantity);plan.push([l.id,q,+l.price]);need-=q;tot+=q*l.price}
     PLAN=need?null:plan;
     const setBar=PLAN?`<div class="bar" style="margin:0 0 10px"><button class="pri" id="buySet" data-total="${tot.toFixed(2)}">Buy a playset · ${N}× for ${eur(tot)}</button><button id="cartSet">Add playset to cart</button><span class="st">${PLAN.length===1?'from one seller':`cheapest copies from ${PLAN.length} sellers`}</span></div>`:'';
-    box.innerHTML=ls.length?setBar+`<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Condition</th><th class="num">Available</th><th class="num">Price</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr data-l="${l.id}"><td><button class="lk" data-seller="${esc(l.seller_id)}"><b>${esc(l.seller?.username||'—')}</b></button>${l.seller?.country?` <span class="st">${esc(l.seller.country)}</span>`:''}<div>${rateChip(st[l.seller_id])}</div></td><td>${vers(l)}</td><td class="num">${l.quantity}</td><td class="num"><b>${eur(l.price)}</b></td><td>${ME&&l.seller_id===ME.id?'<span class="st">Your listing</span>':`<span class="buy">${l.quantity>1?`<input class="ed q" type="number" min="1" max="${l.quantity}" value="1" aria-label="Quantity to buy">`:''}<button class="sm pri" data-buy="${l.id}" data-p="${l.price}">Buy</button><button class="sm" data-cart="${l.id}">Add to cart</button></span>`}</td></tr>`).join('')}</tbody></table></div>`
+    box.innerHTML=ls.length?setBar+(D?shipBar('offTo','Postage to',D,''):'')+`<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Condition</th><th class="num">Available</th><th class="num">Price</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr data-l="${l.id}"><td><button class="lk" data-seller="${esc(l.seller_id)}"><b>${esc(l.seller?.username||'—')}</b></button>${shipCell(l,D)}<div>${rateChip(st[l.seller_id])}</div></td><td>${vers(l)}</td><td class="num">${l.quantity}</td><td class="num"><b>${eur(l.price)}</b></td><td>${ME&&l.seller_id===ME.id?'<span class="st">Your listing</span>':`<span class="buy">${l.quantity>1?`<input class="ed q" type="number" min="1" max="${l.quantity}" value="1" aria-label="Quantity to buy">`:''}<button class="sm pri" data-buy="${l.id}" data-p="${l.price}">Buy</button><button class="sm" data-cart="${l.id}">Add to cart</button></span>`}</td></tr>`).join('')}</tbody></table></div>`
       :`<p class="st">Nobody is selling this printing yet. Add it to your wishlist to find it later.</p>`;
   }catch(e){box.innerHTML=`<p class="dn">${esc(e.message)}</p>`}
 }
@@ -1011,10 +1018,10 @@ $('#dbox').addEventListener('click',async e=>{
   if(!needAuth('Sign in to buy cards.',()=>{if(dc&&dc.g===g&&dc.i===i)loadOffers()}))return;
   if(!s.dataset.c){s.dataset.c=1;s.textContent=`Confirm ${N}× for ${eur(+s.dataset.total)}`;setTimeout(()=>{if(s.isConnected){delete s.dataset.c;s.textContent=`Buy a playset · ${N}× for ${eur(+s.dataset.total)}`}},5000);return}
   s.disabled=true;
+  if(!await ensureCountry()){s.disabled=false;return}
   if(BH.payments){try{const r=await BH.checkout(PLAN.map(([id,q])=>({listing_id:id,qty:q})));toast('Opening secure checkout…',false);location.href=r.url}catch(x){toast(x.message,false);loadOffers()}return}
-  let got=0,err='';
-  for(const [id,q] of PLAN){try{await BH.buy(id,q);got+=q}catch(x){err=x.message;break}}
-  toast(got===N?`Bought a playset: ${N}× ${CAT[g].cards[i][0]}. See Account → Purchases`:`Bought ${got} of ${N}: ${err}. Check the offers and try again`,false);
+  try{const r=await BH.buyCart(PLAN.map(([id,q])=>({listing_id:id,qty:q})));toast(`Bought a playset: ${N}× ${CAT[g].cards[i][0]}${r.shipping?`, postage ${eur(r.shipping)}`:''}. See Account → Purchases`,false)}
+  catch(x){toast(x.message,false)}
   loadOffers();
 });
 $('#dbox').addEventListener('click',async e=>{
@@ -1023,8 +1030,9 @@ $('#dbox').addEventListener('click',async e=>{
   const qi=b.parentElement.querySelector('input'),qty=Math.max(1,Math.round(+(qi?qi.value:1)||1)),total=+b.dataset.p*qty;
   if(!b.dataset.c){b.dataset.c=1;b.textContent=`Confirm ${eur(total)}`;setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Buy'}},5000);return}
   b.disabled=true;
+  if(!await ensureCountry()){b.disabled=false;return}
   if(BH.payments){try{const r=await BH.checkout([{listing_id:+b.dataset.buy,qty}]);toast('Opening secure checkout…',false);location.href=r.url}catch(x){toast(x.message,false);loadOffers()}return}
-  try{const o=await BH.buy(+b.dataset.buy,qty);toast(`Bought ${o.quantity}× ${o.card_name}. See Account → Purchases`,false)}
+  try{const o=await BH.buy(+b.dataset.buy,qty);toast(`Bought ${o.quantity}× ${o.card_name}${+o.shipping?`, postage ${eur(o.shipping)}`:''}. See Account → Purchases`,false)}
   catch(err){toast(err.message,false)}
   loadOffers();
 });
@@ -1036,6 +1044,34 @@ async function sellRows(xs){
   for(const x of ok){try{await BH.addListing({game:x.g,card_key:x.k,card_name:x.name,set_code:x.set,set_name:x.setName,number:x.no,version:x.v||null,condition:x.cond,language:x.lang||'EN',foil:!!x.foil,price:+x.price.toFixed(2),quantity:x.qty});n++}catch(e){err=e.message}}
   toast(`Put ${n} of ${xs.length} rows up for sale${xs.length>ok.length?' (rows without a price or quantity were skipped)':''}${err?'. '+err:''}`,false);
 }
+
+/* ---------- shipping: one parcel per seller, priced from postal presets and the seller's own settings (js/shipping.js) ---------- */
+let SHIPDP=null,SHIPDV=null,SHIPP={};
+const shipD=()=>SHIPDP||(SHIPDP=BH.shipData().then(d=>SHIPDV=d).catch(e=>{SHIPDP=null;throw e}));
+async function shipProfs(ids){const need=[...new Set(ids)].filter(id=>id&&!(id in SHIPP));
+  if(need.length){const r=await BH.shipProfiles(need);need.forEach(id=>SHIPP[id]=r[id]||{country:null,shipping:null})}return SHIPP}
+const cname=c=>(SHIPDV&&SHIPDV.names[c])||c||'';
+function shipTo(){let c='';try{c=localStorage.getItem('bh-ship-to')||''}catch(e){}return (ME&&PROFILE&&PROFILE.country_code)||c}
+function countrySel(id,val,D,live){return `<select id="${id}" ${live?'data-shipto':''}><option value="">Choose a country…</option>${BHShip.countryGroups(D).map(([lab,cs])=>`<optgroup label="${esc(lab)}">${cs.map(([c,n])=>`<option value="${c}" ${c===val?'selected':''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select>`}
+function shipBar(id,label,D,hint){const c=ME&&PROFILE&&PROFILE.country_code;
+  return `<div class="shipbar${id==='offTo'?' st':''}">${c?`<span>${label} <b>${esc(cname(c))}</b></span><span class="st">· your country, set in Account → Settings</span>`:`<label for="${id}">${label}</label>${countrySel(id,shipTo(),D,true)}${!shipTo()&&hint?`<span class="st">${hint}</span>`:''}`}</div>`}
+const quoteFor=(sid,cards,value)=>BHShip.quote(SHIPDV,SHIPP[sid]||{},shipTo(),cards,+(+value).toFixed(2));
+function shipCell(l,D){const p=SHIPP[l.seller_id]||{},to=shipTo();
+  const from=p.country?` <span class="st">${esc(cname(p.country))}</span>`:l.seller?.country?` <span class="st">${esc(l.seller.country)}</span>`:'';
+  if(!D||!to||(ME&&l.seller_id===ME.id))return from;const q=quoteFor(l.seller_id,1,l.price);
+  return from+`<div class="st">${q.error?`<span class="dn">${esc(q.error)}</span>`:q.free?'Free postage':`+ ${eur(q.cost)} postage`}</div>`}
+async function saveCountry(c){
+  try{localStorage.setItem('bh-ship-to',c||'')}catch(e){}
+  if(ME&&PROFILE&&c&&PROFILE.country_code!==c){PROFILE=await BH.saveProfile({country_code:c,country:cname(c)});if(ME)SHIPP[ME.id]={country:c,shipping:PROFILE.shipping};setMeta();return true}
+  return false}
+// buyers need a country before any purchase: the database quotes postage to it
+async function ensureCountry(){
+  if(!ME||!PROFILE||PROFILE.country_code)return true;const c=shipTo();
+  if(!c){toast('Choose where to ship first: pick your country above the offers or in the cart',false);return false}
+  try{await saveCountry(c);return true}catch(e){toast(e.message,false);return false}}
+document.addEventListener('change',async e=>{const t=e.target.closest('[data-shipto]');if(!t)return;
+  try{if(await saveCountry(t.value))toast(`Saved ${cname(t.value)} as your country`,false)}catch(err){toast(err.message,false)}
+  if(dc)loadOffers();if(curView()==='cart'){if(location.hash.startsWith('#cart/deck')){if(DK)renderDeck()}else renderCart()}});
 
 /* ---------- cart: listings from any sellers, bought together ---------- */
 let CART=[];try{CART=JSON.parse(localStorage.getItem('bh-cart'))||[]}catch(e){}
@@ -1071,13 +1107,23 @@ async function renderCart(){
     x.avail=l.quantity;if(x.qty>l.quantity){notes.push(`${x.card_name}: only ${l.quantity} left`);x.qty=l.quantity}}
   saveCart();
   const groups=new Map();CART.forEach(x=>{if(!groups.has(x.seller_id))groups.set(x.seller_id,[]);groups.get(x.seller_id).push(x)});
-  st=await BH.sellerStats([...groups.keys()]).catch(()=>({}));if(tok!==cartTok)return;
-  const ok=CART.filter(x=>!x.gone),tot=ok.reduce((a,x)=>a+x.price*x.qty,0),n=ok.reduce((a,x)=>a+x.qty,0),sel=new Set(ok.map(x=>x.seller_id)).size;
-  box.innerHTML=(notes.length?`<div class="changed" role="status"><b>Changed since you added them</b>${notes.slice(0,20).map(t=>`<div class="st">${esc(t)}</div>`).join('')}</div>`:'')
-    +[...groups].map(([sid,xs])=>`<h3 class="sec"><button class="lk" data-seller="${esc(sid)}">${esc(xs[0].seller)}</button>${rateChip(st[sid])} <span class="st">· ${eur(xs.filter(x=>!x.gone).reduce((a,x)=>a+x.price*x.qty,0))}</span></h3>
+  let D=null;
+  [st,D]=await Promise.all([BH.sellerStats([...groups.keys()]).catch(()=>({})),shipD().catch(()=>null),shipProfs([...groups.keys()]).catch(()=>{})]);if(tok!==cartTok)return;
+  const to=shipTo(),gq=new Map();let post=0,blocked=0;
+  for(const [sid,xs] of groups){const ok=xs.filter(x=>!x.gone);if(!ok.length)continue;
+    const cards=ok.reduce((a,x)=>a+x.qty,0),value=ok.reduce((a,x)=>a+x.price*x.qty,0);
+    const q=!D?{error:'Postage could not be loaded'}:!to?{error:'Choose where to ship'}:quoteFor(sid,cards,value);
+    let fo=null;try{fo=BHShip.clean((SHIPP[sid]||{}).shipping).free_over}catch(e){}
+    gq.set(sid,{q,value,fo});if(q.error)blocked++;else post+=q.cost}
+  const postTxt=g=>{if(!g)return '';const {q,value,fo}=g;if(q.error)return ` · <span class="dn post">${esc(q.error)}</span>`;
+    return ` · <span class="post">postage <b>${q.free?'free':eur(q.cost)}</b> <span class="st">(${esc(q.name)}${q.tracked?', tracked':''})</span></span>${q.warn==='untracked'?' <span class="st">· no tracked option for this order</span>':''}${fo&&!q.free&&value<fo?` <span class="up">· add ${eur(fo-value)} for free postage</span>`:''}`};
+  const ok=CART.filter(x=>!x.gone),tot=ok.reduce((a,x)=>a+x.price*x.qty,0),n=ok.reduce((a,x)=>a+x.qty,0),sel=new Set(ok.map(x=>x.seller_id)).size,all=tot+post;
+  box.innerHTML=(D?shipBar('shipTo','Ship to',D,'Choose your country to see the postage'):'')
+    +(notes.length?`<div class="changed" role="status"><b>Changed since you added them</b>${notes.slice(0,20).map(t=>`<div class="st">${esc(t)}</div>`).join('')}</div>`:'')
+    +[...groups].map(([sid,xs])=>`<h3 class="sec"><button class="lk" data-seller="${esc(sid)}">${esc(xs[0].seller)}</button>${rateChip(st[sid])} <span class="st">· ${eur(xs.filter(x=>!x.gone).reduce((a,x)=>a+x.price*x.qty,0))}</span>${postTxt(gq.get(sid))}</h3>
 <div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th><th></th></tr></thead><tbody>${xs.map(x=>`<tr data-ci="${x.id}"><td>${cardCell(x)}${x.gone?'<div><span class="dn">No longer for sale</span></div>':''}</td><td>${vers(x)}</td><td class="num">${x.gone?'—':`<input class="ed q" type="number" min="1" max="${x.avail}" value="${x.qty}" data-cq aria-label="Quantity">`}</td><td class="num">${eur(x.price)}</td><td class="num"><b>${x.gone?'—':eur(x.price*x.qty)}</b></td><td><button class="sm" data-crm="${x.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>`).join('')
-    +`<div class="total"><div><small class="st">${n} card${n===1?'':'s'} from ${sel} seller${sel===1?'':'s'}</small><strong>${eur(tot)}</strong></div><div class="bar" style="margin:0">${CART.some(x=>x.gone)?'<button id="cartClean">Remove unavailable</button>':''}<button id="cartEmpty">Empty cart</button><button class="pri" id="cartGo" ${n?'':'disabled'}>${BH.payments?`Pay ${eur(tot)} by card`:`Buy all · ${eur(tot)}`}</button></div></div>
-<p class="note">${BH.payments?'One card payment for everything. Each seller ships their part and is paid once you confirm it arrived.':BH.mode==='demo'?'Demo mode: no money changes hands.':'Each seller arranges payment with you.'} Shipping is arranged with each seller.</p>`;
+    +`<div class="total"><div><small class="st">${n} card${n===1?'':'s'} from ${sel} seller${sel===1?'':'s'} · cards ${eur(tot)}${blocked?'':` + postage ${eur(post)}`}</small><strong>${blocked?eur(tot)+' + postage':eur(all)}</strong></div><div class="bar" style="margin:0">${CART.some(x=>x.gone)?'<button id="cartClean">Remove unavailable</button>':''}<button id="cartEmpty">Empty cart</button><button class="pri" id="cartGo" ${n&&!blocked?'':'disabled'}>${BH.payments?`Pay ${eur(all)} by card`:`Buy all · ${eur(all)}`}</button></div></div>
+<p class="note">${blocked?'Some sellers cannot quote postage yet (see above). Remove their cards or choose another country to buy. ':''}${BH.payments?'One card payment for everything. Each seller ships their part and is paid once you confirm it arrived.':BH.mode==='demo'?'Demo mode: no money changes hands.':'Each seller arranges payment with you.'} Each seller sends one parcel. Postage comes from the seller's postal rates and settings, for about 2 g a card plus packaging.</p>`;
 }
 $('#cartBody').addEventListener('change',e=>{const t=e.target;if(!t.matches('[data-cq]'))return;const x=CART.find(y=>y.id===+t.closest('[data-ci]').dataset.ci);if(!x)return;
   x.qty=Math.max(1,Math.min(x.avail||1,Math.round(+t.value)||1));saveCart();renderCart()});
@@ -1091,11 +1137,12 @@ $('#cartBody').addEventListener('click',async e=>{
   if(items.some(x=>x.seller_id===ME.id)){CART=CART.filter(x=>x.seller_id!==ME.id);saveCart();toast('Your own listings were taken out of the cart',false);renderCart();return}
   if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirm: '+b.textContent;setTimeout(()=>{if(b.isConnected&&b.dataset.c)renderCart()},6000);return}
   b.disabled=true;
+  if(!await ensureCountry()){renderCart();return}
   if(BH.payments){try{const r=await BH.checkout(items.map(x=>({listing_id:x.id,qty:x.qty})));CART=CART.filter(x=>!items.includes(x));saveCart();toast('Opening secure checkout…',false);location.href=r.url}catch(x){toast(x.message,false);renderCart()}return}
-  let got=0;const fails=[];
-  for(const x of items){try{await BH.buy(x.id,x.qty);got++;CART=CART.filter(y=>y!==x);saveCart()}catch(err){fails.push(`${x.card_name}: ${err.message}`)}}
-  toast(fails.length?`Bought ${got} of ${items.length}. Not bought: ${fails.slice(0,3).join('; ')}`:`Bought ${got} listing${got===1?'':'s'}. See Account → Purchases`,false);
-  if(!fails.length&&got){location.hash='account/purchases'}else renderCart();
+  // every card or none, so a cart never ends up half bought
+  try{const r=await BH.buyCart(items.map(x=>({listing_id:x.id,qty:x.qty})));CART=CART.filter(x=>!items.includes(x));saveCart();
+    toast(`Bought ${items.length} listing${items.length===1?'':'s'}${r.shipping?`, postage ${eur(r.shipping)}`:''}. See Account → Purchases`,false);location.hash='account/purchases'}
+  catch(err){toast(err.message,false);renderCart()}
 });
 
 /* ---------- buy a whole deck from a pasted decklist ---------- */
@@ -1151,9 +1198,32 @@ function planDeck(lines,offers,minC,mode){
       for(const o of by.get(n)||[]){if(r<=0||o.price>lim)break;if(o.seller_id!==best)continue;const s=stock.get(o.id);if(s>0){const q=Math.min(s,r);take(o,q);r-=q}}}
   }
   for(const [n,need] of left){let r=need;for(const o of by.get(n)||[]){if(r<=0)break;const s=stock.get(o.id);if(s>0){const q=Math.min(s,r);take(o,q);r-=q}}}
-  const all=[...picks.values()].flat();
-  return {picks,anyCond:new Set(offers.map(o=>o.card_name)),total:all.reduce((a,[o,q])=>a+o.price*q,0),sellers:new Set(all.map(([o])=>o.seller_id)).size,got:all.reduce((a,[,q])=>a+q,0)};
+  return mkPlan(picks,new Set(offers.map(o=>o.card_name)),by);
 }
+function mkPlan(picks,anyCond,by){const all=[...picks.values()].flat();
+  return {picks,anyCond,by,total:all.reduce((a,[o,q])=>a+o.price*q,0),sellers:new Set(all.map(([o])=>o.seller_id)).size,got:all.reduce((a,[,q])=>a+q,0)}}
+// postage for each seller's parcel in a plan (needs the postage table and the buyer's country)
+function withPost(P){
+  if(!SHIPDV||!shipTo()){P.post=null;P.grand=P.total;P.bad=0;return P}
+  const g=new Map();for(const ps of P.picks.values())for(const [o,q] of ps){const x=g.get(o.seller_id)||{cards:0,value:0};x.cards+=q;x.value+=o.price*q;g.set(o.seller_id,x)}
+  let post=0,bad=0;P.per=new Map();for(const [sid,x] of g){const q=quoteFor(sid,x.cards,x.value);P.per.set(sid,q);if(q.error)bad++;else post+=q.cost}
+  P.post=post;P.bad=bad;P.grand=P.total+post;return P}
+// try moving all of one seller's cards to sellers already in the plan; keep the move when cards + postage cost less
+function improve(P){
+  if(P.post==null)return P;
+  for(let it=0;it<40;it++){let moved=false;
+    const sellers=[...new Set([...P.picks.values()].flat().map(([o])=>o.seller_id))];
+    for(const s of sellers){
+      const used=new Map();for(const ps of P.picks.values())for(const [o,q] of ps)used.set(o.id,(used.get(o.id)||0)+q);
+      const keep=new Set(sellers.filter(x=>x!==s)),np=new Map();let ok=true;
+      for(const [n,ps] of P.picks){const nps=ps.filter(([o])=>o.seller_id!==s).map(x=>[...x]);let r=ps.filter(([o])=>o.seller_id===s).reduce((a,[,q])=>a+q,0);
+        for(const o of P.by.get(n)||[]){if(r<=0)break;if(!keep.has(o.seller_id))continue;const free=o.quantity-(used.get(o.id)||0);if(free<=0)continue;
+          const q=Math.min(free,r);used.set(o.id,(used.get(o.id)||0)+q);const ex=nps.find(([x])=>x.id===o.id);if(ex)ex[1]+=q;else nps.push([o,q]);r-=q}
+        if(r>0){ok=false;break}np.set(n,nps)}
+      if(!ok)continue;
+      const C=withPost(mkPlan(np,P.anyCond,P.by));if(C.bad<=P.bad&&C.grand<P.grand-0.005){P=C;moved=true;break}}
+    if(!moved)break}
+  return P}
 let DK=null;
 function fillDeckGames(){const s=$('#dkG');if(!s.options.length)s.innerHTML=GAMES.map(([g,n])=>`<option value="${g}">${esc(n)}</option>`).join('');if(!DK&&!$('#dkT').value)s.value=G}
 $('#dkF').addEventListener('submit',async e=>{
@@ -1168,19 +1238,25 @@ $('#dkF').addEventListener('submit',async e=>{
       if(merged.has(k))merged.get(k).qty+=p.qty;else{const l={qty:p.qty,name:n,typed:p.name,guess:n?null:guessName(d,p.name)};merged.set(k,l);lines.push(l)}}
     const names=[...new Set(lines.filter(l=>l.name).map(l=>l.name))];
     const offers=names.length?await BH.offersForNames(g,names):[];
+    if(offers.length&&await shipD().catch(()=>null))await shipProfs(offers.map(o=>o.seller_id)).catch(()=>{});
     DK={g,lines,offers,mode:'cheap'};renderDeck();
   }catch(err){m.textContent=err.message}finally{b.disabled=false;b.textContent='Find the cards'}
 });
 $('#dkC').addEventListener('change',()=>{if(DK)renderDeck()});
 function renderDeck(){
-  const {g,lines,offers}=DK,d=CAT[g],minC=+$('#dkC').value;
-  const cheap=planDeck(lines,offers,minC,'cheap'),few=planDeck(lines,offers,minC,'few'),better=few.sellers<cheap.sellers;
+  const {g,lines}=DK,d=CAT[g],minC=+$('#dkC').value,to=shipTo();
+  // leave out sellers who cannot send to the buyer's country
+  const offers=SHIPDV&&to?DK.offers.filter(o=>!quoteFor(o.seller_id,1,o.price).error):DK.offers,hidden=DK.offers.length-offers.length;
+  const cheap=improve(withPost(planDeck(lines,offers,minC,'cheap'))),few=improve(withPost(planDeck(lines,offers,minC,'few'))),better=few.sellers<cheap.sellers;
   if(!better)DK.mode='cheap';const P=DK.mode==='few'?few:cheap;DK.plan=P;
   const need=lines.reduce((a,l)=>a+l.qty,0),missing=lines.filter(l=>l.name&&(P.picks.get(l.name)||[]).reduce((a,[,q])=>a+q,0)<l.qty);
   const unknown=lines.filter(l=>!l.name);
+  const withP=X=>X.post==null?eur(X.total):eur(X.grand)+' with postage';
   $('#dkOut').innerHTML=`<h2 style="margin-top:28px">${P.got===need?'Everything is on sale':`${P.got} of ${need} cards found`}</h2>
-<div class="kpis"><div><small>Cards</small><strong>${P.got} / ${need}</strong></div><div><small>Total</small><strong>${eur(P.total)}</strong></div><div><small>Sellers</small><strong>${P.sellers}</strong></div></div>
-${better?`<div role="radiogroup" aria-label="How to choose sellers"><label class="chk"><input type="radio" name="dkm" value="cheap" ${DK.mode==='cheap'?'checked':''}> Cheapest: ${eur(cheap.total)} from ${cheap.sellers} sellers</label><label class="chk"><input type="radio" name="dkm" value="few" ${DK.mode==='few'?'checked':''}> Fewer sellers, less shipping: ${eur(few.total)} from ${few.sellers} seller${few.sellers===1?'':'s'}</label></div>`:''}
+${SHIPDV?shipBar('dkTo','Ship to',SHIPDV,'Choose your country to include postage'):''}
+<div class="kpis"><div><small>Cards</small><strong>${P.got} / ${need}</strong></div><div><small>Cards cost</small><strong>${eur(P.total)}</strong></div><div><small>Postage</small><strong>${P.post==null?'—':eur(P.post)}</strong></div><div><small>Total</small><strong>${eur(P.grand)}</strong></div><div><small>Sellers</small><strong>${P.sellers}</strong></div></div>
+${better?`<div role="radiogroup" aria-label="How to choose sellers"><label class="chk"><input type="radio" name="dkm" value="cheap" ${DK.mode==='cheap'?'checked':''}> Cheapest: ${withP(cheap)} from ${cheap.sellers} sellers</label><label class="chk"><input type="radio" name="dkm" value="few" ${DK.mode==='few'?'checked':''}> Fewer sellers: ${withP(few)} from ${few.sellers} seller${few.sellers===1?'':'s'}</label></div>`:''}
+${P.bad?`<p class="note dn">${P.bad} seller${P.bad===1?' cannot':'s cannot'} quote postage for this many cards. The cart will show who.</p>`:''}${hidden?`<p class="note">${hidden} offer${hidden===1?' is':'s are'} left out: ${hidden===1?'its seller does':'their sellers do'} not ship to ${esc(cname(to))}.</p>`:''}
 <div class="bar" style="margin:12px 0 18px"><button class="pri" id="dkCart" ${P.got?'':'disabled'}>Add ${P.got} card${P.got===1?'':'s'} to cart</button>${missing.length?`<button id="dkWish">Add ${missing.length} missing to wishlist</button>`:''}</div>
 <div class="scroll"><table class="stack"><thead><tr><th>Card</th><th class="num">Need</th><th class="num">Found</th><th class="num">Cost</th><th>From</th></tr></thead><tbody>${lines.map((l,li)=>{
   if(!l.name)return `<tr><td><b>${esc(l.typed)}</b><div>${l.guess?`<button class="lk" data-guess="${li}">Did you mean ${esc(l.guess)}?</button>`:'<span class="st">Check the spelling, or the game</span>'}</div></td><td class="num">${l.qty}</td><td class="num">—</td><td class="num">—</td><td><span class="dn">Not in the ${esc(GN[g][1])} catalogue</span></td></tr>`;
@@ -1237,7 +1313,7 @@ async function renderAccount(){
         :o.status==='received'?(o.review?`<button class="sm" data-rate="${o.id}" aria-label="Edit your rating">${'★'.repeat(o.review.stars)} Edit</button>`:`<button class="sm pri" data-rate="${o.id}">Rate seller</button>`)
         :open(o)?`<button class="sm pri" data-pay="${o.id}">Finish payment</button>`:'';
       if(os.some(open)&&acRefresh<24)setTimeout(()=>{if(curView()==='account'&&acTab==='purchases'){acRefresh++;renderAccount()}},5000);
-      put(os.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th>Seller</th><th class="num">Qty</th><th class="num">Total</th><th>Status</th><th></th></tr></thead><tbody>${os.map(o=>`<tr data-o="${o.id}"><td>${cardCell(o)}<div class="st">#${o.id} · ${when(o.created_at)}</div></td><td>${vers(o)}</td><td><button class="lk" data-seller="${esc(o.seller_id)}">${esc(o.seller?.username||'—')}</button></td><td class="num">${o.quantity}</td><td class="num"><b>${eur(o.total)}</b></td><td><span class="${OST[o.status][1]}">${OST[o.status][0]}</span>${o.payout==='refunding'||o.payout==='refunded'?`<div class="st">${PAYOUT[o.payout]}</div>`:''}</td><td>${act(o)}</td></tr>`).join('')}</tbody></table></div><p class="note">${BH.payments?'You pay by card at checkout. The seller is paid when you press “I received it”, or 14 days after shipping. A cancelled paid order is refunded.':BH.mode==='demo'?'Demo mode: no money changes hands. Card payments start with the live site.':'Payment is arranged with the seller.'}</p>`
+      put(os.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th>Seller</th><th class="num">Qty</th><th class="num">Total</th><th>Status</th><th></th></tr></thead><tbody>${os.map(o=>`<tr data-o="${o.id}"><td>${cardCell(o)}<div class="st">#${o.id} · ${when(o.created_at)}</div></td><td>${vers(o)}</td><td><button class="lk" data-seller="${esc(o.seller_id)}">${esc(o.seller?.username||'—')}</button></td><td class="num">${o.quantity}</td><td class="num"><b>${eur(o.total)}</b>${+o.shipping?`<div class="st">+ ${eur(o.shipping)} postage</div>`:''}</td><td><span class="${OST[o.status][1]}">${OST[o.status][0]}</span>${o.payout==='refunding'||o.payout==='refunded'?`<div class="st">${PAYOUT[o.payout]}</div>`:''}</td><td>${act(o)}</td></tr>`).join('')}</tbody></table></div><p class="note">${BH.payments?'You pay by card at checkout. The seller is paid when you press “I received it”, or 14 days after shipping. A cancelled paid order is refunded.':BH.mode==='demo'?'Demo mode: no money changes hands. Card payments start with the live site.':'Payment is arranged with the seller.'}</p>`
         :`<div class="empty"><h3>No purchases yet</h3>Open any card and buy from a seller under “For sale”.</div>`);
     }else if(tab==='listings'){
       const ls=await BH.myListings(),act=ls.filter(l=>l.quantity>0);
@@ -1252,20 +1328,24 @@ async function renderAccount(){
       const st=await BH.payoutStatus();if(PROFILE)PROFILE.payouts_enabled=st.payouts_enabled;
       put(`<div style="max-width:600px"><h3>Get paid for your sales</h3>${st.payouts_enabled?`<p class="up">Payouts are on.</p><p>Buyers pay by card at checkout. Binderhouse holds the money until the buyer confirms the cards arrived, or 14 days after you mark the order shipped. Then your share goes to your bank through Stripe.</p><div class="bar"><button id="payGo">Change bank or details</button></div>`
         :`<p>Connect a Stripe account so buyers can pay for your cards. Stripe checks who you are and keeps your bank details; Binderhouse never sees them.</p><div class="bar"><button class="pri" id="payGo">${st.connected?'Finish setting up payouts':'Set up payouts with Stripe'}</button></div>${st.connected?'<p class="note">Stripe still needs some details. If you just finished, it can take a minute: reload this page.</p>':''}`}
-<p class="note">Binderhouse keeps ${BH.feePercent}% of each sale. Shipping is between you and the buyer.</p></div>`);
+<p class="note">Binderhouse keeps ${BH.feePercent}% of the card price. The postage buyers pay goes to you in full. Set your rates under <a href="#account/shipping">Shipping</a>.</p></div>`);
       if(tok!==acTok)return;
       $('#payGo').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const r=await BH.connectPayouts();location.href=r.url}catch(err){toast(err.message,false);b.disabled=false}};
+    }else if(tab==='shipping'){
+      const D=await shipD();if(tok!==acTok)return;PROFILE=await BH.profile();if(tok!==acTok)return;
+      put(shipForm(D));if(tok===acTok)wireShip(D);
     }else{
+      const D=await shipD().catch(()=>null);if(tok!==acTok)return;
       put(`<div class="two" style="margin-top:0"><form id="pf"><h3>Profile</h3>
 <label for="pUser">Username</label><input id="pUser" maxlength="20" value="${esc(PROFILE?.username||'')}" style="width:100%">
-<label for="pCountry">Country you ship from</label><input id="pCountry" maxlength="40" value="${esc(PROFILE?.country||'')}" style="width:100%">
+<label for="pCountry">Country you live in</label>${D?countrySel('pCountry',PROFILE?.country_code||'',D,false):`<input id="pCountry" disabled value="${esc(PROFILE?.country||'')}" style="width:100%">`}<p class="note" style="margin:4px 0 0">Postage is quoted to and from it. Rates are under <a href="#account/shipping">Shipping</a>.</p>
 <label for="pBio">About you</label><textarea id="pBio" class="plain" maxlength="300">${esc(PROFILE?.bio||'')}</textarea>
 <p class="msg" id="pMsg" role="status"></p><div class="bar" style="margin-top:12px"><button class="pri" type="submit">Save profile</button></div></form>
 <div><h3>Sign-in</h3><label>Email</label><div>${esc(ME.email||'')}</div>
 <form id="pwf"><label for="pPass">New password</label><input id="pPass" type="password" autocomplete="new-password" placeholder="At least 8 characters" style="width:100%"><p class="msg" id="pwMsg" role="status"></p><div class="bar" style="margin-top:12px"><button type="submit">Change password</button></div></form>
 <div class="bar" style="margin-top:28px"><button id="signOut">Sign out</button></div>${BH.mode==='demo'?'<p class="note">Demo mode: this account lives in this browser only.</p>':''}</div></div>`);
       if(tok!==acTok)return;
-      $('#pf').onsubmit=async e=>{e.preventDefault();const m=$('#pMsg');try{PROFILE=await BH.saveProfile({username:$('#pUser').value.trim(),country:$('#pCountry').value.trim()||null,bio:$('#pBio').value.trim()||null});m.className='msg okm';m.textContent='Saved';$('#acct').textContent=PROFILE.username;$('#acName').textContent=PROFILE.username;setMeta()}catch(err){m.className='msg';m.textContent=err.message}};
+      $('#pf').onsubmit=async e=>{e.preventDefault();const m=$('#pMsg');try{const cc=D?$('#pCountry').value||null:undefined;PROFILE=await BH.saveProfile({username:$('#pUser').value.trim(),...(D?{country_code:cc,country:cc?cname(cc):null}:{}),bio:$('#pBio').value.trim()||null});if(ME)delete SHIPP[ME.id];m.className='msg okm';m.textContent='Saved';$('#acct').textContent=PROFILE.username;$('#acName').textContent=PROFILE.username;setMeta()}catch(err){m.className='msg';m.textContent=err.message}};
       $('#pwf').onsubmit=async e=>{e.preventDefault();const m=$('#pwMsg');try{await BH.setPassword($('#pPass').value);$('#pPass').value='';m.className='msg okm';m.textContent='Password changed'}catch(err){m.className='msg';m.textContent=err.message}};
       $('#signOut').onclick=async()=>{await BH.signOut().catch(()=>{});ME=null;PROFILE=null;WISH=new Map();SALES=[];renderMe();toast('Signed out',false)};
     }
@@ -1285,13 +1365,61 @@ $('#acBody').addEventListener('click',async e=>{
   const wr=e.target.closest('[data-wrm]');if(wr){const tr=wr.closest('[data-wk]');try{await BH.removeWish(tr.dataset.wg,tr.dataset.wk);WISH.delete(tr.dataset.wg+'|'+tr.dataset.wk);toast('Removed from wishlist',false)}catch(err){toast(err.message,false)}renderAccount()}
 });
 
+/* ---------- account → shipping: the seller's postage settings ---------- */
+const ZW={domestic:'In your country',eu:'EU',europe:'Rest of Europe',world:'Outside Europe'};
+const ZONESETS=[['domestic',['domestic']],['abroad',['eu','europe','world']],['eu',['eu']],['europe',['europe']],['world',['world']],['all',['domestic','eu','europe','world']]];
+const ZONELAB={domestic:'In your country',abroad:'Abroad (everywhere)',eu:'EU countries',europe:'Rest of Europe',world:'Outside Europe',all:'Everywhere'};
+const zKey=zs=>(ZONESETS.find(([,v])=>v.length===zs.length&&v.every(z=>zs.includes(z)))||[null])[0];
+const zText=m=>m.zones.map(z=>ZW[z]||cname(z)).join(', ')+(m.except&&m.except.length?` (not ${m.except.map(cname).join(', ')})`:'');
+function shipForm(D){
+  const c=PROFILE?.country_code||'',pre=c&&D.countries[c];let S;try{S=BHShip.clean(PROFILE?.shipping)}catch(e){S=BHShip.clean({})}
+  const fxOff=pre&&pre.currency!=='EUR'&&!(D.fx||{})[pre.currency];
+  const money=v=>pre&&pre.currency!=='EUR'?`${v.toFixed(2)} ${pre.currency}`:eur(v);
+  const own=x=>{const k=zKey(x.zones);return `<tr data-own><td><input data-of="name" maxlength="60" value="${esc(x.name)}" aria-label="Method name"></td><td><select data-of="zones" aria-label="Where it goes">${ZONESETS.map(([k2])=>`<option value="${k2}" ${k2===k?'selected':''}>${ZONELAB[k2]}</option>`).join('')}${k?'':`<option value="${esc(JSON.stringify(x.zones))}" selected>${esc(x.zones.map(z=>ZW[z]||cname(z)).join(', '))}</option>`}</select></td><td><input data-of="max_cards" type="number" min="1" max="10000" value="${x.max_cards}" aria-label="Up to how many cards"></td><td><input data-of="price" type="number" step="0.01" min="0" max="500" value="${(+x.price).toFixed(2)}" aria-label="Price in euros"></td><td><input data-of="tracked" type="checkbox" ${x.tracked?'checked':''} aria-label="Tracked"></td><td><button type="button" class="sm" data-ownrm>Remove</button></td></tr>`};
+  return `<form id="shipF" style="max-width:900px"><h3>Where you ship from</h3>
+<div class="shipbar">${countrySel('sCountry',c,D,false)}<span class="st">${c?'':'Choose your country first: postage depends on it.'}</span></div>
+${c?(pre?`<h3>Postal rates · ${esc(pre.operator)}</h3><p class="note" style="margin-top:0">Single-item prices from ${esc(pre.operator)}'s own price list, valid from ${esc(pre.valid_from)}, checked ${esc(D.checked)}. ${esc(pre.notes||'')}</p>
+${fxOff?`<p class="note dn">These rates are in ${esc(pre.currency)} and Binderhouse has no exchange rate for them yet, so buyers do not see them. Add your own methods below meanwhile.</p>`:''}
+<div class="scroll"><table class="stack"><thead><tr><th>Use</th><th>Method</th><th>Where</th><th>Tracked</th><th class="num">From</th><th class="num">Up to</th></tr></thead><tbody>${pre.methods.map(m=>`<tr><td><input type="checkbox" data-mon="${esc(m.id)}" ${S.off.includes(m.id)?'':'checked'} aria-label="Use ${esc(m.name)}"></td><td>${esc(m.name)}${m.note?`<div class="st">${esc(m.note)}</div>`:''}</td><td>${esc(zText(m))}</td><td>${m.tracked?'<span class="up">Tracked</span>':'<span class="st">No</span>'}</td><td class="num">${money(Math.min(...m.steps.map(x=>x[2])))}</td><td class="num">${Math.max(...m.steps.map(x=>x[0]))>=1000?Math.max(...m.steps.map(x=>x[0]))/1000+' kg':Math.max(...m.steps.map(x=>x[0]))+' g'}</td></tr>`).join('')}</tbody></table></div>
+<p class="note">Sources: ${pre.sources.map(u=>{const url=u.split(' ')[0];return /^https:\/\//.test(url)?`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(new URL(url).hostname)}</a>`:''}).join(' · ')}</p>`
+:`<p class="note">Binderhouse has no postal rates for ${esc(cname(c))} yet. Add your own methods below so buyers can order.</p>`)
++`<h3>Rules</h3><div class="sgrid">
+<div><label for="sTr">Tracked shipping above (€)</label><input id="sTr" type="number" step="0.01" min="0" placeholder="${D.untracked_max_default}" value="${S.untracked_max??''}"><div class="st">Orders worth more use a tracked method</div></div>
+<div><label for="sFree">Free postage over (€)</label><input id="sFree" type="number" step="0.01" min="1" placeholder="Never" value="${S.free_over??''}"><div class="st">Per parcel, on the cards' value</div></div>
+<div><label for="sHand">Handling fee per parcel (€)</label><input id="sHand" type="number" step="0.01" min="0" max="50" value="${S.handling?S.handling.toFixed(2):''}" placeholder="0.00"><div class="st">For sleeves, toploaders and envelopes</div></div></div>
+<h3>Your own methods</h3><p class="note" style="margin-top:0">For a courier, a flat rate, or a country without postal rates here. Buyers get the cheapest method that fits.</p>
+<div class="scroll"><table class="stack own"><thead><tr><th>Name</th><th>Where</th><th class="num">Up to cards</th><th class="num">Price €</th><th>Tracked</th><th></th></tr></thead><tbody id="ownB">${S.custom.map(own).join('')}</tbody></table></div>
+<div class="bar"><button type="button" id="ownAdd" ${S.custom.length>=10?'disabled':''}>Add a method</button></div>
+<h3>What buyers pay</h3><div id="shipPrev"></div>`:''}
+<p class="msg" id="shipMsg" role="status"></p><div class="bar" style="margin-top:12px">${c?'<button class="pri" type="submit">Save shipping</button>':''}</div></form>`}
+function readShip(){const f=$('#shipF'),v=id=>{const x=f.querySelector(id);return x&&x.value!==''?+x.value:null};
+  return {untracked_max:v('#sTr'),free_over:v('#sFree'),handling:v('#sHand')||0,off:[...f.querySelectorAll('[data-mon]')].filter(x=>!x.checked).map(x=>x.dataset.mon),
+    custom:[...f.querySelectorAll('[data-own]')].map(r=>{const z=r.querySelector('[data-of=zones]').value,set=ZONESETS.find(([k])=>k===z);
+      return {name:r.querySelector('[data-of=name]').value,zones:set?set[1]:JSON.parse(z),max_cards:+r.querySelector('[data-of=max_cards]').value,price:r.querySelector('[data-of=price]').value,tracked:r.querySelector('[data-of=tracked]').checked}})}}
+function shipPreview(D){const box=$('#shipPrev');if(!box)return;const c=PROFILE.country_code;let S;
+  try{S=BHShip.clean(readShip())}catch(e){box.innerHTML=`<p class="dn">${esc(e.message)}</p>`;return}
+  const dests=[[c,cname(c)],[c==='DE'?'FR':'DE',cname(c==='DE'?'FR':'DE')],['GB',cname('GB')],['US',cname('US')]];
+  const rows=[[1,2],[4,10],[20,40],[60,150]];
+  box.innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Parcel</th>${dests.map(([,n])=>`<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>${rows.map(([n,v])=>`<tr><td>${n} card${n===1?'':'s'}, ${eur(v)}</td>${dests.map(([d])=>{const q=BHShip.quote(D,{country:c,shipping:S},d,n,v);return `<td>${q.error?'<span class="st">—</span>':`<b>${q.free?'Free':eur(q.cost)}</b><div class="st">${esc(q.name)}${q.tracked?' · tracked':''}</div>`}</td>`}).join('')}</tr>`).join('')}</tbody></table></div><p class="note">Estimated parcel: about 2 g a card plus packaging (8 g for up to 3 cards, 25 g up to 12, 40 g up to 40, 80 g up to 100). “—” means no method reaches there: buyers in that country cannot order.</p>`}
+function wireShip(D){const f=$('#shipF');if(!f)return;
+  $('#sCountry').onchange=async e=>{try{await saveCountry(e.target.value||null);if(!e.target.value){PROFILE=await BH.saveProfile({country_code:null,country:null});setMeta()}toast(e.target.value?`Shipping from ${cname(e.target.value)}`:'Country removed',false)}catch(err){toast(err.message,false)}renderAccount()};
+  f.addEventListener('input',()=>{$('#shipMsg').textContent='';shipPreview(D)});f.addEventListener('change',()=>shipPreview(D));
+  f.addEventListener('click',e=>{if(e.target.closest('[data-ownrm]')){e.target.closest('[data-own]').remove();$('#ownAdd').disabled=false;shipPreview(D);return}
+    if(e.target.closest('#ownAdd')){const n=f.querySelectorAll('[data-own]').length;if(n>=10)return;
+      $('#ownB').insertAdjacentHTML('beforeend',`<tr data-own><td><input data-of="name" maxlength="60" value="" placeholder="e.g. Letter with tracking" aria-label="Method name"></td><td><select data-of="zones" aria-label="Where it goes">${ZONESETS.map(([k])=>`<option value="${k}">${ZONELAB[k]}</option>`).join('')}</select></td><td><input data-of="max_cards" type="number" min="1" max="10000" value="20" aria-label="Up to how many cards"></td><td><input data-of="price" type="number" step="0.01" min="0" max="500" value="" aria-label="Price in euros"></td><td><input data-of="tracked" type="checkbox" aria-label="Tracked"></td><td><button type="button" class="sm" data-ownrm>Remove</button></td></tr>`);
+      if(n+1>=10)$('#ownAdd').disabled=true;f.querySelector('[data-own]:last-child [data-of=name]').focus()}});
+  f.onsubmit=async e=>{e.preventDefault();const m=$('#shipMsg');
+    try{PROFILE=await BH.saveProfile({shipping:readShip()});SHIPP[ME.id]={country:PROFILE.country_code,shipping:PROFILE.shipping};m.className='msg okm';m.textContent='Saved. Buyers see these rates now.';shipPreview(D)}
+    catch(err){m.className='msg';m.textContent=err.message}};
+  shipPreview(D)}
+
 /* ---------- routing ---------- */
 const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
 function route(){const v=curView(),sub=location.hash.slice(1).split('/')[1];$('#acct').classList.toggle('on',v==='account');
   if(v==='cart'){const deck=sub==='deck';$$('#cartTabs a').forEach(a=>a.classList.toggle('on',a.hash===(deck?'#cart/deck':'#cart')));$('#cartBody').classList.toggle('hide',deck);$('#deckBody').classList.toggle('hide',!deck);if(deck)fillDeckGames();else renderCart()}
   $('#cartL').classList.toggle('on',v==='cart');
-  if(v==='account'){acTab=['purchases','listings','wishlist','settings',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}
+  if(v==='account'){acTab=['purchases','listings','wishlist','shipping','settings',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}
   if(v==='orders'&&ME)BH.sales().then(x=>{SALES=x;renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',['import','pricing','api','fees'].includes(v)||(innerWidth<=480&&['stock','orders'].includes(v)));$('#more2').open=false;paintCartN();
   if(v==='import'&&!$('#csv').value)loadGame(G).then(d=>{if(!$('#csv').value){$('#csv').value=sampleCSV(d);parseCSV()}})}
 addEventListener('hashchange',route);
