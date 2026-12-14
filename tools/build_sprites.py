@@ -17,7 +17,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 CACHE = os.path.join(ROOT, ".cache", "img")
-W, H, COLS, PER_SHEET, QUALITY = 160, 223, 10, 300, 70
+W, H, COLS, PER_SHEET, QUALITY = 160, 223, 10, 60, 70
 UA = {"User-Agent": "BinderhouseCatalogue/0.1"}
 URL = {
     "magic": lambda i: f"https://cards.scryfall.io/normal/front/{i[0]}/{i[1]}/{i}.jpg",
@@ -64,6 +64,20 @@ def fetch(game, img_id):
     return None
 
 
+def load_catalogue(game):
+    d = json.load(open(os.path.join(DATA, game, "cat.json"), encoding="utf-8"))
+    imgs = json.load(open(os.path.join(DATA, game, "img.json"), encoding="utf-8"))
+    f, k, cards, r = d["c"], d["stride"], [], 0
+    for si, n in d["blocks"]:
+        for _ in range(n):
+            j = r * k; ni = f[j]
+            t = d["types"][f[j + 5] - 1] if f[j + 5] else d["types"][d["nameType"][ni]]
+            cards.append([d["names"][ni], si, str(f[j + 1]), d["rars"][f[j + 2]], d["vars"][f[j + 3]], imgs[r], f[j + 4], t])
+            r += 1
+    d["cards"] = cards
+    return d
+
+
 def pick_sets(game, d, budget):
     today = datetime.date.today().isoformat()
     counts = [s[-1] for s in d["sets"]]
@@ -86,7 +100,7 @@ def pick_sets(game, d, budget):
 
 
 def build(game, budget):
-    d = json.load(open(os.path.join(DATA, game + ".json"), encoding="utf-8"))
+    d = load_catalogue(game)
     by_set = {}
     for i, c in enumerate(d["cards"]):
         by_set.setdefault(c[1], []).append(i)

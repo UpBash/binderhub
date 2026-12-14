@@ -186,42 +186,106 @@ def onepiece(cache, offline):
 GAMES = {"magic": ("Magic", magic), "pokemon": ("Pokémon", pokemon), "yugioh": ("Yu-Gi-Oh!", yugioh), "onepiece": ("One Piece", onepiece)}
 
 
+HIST_BUCKETS = 32
+MAIN = {"magic": {"expansion", "core", "masters", "draft innovation"}, "onepiece": {"Booster"}}
+
+
+def row_keys(sets, cards):
+    """Stable id per printing: set|number|rarity|version|n (n separates exact duplicates)."""
+    seen, out = {}, []
+    for c in cards:
+        k = f"{sets[c[1]][0]}|{c[2]}|{c[3]}|{c[4]}"
+        n = seen.get(k, 0); seen[k] = n + 1
+        out.append(f"{k}|{n}")
+    return out
+
+
+def default_set(key, sets):
+    order = sorted(range(len(sets)), key=lambda i: (sets[i][2] or "0", i), reverse=True)
+    for i in order:
+        if (not sets[i][2] or sets[i][2] <= TODAY) and (key not in MAIN or sets[i][3] in MAIN[key]):
+            return i
+    return order[0]
+
+
+def dump(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+    return os.path.getsize(path)
+
+
 def write(key, title, meta, sets, cards):
-    os.makedirs(os.path.join(OUT, "history"), exist_ok=True)
+    """Write the files the app loads, all under data/<key>/:
+    cat.json    compact catalogue: names, types, rarities and versions stored once, rows as indexes
+    first.json  the default set only, for an instant first screen
+    img.json    image ids per row, loaded only where remote images can show
+    hist/<n>.json    daily reference prices for the sets with index % 32 == n, loaded when a card opens
+    The full price history is kept in history/<key>.json (not served)."""
+    # within a set, cards follow their collector number, the order the app shows them in
+    def natural(c):
+        m = re.search(r"\d+", c[2])
+        return (c[1], int(m.group()) if m else 0, c[2])
+    cards.sort(key=natural)
     counts = [0] * len(sets)
     for c in cards:
         counts[c[1]] += 1
     for s, n in zip(sets, counts):
         s.append(n)
-    doc = {"game": title, "built": TODAY, **meta, "sets": sets, "cards": cards}
-    path = os.path.join(OUT, key + ".json")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write('{"game":' + json.dumps(title, ensure_ascii=False))
-        for k, v in doc.items():
-            if k in ("game", "cards"):
-                continue
-            f.write(",\n" + json.dumps(k) + ":" + json.dumps(v, ensure_ascii=False, separators=(",", ":")))
-        f.write(',\n"cards":[\n' + ",\n".join(json.dumps(c, ensure_ascii=False, separators=(",", ":")) for c in cards) + "\n]}\n")
-    # daily price history, keyed by set code + number + variant
-    hp = os.path.join(OUT, "history", key + ".json")
-    hist = {"dates": [], "p": {}}
-    if os.path.exists(hp):
-        hist = json.load(open(hp, encoding="utf-8"))
-    if meta.get("currency"):
-        if TODAY in hist["dates"]:
-            di = hist["dates"].index(TODAY)
+    keys = row_keys(sets, cards)
+    tabs = {"names": {}, "types": {}, "rars": {}, "vars": {}}
+    def ix(t, v):
+        d = tabs[t]
+        if v not in d: d[v] = len(d)
+        return d[v]
+    # rows: [name, number, rarity, version, price, type override]; sets as runs; type stored once per name
+    name_type, flat, blocks = [], [], []
+    for c in cards:
+        ni = ix("names", c[0])
+        if ni == len(name_type):
+            name_type.append(ix("types", c[7]))
+        ti = ix("types", c[7])
+        no = int(c[2]) if c[2].isdigit() and str(int(c[2])) == c[2] else c[2]
+        flat += [ni, no, ix("rars", c[3]), ix("vars", c[4]), c[6], 0 if ti == name_type[ni] else ti + 1]
+        if blocks and blocks[-1][0] == c[1]:
+            blocks[-1][1] += 1
         else:
-            hist["dates"].append(TODAY); di = len(hist["dates"]) - 1
-        for c in cards:
+            blocks.append([c[1], 1])
+    meta = dict(meta)
+    alts = meta.pop("alts", None)
+    out = os.path.join(OUT, key)
+    if os.path.isdir(out):
+        import shutil; shutil.rmtree(out)
+    doc = {"game": title, "built": TODAY, **meta, "sets": sets, **{t: list(d) for t, d in tabs.items()}, "nameType": name_type,
+           "blocks": blocks, "stride": 6, "c": flat}
+    if alts:
+        doc["alts"] = {n: len(v) for n, v in alts.items()}
+    size = dump(os.path.join(out, "cat.json"), doc)
+    dump(os.path.join(out, "img.json"), [c[5] for c in cards])
+    si = default_set(key, sets)
+    dump(os.path.join(out, "first.json"), {"built": TODAY, "set": si, "info": sets[si], "currency": meta.get("currency"),
+                                           "rows": [[i, *c] for i, c in enumerate(cards) if c[1] == si]})
+    # price history: master file grows by one column per day; per-set slices are served
+    hp = os.path.join(ROOT, "history", key + ".json")
+    hist = json.load(open(hp, encoding="utf-8")) if os.path.exists(hp) else {"dates": [], "p": {}}
+    if meta.get("currency"):
+        if TODAY not in hist["dates"]:
+            hist["dates"].append(TODAY)
+        di = hist["dates"].index(TODAY)
+        for c, k in zip(cards, keys):
             if c[6] is None:
                 continue
-            k = f"{sets[c[1]][0]}|{c[2]}|{c[4]}|{c[5]}"
             arr = hist["p"].setdefault(k, [])
             arr.extend([None] * (di + 1 - len(arr)))
             arr[di] = c[6]
-        with open(hp, "w", encoding="utf-8") as f:
-            json.dump(hist, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"  {title}: {len(sets)} sets, {len(cards)} printings, {os.path.getsize(path) / 1e6:.1f} MB")
+        dump(hp, hist)
+        per = {}
+        for c, k in zip(cards, keys):
+            if k in hist["p"]:
+                per.setdefault(c[1] % HIST_BUCKETS, {})[k] = hist["p"][k]
+        for b_i, p in per.items():
+            dump(os.path.join(out, "hist", f"{b_i}.json"), {"dates": hist["dates"], "p": p})
+    print(f"  {title}: {len(sets)} sets, {len(cards)} printings, catalogue {size / 1e6:.1f} MB")
     return {"key": key, "game": title, "sets": len(sets), "cards": len(cards), "built": TODAY, "source": meta["source"], "currency": meta.get("currency")}
 
 
