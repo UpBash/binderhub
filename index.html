@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Binderhouse seller hub</title>
+<meta name="claude:search" content="A trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece. Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Steel grey control-room look with red accents, like a marketplace seller back office.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--pn:light-dark(#fff,#1f2327);--ink:light-dark(#0c0d0e,#eef1f3);--mut:light-dark(#555d65,#9aa3ab);--ln:light-dark(#c3cad0,#30363c);--red:#e8251a;--ok:light-dark(#1d6b3a,#5cc883);--blk:light-dark(#0c0d0e,#000);--gc:#8b3fd1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(26px,4vw,40px)}h2{font-size:22px}h3{font-size:17px}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--ln);background:var(--pn);border-radius:8px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--ink)}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button.sm{min-height:36px;padding:0 10px;font-size:14px}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{min-height:44px;padding:8px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--pn);font-size:16px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.top{background:var(--blk);color:#fff;padding:14px max(4vw,16px)}
+.top .row{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;max-width:1240px;margin:auto}
+.logo{font:700 22px "Inter Tight",sans-serif;display:flex;gap:10px;align-items:center}
+.logo i{width:22px;height:30px;border-radius:4px;background:var(--red);display:inline-block;transform:rotate(-8deg);box-shadow:6px 2px 0 #fff}
+nav{display:flex;gap:4px;overflow-x:auto;flex:1}
+nav a{flex:none;color:#c9d0d6;text-decoration:none;padding:10px 12px;border-radius:8px;white-space:nowrap;font-weight:600}
+nav a.on{background:#fff;color:#000}
+.stat{font-size:13px;color:#c9d0d6;display:flex;gap:8px;align-items:center}
+.stat b{width:9px;height:9px;border-radius:50%;background:#5cc883;flex:none}
+.games{background:var(--pn);border-bottom:1px solid var(--ln)}
+.games>div{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:8px;padding:12px max(4vw,16px)}
+.games button{flex:none;display:flex;gap:8px;align-items:center;border-radius:99px;min-height:48px;padding:0 18px;font-size:16px}
+.games button i{width:14px;height:14px;border-radius:50%;background:var(--c)}
+.games button small{color:var(--mut);font-weight:500}
+.games button.on{background:var(--ink);color:var(--pn);border-color:var(--ink)}
+.games button.on small{color:inherit;opacity:.75}
+main{max-width:1240px;margin:auto;padding:20px max(4vw,16px) 60px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:2px;background:var(--ln);border:1px solid var(--ln);border-radius:12px;overflow:hidden;margin:16px 0 20px}
+.kpis div{background:var(--pn);padding:14px 16px}
+.kpis small{color:var(--mut);font-size:13px;display:block}
+.kpis strong{font:700 clamp(22px,3vw,30px) "Inter Tight",sans-serif}
+.kpis em{font-style:normal;font-size:13px;color:var(--red);font-weight:600}
+.pn{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:16px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.bar input[type=search]{flex:1 1 240px}
+.bulk{position:sticky;top:0;z-index:5;background:var(--blk);color:#fff;border-radius:10px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.bulk button{background:#25292d;color:#fff;border-color:#3a4046}
+.bulk input{background:#25292d;color:#fff;border-color:#3a4046;width:90px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;padding:8px;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid var(--ln);vertical-align:middle}
+tr.sel td{background:light-dark(#fdecea,#3a1f1d)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td input.ed{width:84px;min-height:36px;text-align:right;padding:4px 8px}
+td input.q{width:60px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 7px;border-radius:99px;border:1px solid var(--ln);white-space:nowrap}
+.tag.v{background:var(--gc);border-color:var(--gc);color:#fff}
+.dn{color:var(--red);font-weight:600}.up{color:var(--ok);font-weight:600}
+.st{color:var(--mut);font-size:13px}
+.lk{all:unset;cursor:pointer;font-weight:600}.lk:hover{text-decoration:underline}.lk:focus-visible{outline:3px solid var(--red)}
+.pg{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap;color:var(--mut);font-size:14px}
+.empty{text-align:center;padding:40px 16px;color:var(--mut)}
+.empty h3{color:var(--ink);margin-bottom:6px}
+/* catalogue */
+.cat{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:14px}
+@media(min-width:900px){.cat{grid-template-columns:300px minmax(0,1fr)}}
+.sets summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none}
+.sets summary::-webkit-details-marker{display:none}
+.sets summary::after{content:"Show";font-size:14px;color:var(--mut);font-weight:600}
+.sets[open] summary::after{content:"Hide"}
+@media(min-width:900px){.sets summary::after{display:none}}
+.slist{max-height:min(70vh,720px);overflow-y:auto;margin:8px -8px 0;padding:0 8px}
+.slist h4{margin:14px 0 4px;font:700 13px Inter,sans-serif;color:var(--mut)}
+.slist button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:8px;width:100%;padding:8px;border-radius:8px;cursor:pointer;font-size:14px;align-items:center}
+.slist button:hover{background:light-dark(#eef1f3,#2a2f34)}
+.slist button.on{background:var(--ink);color:var(--pn)}
+.slist button:focus-visible{outline:3px solid var(--red)}
+.slist b{font-weight:700;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.slist small{color:inherit;opacity:.7}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:14px}
+.tile{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.tile:focus-visible{outline:3px solid var(--red);outline-offset:3px;border-radius:10px}
+.tile .nm{font-weight:600;line-height:1.25}
+.tile .pr{font-weight:700;font-variant-numeric:tabular-nums}
+.art{aspect-ratio:63/88;border-radius:9px;overflow:hidden;position:relative;background:linear-gradient(160deg,color-mix(in srgb,var(--gc) 85%,#fff),color-mix(in srgb,var(--gc) 70%,#000));box-shadow:0 2px 0 #0002,0 6px 14px #0002;transition:transform .15s}
+.tile:hover .art{transform:translateY(-3px)}
+.art img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1}
+.art .fb{position:absolute;inset:6%;border-radius:6px;background:light-dark(#fffdf8,#24282c);display:flex;flex-direction:column;padding:9% 8%;gap:4px;color:var(--ink)}
+.art .fb small{font-size:11px;color:var(--mut);font-weight:600}
+.art .fb strong{font:700 clamp(14px,1.4vw,17px)/1.15 "Inter Tight",sans-serif;overflow-wrap:anywhere}
+.art .fb em{margin-top:auto;font-style:normal;font-size:11px;color:var(--mut)}
+.art .fb .win{flex:1;margin:6px 0;border-radius:4px;background:linear-gradient(170deg,color-mix(in srgb,var(--gc) 25%,transparent),color-mix(in srgb,var(--gc) 55%,transparent))}
+.loadbar{height:8px;background:var(--ln);border-radius:99px;overflow:hidden;margin:12px 0}
+.loadbar div{height:100%;width:0;background:var(--red);transition:width .2s}
+/* orders */
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+.colh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:6px}
+.colh span{font:700 28px "Inter Tight",sans-serif}
+textarea{width:100%;min-height:170px;font:14px/1.4 ui-monospace,Menlo,monospace}
+.err td{background:light-dark(#fdecea,#3a1f1d)}
+.warn td{background:light-dark(#fff6db,#3a321a)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+.chk{display:flex;gap:8px;align-items:center;font-weight:500;margin:6px 0}
+.chk input{min-height:auto;width:20px;height:20px}
+pre{background:var(--blk);color:#e6e9ec;border-radius:10px;padding:14px;font-size:13px;overflow-x:auto}
+code{overflow-wrap:anywhere}
+.key{font:14px ui-monospace,Menlo,monospace;background:light-dark(#eef1f3,#25292d);padding:6px 8px;border-radius:6px;display:inline-block;overflow-wrap:anywhere}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--blk);color:#fff;padding:12px 16px;border-radius:10px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px #0005;z-index:40;max-width:calc(100% - 32px)}
+.toast button{background:#fff;color:#000;min-height:36px}
+.hide{display:none!important}
+.feebar{height:28px;display:flex;border-radius:6px;overflow:hidden;margin:10px 0}
+.feebar div{display:flex;align-items:center;padding:0 8px;font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.note{font-size:13px;color:var(--mut)}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin-top:28px}
+.why div{border-top:3px solid var(--ink);padding-top:8px;font-size:14px}
+.why b{display:block;font-family:"Inter Tight",sans-serif;font-size:16px;margin-bottom:2px}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--ln);border-radius:4px;padding:1px 5px}
+/* card dialog */
+.dlg{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:16px;z-index:30}
+.dbox{width:min(980px,100%);max-height:100%;overflow:auto}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+@media(min-width:760px){.dgrid{grid-template-columns:260px minmax(0,1fr)}}
+.dgrid .art{max-width:260px;width:100%}
+.dh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:10px;margin:14px 0}
+.facts small{display:block;color:var(--mut);font-size:13px}.facts b{font:700 18px "Inter Tight",sans-serif;overflow-wrap:anywhere}
+.cw{position:relative}
+#chart{width:100%;height:220px;display:block;touch-action:pan-y}
+#chart text{font:12px Inter,sans-serif;fill:var(--mut)}
+#tip{position:absolute;top:0;background:var(--blk);color:#fff;font-size:13px;padding:4px 8px;border-radius:6px;pointer-events:none;white-space:nowrap;transform:translateX(-50%)}
+.prints tr{cursor:pointer}.prints tr:hover td{background:light-dark(#eef1f3,#2a2f34)}.prints tr.cur td{font-weight:700}
+.addf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px;align-items:end}
+.addf label{margin:0 0 4px}
+.addf input,.addf select{width:100%}
+@media(max-width:960px){nav{order:3;flex:1 1 100%}}
+@media(max-width:600px){.games>div{display:grid;grid-template-columns:1fr 1fr}.games button{padding:0 12px;font-size:15px;justify-content:flex-start}.games button small{display:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--ln)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack td.num{text-align:start}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top"><div class="row">
+<div class="logo"><i></i>Binderhouse</div>
+<nav id="nav">
+<a href="#cards">Cards</a><a href="#stock">My stock</a><a href="#orders">Orders</a><a href="#import">Import</a><a href="#pricing">Repricing</a><a href="#api">API keys</a><a href="#fees">Fees</a>
+</nav>
+<div class="stat"><b></b><span id="speed">Ready</span></div>
+</div></header>
+<div class="games"><div id="games" role="group" aria-label="Card game"></div></div>
+
+<main>
+<section id="v-cards">
+<div class="cat">
+<details class="pn sets" id="setsBox">
+<summary><span id="setsT">Sets</span></summary>
+<input type="search" id="sq" placeholder="Find a set" aria-label="Find a set" style="width:100%;margin-top:8px">
+<div class="slist" id="slist"></div>
+</details>
+<div>
+<div class="bar">
+<input type="search" id="cq" placeholder="Search card name or number, e.g. OP01-001 (press /)" aria-label="Search cards">
+</div>
+<div class="bar">
+<select id="cRar" aria-label="Rarity"></select>
+<select id="cVar" aria-label="Version"></select>
+<select id="cSort" aria-label="Sort">
+<option value="set">Set order</option><option value="name">Name A–Z</option><option value="hi">Price high to low</option><option value="lo">Price low to high</option><option value="new">Newest first</option>
+</select>
+</div>
+<div class="dh" style="align-items:baseline;margin:6px 0 12px"><h2 id="cT">Loading…</h2><span class="st" id="cN"></span></div>
+<div id="loading" class="pn hide"><p id="loadT">Loading catalogue…</p><div class="loadbar"><div id="loadB"></div></div></div>
+<div class="grid" id="grid"></div>
+<div class="pg"><span id="cInfo"></span><button id="more">Show more</button></div>
+<p class="note" id="srcNote"></p>
+</div>
+</div>
+</section>
+
+<section id="v-stock" class="hide">
+<h1 id="stT">My stock</h1>
+<div class="kpis" id="kpis"></div>
+<div class="pn">
+<div class="bar">
+<input type="search" id="q" placeholder="Search your stock" aria-label="Search stock">
+<select id="fCond" aria-label="Condition"><option value="">Any condition</option></select>
+<select id="fFlag" aria-label="Price flag"><option value="">All prices</option><option value="over">Above reference</option><option value="under">Below reference</option><option value="off">Not listed</option></select>
+</div>
+<div class="bulk hide" id="bulk">
+<strong id="selN"></strong>
+<button class="sm" data-b="ref">Set to reference</button>
+<input id="pct" type="number" value="-5" step="1" aria-label="Percent change"><button class="sm" data-b="pct">Apply %</button>
+<button class="sm" data-b="round">Round to .x9</button>
+<button class="sm" data-b="list">List</button>
+<button class="sm" data-b="unlist">Unlist</button>
+<button class="sm" data-b="del">Delete</button>
+<button class="sm" data-b="none">Clear</button>
+</div>
+<div id="stockBody"></div>
+<div class="pg"><span id="pgInfo"></span><span><button class="sm" id="prev">Previous</button> <button class="sm" id="next">Next</button></span></div>
+</div>
+<p class="note">Your stock is saved in this browser. Shortcuts: <kbd>/</kbd> search, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo.</p>
+</section>
+
+<section id="v-orders" class="hide">
+<h1>Orders</h1>
+<div class="bar" style="margin-top:14px"><button class="pri" id="packAll">Mark all paid as packed</button><button id="pickBtn">Show pick list</button></div>
+<div class="pn hide" id="pick"></div>
+<div class="cols" id="board"></div>
+</section>
+
+<section id="v-import" class="hide">
+<h1>Bulk import from CSV</h1>
+<p>Paste rows from a spreadsheet or another shop's export. Each row is matched to the catalogue by set code and number, or by name. Columns: set, number, name, condition, quantity, price, foil. Rows that already exist add to the quantity.</p>
+<div class="pn">
+<textarea id="csv" aria-label="CSV rows"></textarea>
+<div class="bar" style="margin-top:10px"><button id="parse">Check rows</button><button class="pri" id="doImport" disabled>Add rows</button><label class="chk" style="margin:0"><input type="checkbox" id="autoRef" checked> Price missing prices at reference</label></div>
+<div class="scroll"><table id="prev2"></table></div>
+</div>
+</section>
+
+<section id="v-pricing" class="hide">
+<h1>Repricing rules</h1>
+<div class="two" style="margin-top:16px">
+<div class="pn">
+<h3>Rule</h3>
+<p class="st">Prices follow the reference price for each printing in the catalogue.</p>
+<label for="rAdj">Adjust reference by (%)</label><input id="rAdj" type="number" value="-3" step="0.5">
+<label for="rFloor">Never below (€)</label><input id="rFloor" type="number" value="0.25" step="0.05">
+<label for="rScope">Apply to</label>
+<select id="rScope"><option value="all">All listed stock in this game</option><option value="over">Only cards above reference</option></select>
+<label class="chk"><input type="checkbox" id="rRound" checked> Round to .x9</label>
+<label class="chk"><input type="checkbox" id="rSkip" checked> Skip cards over €50 (check them by hand)</label>
+<label for="fx">Your USD to EUR rate, for games priced in dollars</label><input id="fx" type="number" step="0.01">
+<div class="bar" style="margin-top:12px"><button class="pri" id="rApply">Apply rule</button></div>
+</div>
+<div class="pn"><h3>Preview</h3><div id="rPrev"></div></div>
+</div>
+</section>
+
+<section id="v-api" class="hide">
+<h1>API keys, self-serve</h1>
+<p>Create a key in one click, give it only the access it needs, and hand it to any tool you trust. Revoke it any time without touching your other keys.</p>
+<div class="two">
+<div class="pn">
+<h3>New key</h3>
+<label for="kName">Name</label><input id="kName" value="Stock sync script">
+<label>Access</label>
+<div id="scopes"></div>
+<label class="chk"><input type="checkbox" id="k3p"> This key is for a third-party app</label>
+<div class="bar" style="margin-top:12px"><button class="pri" id="kMake">Create key</button></div>
+<div id="kNew"></div>
+</div>
+<div class="pn"><h3>Your keys</h3><div class="scroll"><table class="stack" id="keys"></table></div>
+<p class="note">Limit: 600 requests a minute per key. The API itself is not live yet; keys made here are for trying the flow.</p></div>
+</div>
+<h2 style="margin-top:22px">Try it</h2>
+<div class="bar"><button class="sm" id="copyCurl">Copy</button></div>
+<pre id="curl"></pre>
+</section>
+
+<section id="v-fees" class="hide">
+<h1>What you keep from a sale</h1>
+<div class="two" style="margin-top:16px">
+<div class="pn">
+<label for="fPrice">Card price (€)</label><input id="fPrice" type="number" value="24.90" step="0.1">
+<label for="fShip">Shipping charged (€)</label><input id="fShip" type="number" value="1.80" step="0.1">
+<label for="fPost">Your postage cost (€)</label><input id="fPost" type="number" value="1.35" step="0.05">
+<label for="fComm">Commission (%)</label><input id="fComm" type="number" value="3" step="0.5">
+<label for="fPay">Payment fee (%)</label><input id="fPay" type="number" value="1.2" step="0.1">
+</div>
+<div class="pn" id="feeOut"></div>
+</div>
+</section>
+
+<div class="why">
+<div><b>Every card</b>Full catalogues with sets, numbers, rarities and alt arts.</div>
+<div><b>Fast</b>Search and filters run in your browser with no page reloads.</div>
+<div><b>Open API</b>Self-serve keys with scopes. Third-party tools are welcome.</div>
+<div><b>Clear fees</b>See your net on every sale before you list it.</div>
+</div>
+</main>
+
+<div class="dlg hide" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dName"><div class="pn dbox" id="dbox"></div></div>
+<div class="toast hide" id="toast"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,cur)=>n==null?'—':(cur==='USD'?'$':'€')+(+n).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const eur=n=>fmt(n,'EUR');
+const GAMES=[['yugioh','Yu-Gi-Oh!','#8b3fd1'],['pokemon','Pokémon','#c99700'],['magic','Magic','#d9480f'],['onepiece','One Piece','#1d5fd8']];
+const GN=Object.fromEntries(GAMES.map(g=>[g[0],g])),CONDS=['MT','NM','EX','GD','LP','PL','PO'];
+const KEY='bh-v3';
+const IMG={magic:id=>`https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg`,pokemon:id=>`https://images.pokemontcg.io/${id}`,yugioh:id=>`https://images.ygoprodeck.com/images/cards_small/${id}.jpg`,onepiece:id=>`https://optcgapi.com/media/static/Card_Images/${id}.jpg`};
+
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.stock)S={stock:[],orders:[],keys:[],fx:0.9};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let G='yugioh';try{G=localStorage.getItem('bh-g')||G}catch(e){}if(!GN[G])G='yugioh';
+
+/* undo + toast */
+const undoStack=[];
+function snap(msg){undoStack.push(JSON.stringify(S));if(undoStack.length>30)undoStack.shift();toast(msg,true)}
+function undo(){if(!undoStack.length)return;S=JSON.parse(undoStack.pop());save();renderAll();toast('Undone',false)}
+let tt;function toast(m,u){$('#tMsg').textContent=m;$('#tUndo').classList.toggle('hide',!u);$('#toast').classList.remove('hide');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.add('hide'),5000)}
+$('#tUndo').onclick=undo;
+
+/* ---------- catalogue loading ---------- */
+const CAT={},HIST={},loading={};let INDEX=[];
+fetch('data/index.json').then(r=>r.json()).then(j=>{INDEX=j;renderGames()}).catch(()=>{});
+async function getJSON(url,onP){
+  const r=await fetch(url);if(!r.ok)throw new Error(r.status);
+  const total=+r.headers.get('content-length')||0,rd=r.body?.getReader();
+  if(!rd)return r.json();
+  const parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onP&&onP(got,total)}
+  const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length}
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+function loadGame(g){
+  if(CAT[g])return Promise.resolve(CAT[g]);
+  if(loading[g])return loading[g];
+  const est=(INDEX.find(x=>x.key===g)||{}).cards||0;
+  return loading[g]=getJSON(`data/${g}.json`,(got,total)=>{if(g!==G)return;const t=total||est*110;$('#loadB').style.width=Math.min(100,got/t*100)+'%';$('#loadT').textContent=`Loading the ${GN[g][1]} catalogue: ${(got/1e6).toFixed(1)} MB${total?' of '+(total/1e6).toFixed(1)+' MB':''}`}).then(d=>{
+    const t=performance.now();
+    d.key=g;d.hay=d.cards.map(c=>{const s=d.sets[c[1]];return (c[0]+' '+s[0]+' '+c[2]+' '+s[0]+'-'+c[2]+' '+c[4]).toLowerCase()});
+    d.byName=new Map();d.byKey=new Map();d.byNum=new Map();
+    d.cards.forEach((c,i)=>{(d.byName.get(c[0])||d.byName.set(c[0],[]).get(c[0])).push(i);d.byKey.set(ck(d,i),i);const nk=(d.sets[c[1]][0]+'|'+c[2]).toLowerCase();if(!d.byNum.has(nk))d.byNum.set(nk,i);if(!d.byNum.has(c[2].toLowerCase()))d.byNum.set(c[2].toLowerCase(),i)});
+    const today=localDate();
+    d.order=d.sets.map((s,i)=>i).sort((a,b)=>(d.sets[b][2]||'0').localeCompare(d.sets[a][2]||'0')||b-a);
+    d.rank=new Map(d.order.map((i,k)=>[i,k]));const MAIN={magic:['expansion','core','masters','draft innovation'],onepiece:['Booster']}[g];
+    d.cur=d.order.find(i=>(!d.sets[i][2]||d.sets[i][2]<=today)&&(!MAIN||MAIN.includes(d.sets[i][3])))??d.order[0];
+    const rc={},vc={};d.cards.forEach(c=>{rc[c[3]]=(rc[c[3]]||0)+1;if(c[4])c[4].split(' · ').forEach(v=>vc[v]=(vc[v]||0)+1)});
+    d.rar=Object.entries(rc).filter(x=>x[0]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+    d.vars=Object.entries(vc).sort((a,b)=>b[1]-a[1]).slice(0,14).map(x=>x[0]);
+    d.prep=performance.now()-t;
+    return CAT[g]=d;
+  });
+}
+function localDate(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+const ck=(d,i)=>{const c=d.cards[i];return `${d.sets[c[1]][0]}|${c[2]}|${c[4]}|${c[5]}`};
+const refEUR=(d,p)=>p==null?null:d.currency==='USD'?+(p*(+S.fx||0.9)).toFixed(2):p;
+
+/* ---------- game picker ---------- */
+function renderGames(){
+  $('#games').innerHTML=GAMES.map(([k,t,c])=>{const n=(INDEX.find(x=>x.key===k)||{}).cards;return `<button data-gm="${k}" class="${G===k?'on':''}" aria-pressed="${G===k}" style="--c:${c}"><i></i>${t}${n?` <small>${n.toLocaleString('en-GB')} cards</small>`:''}</button>`}).join('');
+  document.documentElement.style.setProperty('--gc',GN[G][2]);
+}
+$('#games').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.gm===G)return;G=b.dataset.gm;try{localStorage.setItem('bh-g',G)}catch(e){}cq.value='';shown=PAGE;page=0;sel.clear();if($('#csv').value===lastSample){$('#csv').value='';$('#prev2').innerHTML='';$('#doImport').disabled=true}renderGames();route();openGame();renderStock();renderRule()});
+
+/* ---------- catalogue view ---------- */
+const cq=$('#cq');const PAGE=60;let shown=PAGE,imgOK=null,results=[];
+function openGame(){
+  $('#grid').innerHTML='';$('#cT').textContent=GN[G][1];$('#cN').textContent='';
+  if(!CAT[G]){$('#loading').classList.remove('hide');$('#loadB').style.width='0'}
+  const g=G;loadGame(g).then(d=>{if(g!==G)return;$('#loading').classList.add('hide');
+    $('#cRar').innerHTML='<option value="">Any rarity</option>'+d.rar.map(r=>`<option>${esc(r)}</option>`).join('');
+    $('#cVar').innerHTML='<option value="">All versions</option><option value="*">Alt arts and special versions</option><option value="-">Regular versions only</option>'+d.vars.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    $('#srcNote').innerHTML=`${d.cards.length.toLocaleString('en-GB')} printings in ${d.sets.length.toLocaleString('en-GB')} sets. Card data from <a href="${esc(d.sourceUrl)}">${esc(d.source)}</a>, updated ${esc(d.built)}. Prices: ${esc(d.priceNote)}.`;
+    renderSets();runQuery();renderStock();renderRule();
+  }).catch(err=>{$('#loadT').textContent='Could not load the catalogue ('+err.message+'). Check your connection and pick the game again.'});
+}
+function renderSets(){
+  const d=CAT[G];if(!d)return;const q=$('#sq').value.trim().toLowerCase();let yr='',h='';
+  for(const i of d.order){const s=d.sets[i];if(q&&!(s[1]+' '+s[0]).toLowerCase().includes(q))continue;
+    const y=(s[2]||'').slice(0,4)||s[3]||'Other';if(y!==yr){h+=`<h4>${y}</h4>`;yr=y}
+    h+=`<button data-s="${i}" class="${i===d.cur&&!cq.value.trim()?'on':''}"><b>${esc(s[0])}</b><span>${esc(s[1])}</span><small>${s[s.length-1]}</small></button>`}
+  $('#slist').innerHTML=h||'<p class="st">No set matches.</p>';
+  $('#setsT').textContent=`Sets (${d.sets.length})`;
+}
+$('#sq').addEventListener('input',renderSets);
+$('#slist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=CAT[G];d.cur=+b.dataset.s;cq.value='';shown=PAGE;renderSets();runQuery();if(innerWidth<900)$('#setsBox').open=false;scrollTo({top:$('#cT').getBoundingClientRect().top+scrollY-80})});
+function runQuery(){
+  const d=CAT[G];if(!d)return;const t=performance.now();
+  const q=cq.value.trim().toLowerCase(),rar=$('#cRar').value,vr=$('#cVar').value,so=$('#cSort').value;
+  let idx=[];
+  const okF=c=>(!rar||c[3]===rar)&&(!vr||(vr==='*'?c[4]:vr==='-'?!c[4]:c[4].split(' · ').includes(vr)));
+  if(q){const tk=q.split(/\s+/);for(let i=0;i<d.cards.length;i++){const h=d.hay[i];if(tk.every(x=>h.includes(x))&&okF(d.cards[i]))idx.push(i)}}
+  else for(let i=0;i<d.cards.length;i++){const c=d.cards[i];if(c[1]===d.cur&&okF(c))idx.push(i)}
+  const C=d.cards,date=i=>d.sets[C[i][1]][2]||'';
+  const nnum=s=>{const m=/(\d+)/.exec(s);return m?+m[1]:0};
+  if(so==='name')idx.sort((a,b)=>C[a][0].localeCompare(C[b][0])||date(b).localeCompare(date(a)));
+  else if(so==='hi')idx.sort((a,b)=>(C[b][6]??-1)-(C[a][6]??-1));
+  else if(so==='lo')idx.sort((a,b)=>(C[a][6]??1e9)-(C[b][6]??1e9));
+  else if(so==='new'||q){const nm=q;const rank=i=>{const n=C[i][0].toLowerCase();return n===nm?0:n.startsWith(nm)?1:2};idx.sort((a,b)=>(so==='new'?0:rank(a)-rank(b))||date(b).localeCompare(date(a))||nnum(C[a][2])-nnum(C[b][2]))}
+  else idx.sort((a,b)=>nnum(C[a][2])-nnum(C[b][2])||C[a][2].localeCompare(C[b][2])||a-b);
+  results=idx;
+  const s=d.sets[d.cur];
+  $('#cT').textContent=q?`Results for “${cq.value.trim()}”`:s[1];
+  $('#cN').textContent=q?`${idx.length.toLocaleString('en-GB')} printings`:`${s[0]}${s[2]?' · released '+s[2]:''} · ${idx.length} cards`;
+  $('#speed').textContent=`Searched ${d.cards.length.toLocaleString('en-GB')} printings in ${(performance.now()-t).toFixed(0)} ms`;
+  renderGrid();
+}
+function artHTML(d,i,big){
+  const c=d.cards[i],s=d.sets[c[1]];
+  const img=imgOK!==false&&c[5]?`<img src="${esc(IMG[d.key](String(c[5])))}" alt="" loading="lazy" onerror="this.remove();window.__imgFail&&window.__imgFail()">`:'';
+  return `<div class="art"><div class="fb"><small>${esc(s[0])} · ${esc(c[2])}</small><strong>${esc(c[0])}</strong><div class="win"></div><em>${esc(c[3]||'')}${c[4]?' · '+esc(c[4]):''}</em></div>${img}</div>`;
+}
+window.__imgFail=()=>{if(imgOK===null){imgOK=false}};
+function renderGrid(){
+  const d=CAT[G];const sl=results.slice(0,shown);
+  $('#grid').innerHTML=sl.map(i=>{const c=d.cards[i],s=d.sets[c[1]];return `<button class="tile" data-i="${i}">${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="st">${esc(s[0])} · ${esc(c[2])} · ${esc(c[3])}</span>${c[4]?`<span><span class="tag v">${esc(c[4])}</span></span>`:''}<span class="pr">${d.currency?fmt(c[6],d.currency):''}</span></button>`}).join('')||`<div class="empty"><h3>No cards match</h3>Try fewer words, another rarity or another set.</div>`;
+  $('#cInfo').textContent=results.length?`Showing ${sl.length.toLocaleString('en-GB')} of ${results.length.toLocaleString('en-GB')}`:'';
+  $('#more').classList.toggle('hide',shown>=results.length);
+}
+let qt;cq.addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(()=>{shown=PAGE;renderSets();runQuery()},120)});
+['#cRar','#cVar','#cSort'].forEach(s=>$(s).addEventListener('input',()=>{shown=PAGE;runQuery()}));
+$('#more').onclick=()=>{shown+=PAGE;renderGrid()};
+$('#grid').addEventListener('click',e=>{const b=e.target.closest('.tile');if(b)openCard(G,+b.dataset.i)});
+
+/* ---------- card dialog ---------- */
+let dc=null;
+function openCard(g,i){
+  const d=CAT[g];if(!d)return;dc={g,i};const c=d.cards[i],s=d.sets[c[1]];
+  const prints=(d.byName.get(c[0])||[i]).slice().sort((a,b)=>d.rank.get(d.cards[a][1])-d.rank.get(d.cards[b][1])||a-b);
+  const alts=d.alts&&d.alts[c[0]];
+  const have=S.stock.filter(x=>x.g===g&&x.k===ck(d,i)).reduce((a,x)=>a+x.qty,0);
+  $('#dbox').innerHTML=`<div class="dh"><div><h2 id="dName">${esc(c[0])}</h2><div class="st">${esc(c[7]||'')}</div></div><button class="sm" id="dClose">Close</button></div>
+<div class="dgrid" style="margin-top:14px"><div>${artHTML(d,i)}${alts?`<p class="st">This card has ${alts.length} different artworks across its printings.</p>`:''}</div>
+<div>
+<div class="facts"><div><small>Set</small><b><button class="lk" id="dSet">${esc(s[1])}</button></b></div><div><small>Number</small><b>${esc(c[2])}</b></div><div><small>Rarity</small><b>${esc(c[3]||'—')}</b></div><div><small>Version</small><b>${esc(c[4]||'Regular')}</b></div><div><small>Reference price</small><b>${d.currency?fmt(c[6],d.currency):'Not in source'}</b></div><div><small>In your stock</small><b>${have}</b></div></div>
+<h3>Price trend</h3>
+<div class="cw"><svg id="chart" role="img" aria-label="Price history chart"></svg><div id="tip" class="hide"></div></div>
+<p class="note" id="hNote"></p>
+<h3 style="margin-top:16px">Add to my stock</h3>
+<div class="addf"><div><label for="aCond">Condition</label><select id="aCond">${CONDS.map(x=>`<option ${x==='NM'?'selected':''}>${x}</option>`).join('')}</select></div>
+<div><label for="aQty">Quantity</label><input id="aQty" type="number" min="1" value="1"></div>
+<div><label for="aPrice">Price (€)</label><input id="aPrice" type="number" step="0.01" min="0" value="${(refEUR(d,c[6])??'')}"></div>
+<div><label class="chk" style="min-height:44px;margin:0"><input type="checkbox" id="aFoil"> Foil</label></div>
+<div><button class="pri" id="aAdd" style="width:100%">Add</button></div></div>
+${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD reference at your rate of ${(+S.fx).toFixed(2)}. Change the rate under Repricing.</p>`:''}
+</div></div>
+<h3 style="margin-top:18px">All printings of this card (${prints.length})</h3>
+<div class="scroll" style="max-height:340px;overflow-y:auto"><table class="stack prints"><thead><tr><th>Set</th><th>Number</th><th>Rarity</th><th>Version</th><th class="num">Price</th></tr></thead><tbody>${prints.map(j=>{const p=d.cards[j],ps=d.sets[p[1]];return `<tr data-j="${j}" class="${j===i?'cur':''}" tabindex="0"><td>${esc(ps[1])} <span class="st">${esc(ps[2]||'')}</span></td><td>${esc(p[2])}</td><td>${esc(p[3])}</td><td>${p[4]?`<span class="tag v">${esc(p[4])}</span>`:'Regular'}</td><td class="num">${d.currency?fmt(p[6],d.currency):'—'}</td></tr>`}).join('')}</tbody></table></div>`;
+  $('#dlg').classList.remove('hide');$('#dClose').focus();
+  $('#dClose').onclick=closeCard;
+  $('#dSet').onclick=()=>{closeCard();location.hash='cards';d.cur=c[1];cq.value='';shown=PAGE;renderSets();runQuery()};
+  $('#dbox .prints').onclick=e=>{const tr=e.target.closest('tr[data-j]');if(tr)openCard(g,+tr.dataset.j)};
+  $('#dbox .prints').onkeydown=e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-j]');if(tr)openCard(g,+tr.dataset.j)}};
+  $('#aAdd').onclick=()=>{
+    const qty=Math.max(1,Math.round(+$('#aQty').value||1)),price=Math.max(0,+$('#aPrice').value||0),cond=$('#aCond').value,foil=$('#aFoil').checked,k=ck(d,i);
+    snap(`Added ${qty}× ${c[0]}`);
+    const ex=S.stock.find(x=>x.g===g&&x.k===k&&x.cond===cond&&x.foil===foil);
+    if(ex)ex.qty+=qty;else S.stock.unshift({id:Date.now()+Math.random(),g,k,name:c[0],set:s[0],setName:s[1],no:c[2],rar:c[3],v:c[4],cond,foil,qty,price:+price.toFixed(2),listed:true});
+    save();renderStock();openCard(g,i);
+  };
+  drawChart();
+  if(!HIST[g]&&d.currency){HIST[g]=getJSON(`data/history/${g}.json`).catch(()=>({dates:[],p:{}}));}
+  if(HIST[g]&&HIST[g].then)HIST[g].then(h=>{HIST[g]=h;if(dc&&dc.g===g)drawChart()});
+}
+function closeCard(){$('#dlg').classList.add('hide');dc=null}
+$('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeCard()});
+const dayLbl=iso=>new Date(iso+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+let pts=[];
+function drawChart(){
+  if(!dc)return;const svg=$('#chart');if(!svg)return;const d=CAT[dc.g],c=d.cards[dc.i];
+  const W=svg.clientWidth||600,H=220,L=52,Rr=14,T=16,B=26;
+  if(!d.currency){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No prices in this game's data source yet</text>`;$('#hNote').textContent='Price tracking for this game starts once a price source is connected.';return}
+  const h=HIST[dc.g];
+  if(!h||h.then){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Loading price history…</text>`;return}
+  const arr=h.p[ck(d,dc.i)]||[];const P=h.dates.map((dt,k)=>[dt,arr[k]]).filter(x=>x[1]!=null);
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  if(!P.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No price recorded for this printing</text>`;$('#hNote').textContent='';return}
+  const vals=P.map(p=>p[1]),mn=Math.min(...vals),mx=Math.max(...vals),pad=(mx-mn)*.15||mx*.15||1,lo=Math.max(0,mn-pad),hi=mx+pad,n=P.length;
+  const x=k=>n===1?(L+W-Rr)/2:L+k/(n-1)*(W-L-Rr),y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
+  pts=P.map((p,k)=>[x(k),y(p[1]),p[1],p[0]]);
+  const col=GN[dc.g][2],line=pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  let gr='';for(let k=0;k<=3;k++){const v=lo+(hi-lo)*k/3,yy=y(v);gr+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" stroke="var(--ln)"/><text x="${L-6}" y="${yy+4}" text-anchor="end">${v.toFixed(v<10?2:0)}</text>`}
+  const xl=n===1?[0]:[0,n-1];xl.forEach((k,j)=>gr+=`<text x="${x(k)}" y="${H-6}" text-anchor="${n===1?'middle':j?'end':'start'}">${dayLbl(P[k][0])}</text>`);
+  svg.innerHTML=gr+(n>1?`<polygon points="${L},${H-B} ${line} ${W-Rr},${H-B}" fill="${col}" opacity=".14"/><polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round"/>`:'')+pts.map(p=>n<=40?`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${col}"/>`:'').join('')+`<circle id="dot" r="5" fill="${col}" stroke="var(--pn)" stroke-width="2" cx="-20" cy="-20"/>`;
+  const ch=n>1?(vals[n-1]-vals[0])/vals[0]:0;
+  $('#hNote').textContent=n===1?`Tracking started ${dayLbl(P[0][0])}. A new point is recorded every day the catalogue updates. Prices in ${d.currency}: ${d.priceNote}.`:`${n} days recorded, ${ch>=0?'+':''}${(ch*100).toFixed(1)}% since ${dayLbl(P[0][0])}. Prices in ${d.currency}: ${d.priceNote}.`;
+  svg.onpointermove=e=>{const r=svg.getBoundingClientRect(),mx=(e.clientX-r.left)*(W/r.width);let b=pts[0];for(const p of pts)if(Math.abs(p[0]-mx)<Math.abs(b[0]-mx))b=p;const dt=$('#dot');dt.setAttribute('cx',b[0]);dt.setAttribute('cy',b[1]);const tp=$('#tip');tp.classList.remove('hide');tp.textContent=`${dayLbl(b[3])}: ${fmt(b[2],d.currency)}`;tp.style.left=Math.min(Math.max(b[0]/W*r.width,70),r.width-70)+'px'};
+  svg.onpointerleave=()=>$('#tip').classList.add('hide');
+}
+const chartRO=new ResizeObserver(()=>drawChart());new MutationObserver(()=>{const s=$('#chart');if(s&&!s.__o){s.__o=1;chartRO.observe(s)}}).observe($('#dbox'),{childList:true});
+
+/* ---------- stock ---------- */
+CONDS.forEach(c=>$('#fCond').insertAdjacentHTML('beforeend',`<option>${c}</option>`));
+let page=0;const PER=40;const sel=new Set();
+const refOf=x=>{const d=CAT[x.g];if(!d)return null;const i=d.byKey.get(x.k);return i==null?null:refEUR(d,d.cards[i][6])};
+function stockRows(){
+  const q=$('#q').value.trim().toLowerCase(),c=$('#fCond').value,f=$('#fFlag').value;
+  return S.stock.filter(x=>{if(x.g!==G)return false;if(c&&x.cond!==c)return false;if(q&&!(x.name+' '+x.set+' '+x.no+' '+x.setName).toLowerCase().includes(q))return false;
+    if(f){const r=refOf(x);if(f==='off')return !x.listed;if(r==null)return false;return f==='over'?x.price>r*1.05:x.price<r*.95}return true});
+}
+function kpis(){
+  const mine=S.stock.filter(x=>x.g===G),listed=mine.filter(x=>x.listed),val=listed.reduce((a,x)=>a+x.price*x.qty,0);
+  const over=listed.filter(x=>{const r=refOf(x);return r!=null&&x.price>r*1.05}).length;
+  const open=S.orders.filter(o=>o.status!=='shipped').length;
+  $('#kpis').innerHTML=[['Listed value',eur(val),''],['Cards in stock',mine.reduce((a,x)=>a+x.qty,0),''],['Above reference',over,over?'may sell slowly':''],['Orders to ship',open,'']].map(([a,b,e])=>`<div><small>${a}</small><strong>${b}</strong> <em>${e}</em></div>`).join('');
+}
+function renderStock(){
+  $('#stT').textContent=`My ${GN[G][1]} stock`;
+  const rows=stockRows(),pages=Math.max(1,Math.ceil(rows.length/PER));page=Math.min(page,pages-1);
+  const slice=rows.slice(page*PER,page*PER+PER);const d=CAT[G];
+  const any=S.stock.some(x=>x.g===G);
+  $('#stockBody').innerHTML=!any?`<div class="empty"><h3>No ${esc(GN[G][1])} cards in stock yet</h3>Find a card under <a href="#cards">Cards</a> and press Add, or paste a list under <a href="#import">Import</a>.</div>`:
+  `<div class="scroll"><table class="stack" id="inv"><thead><tr><th><input type="checkbox" id="all" aria-label="Select all on page"></th><th>Card</th><th>Cond.</th><th class="num">Qty</th><th class="num">Price €</th><th class="num">Reference €</th><th>Status</th></tr></thead><tbody>${slice.map(x=>{
+    const r=refOf(x),dd=r?(x.price-r)/r:0,cls=dd>.05?'dn':dd<-.05?'up':'';
+    return `<tr data-id="${x.id}" class="${sel.has(x.id)?'sel':''}"><td><input type="checkbox" class="ck" ${sel.has(x.id)?'checked':''} aria-label="Select"></td>
+<td><button class="lk" data-open="${esc(x.k)}">${esc(x.name)}</button>${x.foil?' <span class="tag">Foil</span>':''}${x.v?` <span class="tag v">${esc(x.v)}</span>`:''}<div class="st">${esc(x.setName)} · ${esc(x.set)} ${esc(x.no)} · ${esc(x.rar)}</div></td>
+<td><span class="tag">${x.cond}</span></td>
+<td class="num"><input class="ed q" type="number" min="0" value="${x.qty}" data-f="qty" aria-label="Quantity"></td>
+<td class="num"><input class="ed" type="number" step="0.01" min="0" value="${x.price.toFixed(2)}" data-f="price" aria-label="Price"></td>
+<td class="num">${r==null?(d?'—':'…'):r.toFixed(2)+`<br><span class="${cls}">${dd>0?'+':''}${Math.round(dd*100)}%</span>`}</td>
+<td>${x.listed?'Listed':'<span class="dn">Not listed</span>'}</td></tr>`}).join('')||'<tr><td colspan="7">No cards match.</td></tr>'}</tbody></table></div>`;
+  $('#pgInfo').textContent=any?`${rows.length} rows · page ${page+1} of ${pages}`:'';
+  $('#prev').disabled=page===0;$('#next').disabled=page>=pages-1;
+  if($('#all'))$('#all').checked=slice.length&&slice.every(x=>sel.has(x.id));
+  $('#bulk').classList.toggle('hide',!sel.size);$('#selN').textContent=sel.size+' selected';
+  kpis();
+}
+['#q','#fCond','#fFlag'].forEach(s=>$(s).addEventListener('input',()=>{page=0;renderStock()}));
+$('#prev').onclick=()=>{page--;renderStock()};$('#next').onclick=()=>{page++;renderStock()};
+const byId=id=>S.stock.find(x=>x.id===id);
+$('#stockBody').addEventListener('change',e=>{
+  if(e.target.id==='all'){stockRows().slice(page*PER,page*PER+PER).forEach(x=>e.target.checked?sel.add(x.id):sel.delete(x.id));renderStock();return}
+  const tr=e.target.closest('tr');if(!tr)return;const id=+tr.dataset.id;
+  if(e.target.classList.contains('ck')){e.target.checked?sel.add(id):sel.delete(id);renderStock();return}
+  const f=e.target.dataset.f;if(!f)return;const x=byId(id),v=Math.max(0,+e.target.value||0);
+  snap(`${x.name}: ${f} changed`);x[f]=f==='qty'?Math.round(v):+v.toFixed(2);save();renderStock();
+});
+$('#stockBody').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(!b)return;loadGame(G).then(d=>{const i=d.byKey.get(b.dataset.open);if(i!=null)openCard(G,i)})});
+const r9=p=>p<1?Math.max(0.09,Math.floor(p*10)/10+0.09):Math.floor(p)+(p%1>=.5?.99:.49);
+$('#bulk').addEventListener('click',e=>{
+  const b=e.target.dataset.b;if(!b)return;if(b==='none'){sel.clear();renderStock();return}
+  const xs=[...sel].map(byId).filter(Boolean);
+  snap(`${xs.length} rows updated`);
+  if(b==='del'){S.stock=S.stock.filter(x=>!sel.has(x.id));sel.clear()}
+  xs.forEach(x=>{
+    if(b==='ref'){const r=refOf(x);if(r!=null)x.price=r}
+    if(b==='pct')x.price=+Math.max(0.02,x.price*(1+(+$('#pct').value||0)/100)).toFixed(2);
+    if(b==='round')x.price=+r9(x.price).toFixed(2);
+    if(b==='list')x.listed=true;if(b==='unlist')x.listed=false;
+  });
+  save();renderStock();
+});
+
+/* ---------- orders ---------- */
+const COLS=[['paid','Paid, to pack','Pack'],['packed','Packed','Ship'],['shipped','Shipped','']];
+function renderOrders(){
+  if(!S.orders.length){$('#board').innerHTML=`<div class="pn empty" style="grid-column:1/-1"><h3>No orders yet</h3>When buyers order your listed cards, they appear here in three columns: paid, packed and shipped. You get a pick list sorted by set and number for packing.</div>`;$('#packAll').disabled=$('#pickBtn').disabled=true;kpis();return}
+  $('#packAll').disabled=$('#pickBtn').disabled=false;
+  $('#board').innerHTML=COLS.map(([k,t,act])=>{const os=S.orders.filter(o=>o.status===k);
+    return `<div><div class="colh"><h3>${t}</h3><span>${os.length}</span></div>${os.map(o=>`<div class="pn" style="margin-top:10px" data-o="${o.id}"><b>#${o.id} · ${esc(o.buyer)}</b><ul>${o.items.map(i=>`<li>${i.qty}× ${esc(i.name)} <span class="st">${esc(i.set)} ${esc(i.no)}</span></li>`).join('')}</ul><div class="bar">${act?`<button class="sm pri" data-a="${k}">${act}</button>`:''}</div></div>`).join('')}</div>`}).join('');
+  kpis();
+}
+$('#board').addEventListener('click',e=>{const a=e.target.dataset.a;if(!a)return;const o=S.orders.find(x=>x.id===+e.target.closest('[data-o]').dataset.o);snap(`Order #${o.id} moved`);o.status=a==='paid'?'packed':'shipped';save();renderOrders()});
+$('#packAll').onclick=()=>{const p=S.orders.filter(o=>o.status==='paid');if(!p.length)return;snap(`${p.length} orders packed`);p.forEach(o=>o.status='packed');save();renderOrders()};
+$('#pickBtn').onclick=()=>{const m={};S.orders.filter(o=>o.status==='paid').forEach(o=>o.items.forEach(i=>{const k=i.set+' '+i.no;m[k]=m[k]||{...i,q:0};m[k].q+=i.qty}));
+  $('#pick').innerHTML=`<h3>Pick list</h3>`+Object.values(m).sort((a,b)=>(a.set+a.no).localeCompare(b.set+b.no,undefined,{numeric:true})).map(x=>`<div>${x.q}× ${esc(x.name)} · ${esc(x.set)} ${esc(x.no)}</div>`).join('');$('#pick').classList.toggle('hide')};
+
+/* ---------- import ---------- */
+let parsed=[];
+let lastSample='';
+function sampleCSV(d){
+  const s=d.sets[d.cur],rows=[];for(let i=0;i<d.cards.length&&rows.length<3;i++)if(d.cards[i][1]===d.cur)rows.push(i);
+  const other=d.cards.find(c=>c[1]===d.order[3]&&c[0]!==d.cards[rows[0]][0])||d.cards[0];
+  const nm=x=>x.replace(/[,"]/g,' ');
+  return lastSample='set,number,name,condition,quantity,price,foil\n'+rows.map((i,k)=>`${s[0]},${d.cards[i][2]},${nm(d.cards[i][0])},NM,${k+1},${k===1?'':'1.50'},no`).join('\n')+`\n,,${nm(other[0])},EX,1,,no\nZZZ,999,Not a real card,NM,1,0.50,no`;
+}
+function csvSplit(l){const out=[];let cur='',q=false;for(const ch of l){if(ch==='"'){q=!q;continue}if((ch===','||ch===';'||ch==='\t')&&!q){out.push(cur.trim());cur='';continue}cur+=ch}out.push(cur.trim());return out}
+async function parseCSV(){
+  const d=await loadGame(G);
+  const lines=$('#csv').value.trim().split(/\r?\n/).filter(Boolean);if(lines.length<2)return;
+  const head=csvSplit(lines[0].toLowerCase()),ix=n=>head.indexOf(n);
+  parsed=lines.slice(1).map(l=>{
+    const f=csvSplit(l),g=k=>ix(k)<0?'':(f[ix(k)]??'');
+    const row={set:g('set'),no:g('number'),name:g('name'),cond:(g('condition')||'NM').toUpperCase(),qty:+(g('quantity')||1),price:g('price')===''?null:+g('price'),foil:/^(y|yes|true|1|foil)$/i.test(g('foil'))};
+    const err=[],warn=[];let i=null;
+    if(row.no){i=d.byNum.get((row.set+'|'+row.no).toLowerCase());if(i==null&&!row.set)i=d.byNum.get(row.no.toLowerCase())}
+    if(i==null&&row.name){const m=d.byName.get(row.name)||d.byName.get([...d.byName.keys()].find(n=>n.toLowerCase()===row.name.toLowerCase()));if(m){{const td=localDate(),sc=j=>{const c=d.cards[j],dt=d.sets[c[1]][2];return (c[4]?1e6:0)+(dt&&dt>td?2e6:0)+d.rank.get(c[1])};i=m.slice().sort((a,b)=>sc(a)-sc(b))[0]};warn.push('matched by name to the newest printing')}}
+    if(i==null)err.push('not found in the '+GN[G][1]+' catalogue');
+    if(!CONDS.includes(row.cond))err.push('unknown condition');if(!(row.qty>0))err.push('quantity must be 1+');if(row.price!==null&&!(row.price>=0))err.push('bad price');
+    if(i!=null&&row.price===null){const r=refEUR(d,d.cards[i][6]);if(r==null)warn.push('no reference price, set one after import');row.price=$('#autoRef').checked?r:null}
+    return {...row,i,err,warn};
+  });
+  const ok=parsed.filter(p=>!p.err.length).length;
+  $('#prev2').className='stack';
+  $('#prev2').innerHTML=`<thead><tr><th>Your row</th><th>Matched card</th><th>Cond.</th><th class="num">Qty</th><th class="num">Price €</th><th>Check</th></tr></thead><tbody>${parsed.map(p=>{const c=p.i!=null?d.cards[p.i]:null;return `<tr class="${p.err.length?'err':p.warn.length?'warn':''}"><td>${esc([p.set,p.no,p.name].filter(Boolean).join(' '))}</td><td>${c?`<b>${esc(c[0])}</b><div class="st">${esc(d.sets[c[1]][1])} · ${esc(c[2])} · ${esc(c[3])}${c[4]?' · '+esc(c[4]):''}</div>`:'—'}</td><td>${esc(p.cond)}</td><td class="num">${esc(p.qty)}</td><td class="num">${p.price==null?'—':p.price.toFixed(2)}</td><td>${p.err.length?'<span class="dn">'+esc(p.err.join(', '))+'</span>':p.warn.length?esc(p.warn.join(', ')):'<span class="up">Ready</span>'}</td></tr>`}).join('')}</tbody>`;
+  $('#doImport').disabled=!ok;$('#doImport').textContent=`Add ${ok} rows`;
+}
+$('#parse').onclick=parseCSV;
+$('#doImport').onclick=()=>{
+  const d=CAT[G];const ok=parsed.filter(p=>!p.err.length);snap(`${ok.length} rows imported`);let merged=0;
+  ok.forEach(p=>{const c=d.cards[p.i],s=d.sets[c[1]],k=ck(d,p.i);
+    const ex=S.stock.find(x=>x.g===G&&x.k===k&&x.cond===p.cond&&x.foil===p.foil);
+    if(ex){ex.qty+=p.qty;merged++;return}
+    S.stock.unshift({id:Date.now()+Math.random(),g:G,k,name:c[0],set:s[0],setName:s[1],no:c[2],rar:c[3],v:c[4],cond:p.cond,foil:p.foil,qty:p.qty,price:+(p.price||0).toFixed(2),listed:p.price!=null});
+  });
+  save();renderStock();parsed=[];$('#doImport').disabled=true;
+  $('#prev2').innerHTML=`<tbody><tr><td><span class="up">Added ${ok.length-merged} new rows, raised quantity on ${merged}.</span> See <a href="#stock">My stock</a>.</td></tr></tbody>`;
+};
+
+/* ---------- repricing ---------- */
+$('#fx').value=S.fx;
+$('#fx').addEventListener('input',()=>{const v=+$('#fx').value;if(v>0){S.fx=v;save();renderRule();renderStock()}});
+function rulePlan(){
+  const adj=+$('#rAdj').value||0,floor=+$('#rFloor').value||0,sc=$('#rScope').value;
+  return S.stock.filter(x=>x.g===G&&x.listed).map(x=>({x,r:refOf(x)})).filter(o=>o.r!=null&&(sc==='all'||o.x.price>o.r*1.05)&&!($('#rSkip').checked&&o.r>50)).map(o=>{
+    let p=Math.max(floor,o.r*(1+adj/100));if($('#rRound').checked)p=r9(p);return{x:o.x,p:+p.toFixed(2)};
+  }).filter(o=>Math.abs(o.p-o.x.price)>=0.01);
+}
+function renderRule(){
+  if(!S.stock.some(x=>x.g===G)){$('#rPrev').innerHTML=`<p class="st">Add ${esc(GN[G][1])} cards to your stock to preview a rule.</p>`;return}
+  if(!CAT[G]){$('#rPrev').innerHTML='<p class="st">Loading reference prices…</p>';loadGame(G).then(renderRule);return}
+  const plan=rulePlan(),delta=plan.reduce((a,o)=>a+(o.p-o.x.price)*o.x.qty,0),ups=plan.filter(o=>o.p>o.x.price).length;
+  $('#rPrev').innerHTML=`<div class="kpis" style="margin:8px 0"><div><small>Prices that change</small><strong>${plan.length}</strong></div><div><small>Up / down</small><strong>${ups} / ${plan.length-ups}</strong></div><div><small>Listed value change</small><strong class="${delta<0?'dn':'up'}">${delta<0?'−':'+'}${eur(Math.abs(delta))}</strong></div></div>
+<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th class="num">Now</th><th class="num">New</th></tr></thead><tbody>${plan.slice(0,8).map(o=>`<tr><td>${esc(o.x.name)} <span class="st">${esc(o.x.set)} ${esc(o.x.no)} ${o.x.cond}</span></td><td class="num">${o.x.price.toFixed(2)}</td><td class="num"><b>${o.p.toFixed(2)}</b></td></tr>`).join('')}</tbody></table></div>${plan.length>8?`<p class="note">and ${plan.length-8} more</p>`:''}${CAT[G].currency?'':'<p class="note">This game has no reference prices in its data source yet, so rules cannot run.</p>'}`;
+}
+['#rAdj','#rFloor','#rScope','#rRound','#rSkip'].forEach(s=>$(s).addEventListener('input',renderRule));
+$('#rApply').onclick=()=>{const plan=rulePlan();if(!plan.length){toast('Nothing to change',false);return}snap(`Repriced ${plan.length} rows`);plan.forEach(o=>o.x.price=o.p);save();renderRule();renderStock()};
+
+/* ---------- api keys ---------- */
+const SCOPES=[['catalog:read','Read the card catalogue'],['stock:read','Read stock'],['stock:write','Change stock and prices'],['orders:read','Read orders'],['orders:write','Mark orders shipped']];
+$('#scopes').innerHTML=SCOPES.map(([k,t],i)=>`<label class="chk"><input type="checkbox" value="${k}" ${i<3?'checked':''}> ${t} <span class="st">${k}</span></label>`).join('');
+function renderKeys(){
+  $('#keys').innerHTML=S.keys.length?`<thead><tr><th>Name</th><th>Access</th><th>Key</th><th></th></tr></thead><tbody>${S.keys.map(k=>`<tr><td>${esc(k.name)}${k.tp?' <span class="tag">Third-party</span>':''}<div class="st">Created ${esc(k.created)}</div></td><td>${k.scopes.map(s=>`<span class="tag">${esc(s)}</span>`).join(' ')}</td><td><span class="key">${esc(k.pre)}…</span></td><td><button class="sm" data-k="${esc(k.id)}">Revoke</button></td></tr>`).join('')}</tbody>`:'<tbody><tr><td class="st">No keys yet. Create one on the left.</td></tr></tbody>';
+}
+$('#keys').addEventListener('click',e=>{const id=e.target.dataset.k;if(!id)return;snap('Key revoked');S.keys=S.keys.filter(k=>k.id!==id);save();renderKeys()});
+$('#kMake').onclick=()=>{
+  const sc=$$('#scopes input:checked').map(i=>i.value);if(!sc.length){toast('Pick at least one access level',false);return}
+  const b=new Uint8Array(18);crypto.getRandomValues(b);const tok='bh_live_'+[...b].map(x=>x.toString(36).padStart(2,'0')).join('').slice(0,32);
+  S.keys.unshift({id:'k'+Date.now(),name:$('#kName').value.trim()||'Untitled key',scopes:sc,tp:$('#k3p').checked,pre:tok.slice(0,12),created:localDate()});save();renderKeys();
+  $('#kNew').innerHTML=`<p><b>Copy this key now.</b> It is shown only once.</p><span class="key" id="tok"></span> <button class="sm" id="cpTok">Copy</button>`;
+  $('#tok').textContent=tok;$('#cpTok').onclick=()=>navigator.clipboard.writeText(tok).then(()=>toast('Key copied',false),()=>toast('Copy blocked: select the key instead',false));
+  setCurl(tok);
+};
+function setCurl(t){$('#curl').textContent=`# Find a printing in the catalogue
+curl "https://api.binderhouse.example/v1/catalog/onepiece/cards?number=OP01-001" \\
+  -H "Authorization: Bearer ${t}"
+
+# List your stock changed since a date
+curl "https://api.binderhouse.example/v1/stock?game=yugioh&updated_since=2026-12-01" \\
+  -H "Authorization: Bearer ${t}"
+
+# Change one price
+curl -X PATCH https://api.binderhouse.example/v1/stock/1042 \\
+  -H "Authorization: Bearer ${t}" -d '{"price": 4.49}'`}
+setCurl('bh_live_your_key');
+$('#copyCurl').onclick=()=>navigator.clipboard.writeText($('#curl').textContent).then(()=>toast('Copied',false),()=>toast('Copy blocked',false));
+
+/* ---------- fees ---------- */
+function renderFees(){
+  const p=+$('#fPrice').value||0,sh=+$('#fShip').value||0,po=+$('#fPost').value||0,cm=+$('#fComm').value||0,pf=+$('#fPay').value||0;
+  const gross=p+sh,comm=p*cm/100,pay=gross*pf/100,net=gross-comm-pay-po;
+  const parts=[['You keep',net,'#1d6b3a'],['Postage',po,'#555d65'],['Commission',comm,'#e8251a'],['Payment',pay,'#0c0d0e']];
+  $('#feeOut').innerHTML=`<small class="st">Buyer pays ${eur(gross)}</small><h1 style="margin:6px 0">${eur(net)} <span style="font-size:18px" class="st">yours</span></h1>
+<div class="feebar">${parts.filter(x=>x[1]>0).map(([n,v,c])=>`<div style="width:${Math.max(4,v/(gross||1)*100)}%;background:${c}" title="${n}">${n}</div>`).join('')}</div>
+<table><tbody>${parts.map(([n,v])=>`<tr><td>${n}</td><td class="num">${eur(v)}</td></tr>`).join('')}</tbody></table>
+<p class="note">Commission is on the card price only, never on shipping. Example rates; set your own.</p>`;
+}
+['#fPrice','#fShip','#fPost','#fComm','#fPay'].forEach(s=>$(s).addEventListener('input',renderFees));
+
+/* ---------- routing ---------- */
+const VIEWS=['cards','stock','orders','import','pricing','api','fees'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'cards';VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));
+  if(v==='import'&&!$('#csv').value)loadGame(G).then(d=>{if(!$('#csv').value){$('#csv').value=sampleCSV(d);parseCSV()}})}
+addEventListener('hashchange',route);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&dc){closeCard();return}
+  const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if(e.key==='/'&&!typing){e.preventDefault();const v=location.hash.slice(1);if(v==='stock')$('#q').focus();else{location.hash='cards';cq.focus()}}
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!typing){e.preventDefault();undo()}
+});
+if(innerWidth>=900)$('#setsBox').open=true;
+function renderAll(){renderGames();renderStock();renderOrders();renderKeys();renderRule();renderFees()}
+renderAll();route();openGame();
+}
+</script>
+</body>
+</html>

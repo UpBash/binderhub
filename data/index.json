@@ -1,0 +1,38 @@
+[
+ {
+  "key": "magic",
+  "game": "Magic",
+  "sets": 1008,
+  "cards": 111118,
+  "built": "2026-12-14",
+  "source": "Scryfall",
+  "currency": "EUR"
+ },
+ {
+  "key": "pokemon",
+  "game": "Pokémon",
+  "sets": 177,
+  "cards": 20776,
+  "built": "2026-12-14",
+  "source": "Pokémon TCG data (pokemontcg.io)",
+  "currency": null
+ },
+ {
+  "key": "yugioh",
+  "game": "Yu-Gi-Oh!",
+  "sets": 1035,
+  "cards": 44992,
+  "built": "2026-12-14",
+  "source": "YGOPRODeck",
+  "currency": "USD"
+ },
+ {
+  "key": "onepiece",
+  "game": "One Piece",
+  "sets": 60,
+  "cards": 4535,
+  "built": "2026-12-14",
+  "source": "OPTCG API",
+  "currency": "USD"
+ }
+]
