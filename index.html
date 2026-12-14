@@ -85,6 +85,10 @@ td input.q{width:60px}
 .tile:hover .art{transform:translateY(-2px)}
 .art .spr{position:absolute;inset:0;background-repeat:no-repeat;background-color:var(--soft)}
 .art img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1}
+.art.cover>:not(.cv){visibility:hidden}
+.art .cv{position:absolute;inset:0;z-index:2;object-fit:contain;padding:2px}
+.art.k-logo .cv{padding:12%}
+.art.k-symbol{background:#f4f4f5}.art.k-symbol .cv{padding:30%}
 .art .fb{position:absolute;inset:0;display:flex;flex-direction:column;padding:12% 10%;gap:4px;border-top:4px solid var(--gc)}
 .art .fb small{font-size:11px;color:var(--mut);font-weight:600}
 .art .fb strong{font:700 clamp(14px,1.4vw,16px)/1.2 var(--f);overflow-wrap:anywhere}
@@ -439,6 +443,7 @@ async function getJSON(url,onP){
   return JSON.parse(new TextDecoder().decode(buf));
 }
 const SPR={},FIRST={},LP={};
+const getInfo=g=>fetch(`data/${g}/sets.json`).then(r=>r.ok?r.json():null).catch(()=>null);
 const getSpr=g=>SPR[g]||(SPR[g]=fetch(`data/img/${g}.json`).then(r=>r.ok?r.json():null).catch(()=>null).then(sp=>{if(sp)Object.values(sp.sets).forEach(x=>x.m=new Set(x.miss));return sp}));
 const getFirst=g=>FIRST[g]||(FIRST[g]=fetch(`data/${g}/first.json`).then(r=>r.ok?r.json():null).catch(()=>null));
 function attachSpr(d,sp){
@@ -448,11 +453,13 @@ function attachSpr(d,sp){
 function loadGame(g){
   if(CAT[g])return Promise.resolve(CAT[g]);
   if(loading[g])return loading[g];
-  return loading[g]=Promise.all([getJSON(`data/${g}/cat.json`,(got,total)=>{const est=total||({magic:3.5e6,yugioh:1.7e6,pokemon:5e5,onepiece:1.5e5}[g]);LP[g]=Math.min(99,Math.round(got/est*100));if(g===G&&!CAT[g]&&cq.value.trim())$('#cN').textContent=`Loading all ${GN[g][1]} cards for search… ${LP[g]}%`}),getSpr(g)]).then(([raw,sp])=>{
+  return loading[g]=Promise.all([getJSON(`data/${g}/cat.json`,(got,total)=>{const est=total||({magic:3.5e6,yugioh:1.7e6,pokemon:5e5,onepiece:1.5e5}[g]);LP[g]=Math.min(99,Math.round(got/est*100));if(g===G&&!CAT[g]&&cq.value.trim())$('#cN').textContent=`Loading all ${GN[g][1]} cards for search… ${LP[g]}%`}),getSpr(g),getInfo(g)]).then(([raw,sp,info])=>{
     const t=performance.now(),f=raw.c,k=raw.stride,n=f.length/k,N=raw.names,Rr=raw.rars,V=raw.vars,T=raw.types,NT=raw.nameType;
     const d={...raw,c:null,key:g,cards:new Array(n)};
     let r=0;for(const [si,cnt] of raw.blocks)for(let e=r+cnt;r<e;r++){const j=r*k,ni=f[j];d.cards[r]=[N[ni],si,String(f[j+1]),Rr[f[j+2]],V[f[j+3]],null,f[j+4],T[f[j+5]?f[j+5]-1:NT[ni]],ni]}
     const today=localDate();
+    /* set covers, and release dates the card data lacks (One Piece), from data/<game>/sets.json */
+    d.info=info;if(info)d.sets.forEach(s=>{const e=info.by[g==='pokemon'?s[4]:s[0]];if(e&&e.d&&!s[2])s[2]=e.d});
     d.order=d.sets.map((s,i)=>i).sort((a,b)=>(d.sets[b][2]||'0').localeCompare(d.sets[a][2]||'0')||b-a);
     d.rank=new Map(d.order.map((i,k)=>[i,k]));const MAIN={magic:['expansion','core','masters','draft innovation'],onepiece:['Booster']}[g];
     d.cur0=d.cur=d.order.find(i=>(!d.sets[i][2]||d.sets[i][2]<=today)&&(!MAIN||MAIN.includes(d.sets[i][3])))??d.order[0];
@@ -621,9 +628,15 @@ function bestPrints(d,ok){const today=localDate(),art=i=>{const sp=d.spr&&d.spr.
   const best=new Map(),sc=i=>{const c=d.cards[i],dt=d.sets[c[1]][2]||'';return art(i)+(c[4]?'0':'1')+(dt&&dt>today?'0':'1')+dt};
   for(let i=0;i<d.cards.length;i++){const c=d.cards[i];if(!ok(c))continue;const b=best.get(c[8]);if(b==null||sc(i)>sc(b))best.set(c[8],i)}return [...best.values()]}
 function catTile(d,i,price,line){const c=d.cards[i];return `<button class="tile" data-i="${i}">${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span><b>${price||''}</b></span>${line?`<span class="sub"><span class="ln">${line}</span></span>`:''}</button>`}
+/* a set's box (or logo, or symbol) over its top card, which shows instead if the cover cannot load */
+function coverHTML(d,si,top){const s=d.sets[si],e=d.info&&d.info.by[d.key==='pokemon'?s[4]:s[0]],src=e&&(e.f||(imgOK!==false&&e.u));
+  const fb=top!=null?artHTML(d,top):'<div class="art"></div>';if(!src)return fb;
+  return fb.replace('<div class="art">',`<div class="art cover k-${esc(d.info.kind)}">`).replace(/<\/div>$/,`<img class="cv" src="${esc(src)}" alt="" loading="lazy" onerror="this.parentNode.classList.remove('cover');this.remove()"></div>`)}
 function setTile(d,si,up){const s=d.sets[si],idx=setIdx(d,si),top=chase(d,idx,1)[0];
-  return `<button class="tile setc" data-set="${si}">${top!=null?artHTML(d,top):'<div class="art"></div>'}<span class="nm">${esc(s[1])}</span><span class="sub"><span>${esc(s[0])}${s[2]?' · '+dayTxt(s[2]):''}</span></span><span class="sub"><span class="${up?'soon':''}">${s[2]?whenTxt(s[2]):''}</span><b>${idx.length} ${up?'so far':idx.length===1?'card':'cards'}</b></span></button>`}
+  return `<button class="tile setc" data-set="${si}">${coverHTML(d,si,top)}<span class="nm">${esc(s[1])}</span><span class="sub"><span>${esc(s[0])}${s[2]?' · '+dayTxt(s[2]):''}</span></span><span class="sub"><span class="${up?'soon':''}">${s[2]?whenTxt(s[2]):''}</span><b>${idx.length} ${up?'so far':idx.length===1?'card':'cards'}</b></span></button>`}
+const coverNote=d=>d.info?` ${{box:'Product images',logo:'Set logos',symbol:'Set symbols'}[d.info.kind]} from ${esc(d.info.source)}.`:'';
 const refTxt=(d,i)=>d.currency&&d.cards[i][6]!=null?fmt(d.cards[i][6],d.currency):'';
+function annTile(a){return `<a class="tile setc" href="${esc(a.url)}" target="_blank" rel="noopener"><div class="art${a.f||imgOK!==false?' cover k-box':''}">${a.f||imgOK!==false?`<img class="cv" src="${esc(a.f||a.u)}" alt="" loading="lazy" onerror="this.parentNode.classList.remove('cover');this.remove()">`:''}</div><span class="nm">${esc(a.name)}</span><span class="sub"><span>${esc(a.code)} · ${dayTxt(a.d)}</span></span><span class="sub"><span class="soon">${whenTxt(a.d)}</span><b>Announced</b></span></a>`}
 function renderCat(){
   const cat=CATG,g=G,tok=++catTok,sec=$('#v-cards');
   $$('#cats a').forEach(a=>{const on=a.dataset.cat===cat;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
@@ -637,14 +650,15 @@ function renderCat(){
     if(tok!==catTok)return;ensureIdx(d);const today=localDate(),skip=CAT_SKIP[g]||[];
     if(cat==='new'||cat==='upcoming'){
       const ok=si=>!skip.includes(d.sets[si][3])&&setIdx(d,si).length;
-      if(cat==='upcoming'){const L=d.order.filter(si=>ok(si)&&d.sets[si][2]>today).reverse();
+      if(cat==='upcoming'){const have=new Set(d.sets.map(s=>s[0])),A=(d.info&&d.info.announced||[]).filter(a=>a.d>today&&!have.has(a.code));
+        const L=[...d.order.filter(si=>ok(si)&&d.sets[si][2]>today).map(si=>({d:d.sets[si][2],h:setTile(d,si,true)})),...A.map(a=>({d:a.d,h:annTile(a)}))].sort((a,b)=>a.d.localeCompare(b.d));
         return out(L.length?`${L.length} ${L.length===1?'set':'sets'} with a release date after today, soonest first`:'',
-          L.length?L.map(si=>setTile(d,si,true)).join(''):empty('No upcoming sets yet',`Our ${esc(GN[g][1])} card data (from ${esc(d.source)}) has no sets with a release date after today. Sets appear here once their first cards are revealed.`),
-          L.length?`Release dates and revealed cards from ${d.source}. The card count grows as more of each set is revealed.`:'')}
+          L.length?L.map(x=>x.h).join(''):empty('No upcoming sets yet',`Our ${esc(GN[g][1])} card data (from ${esc(d.source)}) has no sets with a release date after today. Sets appear here once their first cards are revealed.`),
+          L.length?(L.length>A.length?`Release dates and revealed cards from ${d.source}${A.length?`, announced products from the ${esc(d.info.source)}`:''}. The card count grows as more of each set is revealed.`:`Announced products and release dates from the ${esc(d.info.source)}. Cards appear once they are revealed.`)+coverNote(d):'')}
       const rel=d.order.filter(si=>ok(si)&&(!d.sets[si][2]||d.sets[si][2]<=today)),dated=rel.some(si=>d.sets[si][2]);
       let L=dated?rel.filter(si=>d.sets[si][2]&&dayDiff(d.sets[si][2])>=-120):[];if(L.length<8)L=rel.slice(0,8);L=L.slice(0,24);
       return out(dated?`${L.length} sets released in the last months, newest first`:`The ${L.length} newest sets`,L.map(si=>setTile(d,si,false)).join(''),
-        dated?`Release dates from ${d.source}.`:`${d.source} has no release dates for ${GN[g][1]} sets, so these are the newest sets in its list.`)}
+        (dated?`Release dates from ${d.info&&d.info.kind==='box'&&g==='onepiece'?d.info.source:d.source}.`:`${d.source} has no release dates for ${GN[g][1]} sets, so these are the newest sets in its list.`)+coverNote(d))}
     if(cat==='popular'){
       const rows=await BH.popular(g).catch(()=>[]);if(tok!==catTok)return;
       const hits=rows.map(r=>({r,i:d.byKey.get(r.card_key)})).filter(x=>x.i!=null);
