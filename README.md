@@ -175,6 +175,20 @@ The Cards page has tabs (`#cards/popular`, `/rising`, `/new`, `/upcoming`, `/dea
 - **Best deals**: of the 500 newest listings, those in Excellent condition or better at least 15% under the reference price of the same printing (not for Pokémon, whose data has no prices).
 - **Just listed**: the 60 newest listings.
 
+## Owner dashboard
+
+**More → Dashboard** shows how the marketplace is doing: sales and their value, new members, new listings and stock on sale, per day as bar charts (each has a "Show as table" view), with a table per game, the top sellers, the most sold cards and members by country. Pick 7 days, 30 days, 90 days or a year.
+
+Only accounts in the `admins` table see it; the database refuses everyone else. To make your account the owner, open Supabase → SQL Editor → New query, run this once with your own sign-in email, then reload the site:
+
+```sql
+insert into public.admins (user_id) select id from auth.users where email = 'you@example.com' on conflict do nothing;
+```
+
+In demo mode every signed-in visitor sees the dashboard, with the numbers saved in their own browser.
+
+Visitor numbers (page views, countries, where people come from) come from Cloudflare Web Analytics, which needs no cookies and no cookie banner.
+
 ## Seller ratings and notifications
 
 - **Ratings:** once an order is received, the buyer can rate the seller (1 to 5 stars and a comment) from Account →

@@ -105,6 +105,18 @@ td input.q{width:60px}
 .kpis small{color:var(--mut);font-size:13px;display:block}
 .kpis strong{font:700 22px var(--f)}
 .kpis em{display:none}
+.adm{--series-1:light-dark(#257de0,#338ced)}
+.adm .kpis strong{display:block}
+.adm .per{display:flex;gap:4px;margin:14px 0 4px;flex-wrap:wrap}.adm .per button{min-height:36px;border-radius:99px;background:none;color:var(--mut);padding:0 14px;border:1px solid var(--ln)}.adm .per button.on{background:var(--soft);color:var(--ink);border-color:var(--ink)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 32px;margin-top:8px}
+.chart h3{margin:0 0 2px;font-size:15px}.chart .big{font:700 20px var(--f);margin:0 0 6px}
+.chart .plot{position:relative}.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .gl{stroke:var(--ln);stroke-width:1;vector-effect:non-scaling-stroke}.chart .ax{fill:var(--mut);font-size:11px}
+.chart .bar{fill:var(--series-1)}.chart .hit{fill:transparent}.chart .bar.hv{opacity:.75}
+.chart .tip{position:absolute;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--ln);border-radius:8px;padding:6px 9px;font-size:13px;white-space:nowrap;box-shadow:0 4px 14px #0002;transform:translate(-50%,-100%);z-index:2}
+.chart .tip b{display:block}
+.chart details{margin-top:6px}.chart summary{cursor:pointer;color:var(--mut);font-size:13px}
+.adm h2{font-size:18px;margin:30px 0 8px}
 .bulk{position:sticky;top:70px;z-index:5;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .bulk button{background:#ffffff1f;color:inherit}
 .bulk input{background:transparent;color:inherit;border-color:#ffffff40;width:80px}
@@ -213,7 +225,7 @@ h3.sec .rate{margin-left:6px}
 <a class="logo" href="#cards" aria-label="Binderhub"><i></i><span>Binderhub</span></a>
 <div id="games" class="seg" role="group" aria-label="Card game"></div>
 <nav id="nav"><a href="#cards">Cards</a><a href="#stock" class="wide">Stock</a><a href="#orders" class="wide">Orders</a>
-<details class="more" id="more2"><summary>More</summary><div><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><a href="#import">Import CSV</a><a href="#pricing">Repricing</a><a href="#api">Seller API</a><a href="#fees">Fees</a></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
+<details class="more" id="more2"><summary>More</summary><div><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><a href="#import">Import CSV</a><a href="#pricing">Repricing</a><a href="#api">Seller API</a><a href="#fees">Fees</a><a href="#admin" id="admL" class="hide">Dashboard</a></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
 </div></header>
 <main>
 <section id="v-cards">
@@ -372,6 +384,13 @@ h3.sec .rate{margin-left:6px}
 </div>
 <div class="pn" id="feeOut"></div>
 </div>
+</section>
+
+<section id="v-admin" class="hide adm">
+<h1>Dashboard</h1>
+<p class="note" id="admNote">How the marketplace is doing. Only you can see this page.</p>
+<div class="per" role="group" aria-label="Period"><button data-d="7">7 days</button><button data-d="30" class="on">30 days</button><button data-d="90">90 days</button><button data-d="365">1 year</button></div>
+<div id="admBody"><p class="note">Loading…</p></div>
 </section>
 
 </main>
@@ -1030,7 +1049,7 @@ function refreshMe(){return rP||(rP=(async()=>{
 function renderMe(){
   ME=BH.user();const a=$('#acct');a.textContent=ME?(PROFILE?PROFILE.username:'Account'):'Sign in';
   $('#bellw').classList.toggle('hide',!ME);$('#payTab').classList.toggle('hide',!BH.payments);if(ME)pollNotes();else{clearTimeout(nT);NOTES=[];paintBell();closeNotes()}
-  renderOrders();renderKeys();if(curView()==='account')renderAccount();if(curView()==='cart'&&!location.hash.includes('/deck'))renderCart();if(dc){setWishBtn();loadOffers()}
+  checkAdmin();renderOrders();renderKeys();if(curView()==='account')renderAccount();if(curView()==='cart'&&!location.hash.includes('/deck'))renderCart();if(dc){setWishBtn();loadOffers()}
 }
 BH.init((ev,u,changed)=>{ME=u;if(ev==='PASSWORD_RECOVERY')openAuth('newpass');if(changed)refreshMe();else renderMe()})
   .then(u=>{ME=u;return refreshMe()}).then(afterOAuth).catch(e=>{console.warn(e);renderMe()});
@@ -1556,15 +1575,62 @@ function wireShip(D){const f=$('#shipF');if(!f)return;
     catch(err){m.className='msg';m.textContent=err.message}};
   shipPreview(D)}
 
+/* ---------- owner dashboard ---------- */
+let ADMIN=null,admTok=0,admDays=30;
+function checkAdmin(){const u=ME&&ME.id;if(!u){ADMIN=null;$('#admL').classList.add('hide');if(curView()==='admin')renderAdmin();return}
+  if(ADMIN&&ADMIN.u===u)return;const a=ADMIN={u,ok:null};BH.isAdmin().then(ok=>{if(ADMIN!==a)return;a.ok=ok;$('#admL').classList.toggle('hide',!ok);if(curView()==='admin')renderAdmin()}).catch(()=>{})}
+$$('#v-admin .per button').forEach(b=>b.onclick=()=>{admDays=+b.dataset.d;$$('#v-admin .per button').forEach(x=>x.classList.toggle('on',x===b));renderAdmin()});
+let admW=0,admRT;addEventListener('resize',()=>{clearTimeout(admRT);admRT=setTimeout(()=>{if(curView()==='admin'&&admW&&Math.abs($('#admBody').clientWidth-admW)>40)renderAdmin()},250)});
+const admMoney=n=>fmt(+n||0,'EUR'),admNum=n=>(+n||0).toLocaleString('en-GB');
+const admDay=(k,long)=>new Date(k+'T12:00:00').toLocaleDateString('en-GB',long?{weekday:'short',day:'numeric',month:'short',year:'numeric'}:{day:'numeric',month:'short'});
+function admNice(m){if(m<=0)return 1;const p=10**Math.floor(Math.log10(m)),f=m/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
+function admChart(id,title,rows,key,money,W){
+  const vals=rows.map(r=>+r[key]||0),tot=vals.reduce((a,b)=>a+b,0),top=admNice(Math.max(...vals,0)),H=150,L=money?44:30,B=18,n=rows.length,step=(W-L)/n,bw=Math.max(1,step-2),f=money?admMoney:admNum;
+  const y=v=>H-B-(H-B-8)*v/top,ticks=[0,top/2,top];
+  const bar=(v,i)=>{if(!v)return '';const x=L+i*step+1,h=Math.max(2,H-B-y(v)),r=Math.min(4,bw/2,h);
+    return `<path class="bar" d="M${x},${H-B}V${H-B-h+r}q0,${-r} ${r},${-r}H${x+bw-r}q${r},0 ${r},${r}V${H-B}Z"/>`};
+  const lab=[0,Math.floor((n-1)/2),n-1].filter((v,i,a)=>a.indexOf(v)===i);
+  return `<div class="chart" id="${id}"><h3>${title}</h3><p class="big">${f(tot)}</p><div class="plot">
+<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} per day, ${f(tot)} in total">
+${ticks.map(t=>`<line class="gl" x1="${L}" x2="${W}" y1="${y(t)}" y2="${y(t)}"/><text class="ax" x="${L-6}" y="${y(t)+4}" text-anchor="end">${money?'€'+admNum(t):admNum(t)}</text>`).join('')}
+${vals.map((v,i)=>`<g data-i="${i}"><rect class="hit" x="${L+i*step}" y="0" width="${step}" height="${H-B}"/>${bar(v,i)}</g>`).join('')}
+${lab.map(i=>`<text class="ax" x="${L+i*step+step/2}" y="${H-3}" text-anchor="${n>1&&i===0?'start':n>1&&i===n-1?'end':'middle'}">${admDay(rows[i].day)}</text>`).join('')}
+</svg><div class="tip hide"></div></div>
+<details><summary>Show as table</summary><div class="scroll" style="max-height:260px;overflow-y:auto"><table><thead><tr><th>Day</th><th class="num">${title}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${admDay(r.day,1)}</td><td class="num">${f(r[key])}</td></tr>`).join('')}</tbody></table></div></details></div>`}
+function admHover(el,rows,key,money){const svg=el.querySelector('svg'),tip=el.querySelector('.tip'),f=money?admMoney:admNum,off=()=>{tip.classList.add('hide');el.querySelectorAll('.bar.hv').forEach(b=>b.classList.remove('hv'))};
+  svg.addEventListener('mousemove',e=>{const g=e.target.closest('g[data-i]');off();if(!g)return;
+    const i=+g.dataset.i,b=g.querySelector('.bar');if(b)b.classList.add('hv');const r=svg.getBoundingClientRect(),hr=g.querySelector('.hit').getBoundingClientRect();
+    tip.innerHTML=`<b>${f(rows[i][key])}</b>${admDay(rows[i].day,1)}`;tip.style.left=Math.min(Math.max(hr.left-r.left+hr.width/2,70),r.width-70)+'px';tip.style.top=(b?b.getBoundingClientRect().top-r.top-6:r.height-24)+'px';tip.classList.remove('hide')});
+  svg.addEventListener('mouseleave',off)}
+const admTable=(head,rows)=>rows.length?`<div class="scroll"><table class="stack"><thead><tr>${head.map(h=>`<th${h[1]?' class="num"':''}>${h[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,j)=>`<td${head[j][1]?' class="num"':''} data-l="${head[j][0]}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="note">Nothing yet.</p>';
+async function renderAdmin(){const box=$('#admBody'),t=++admTok;
+  if(!ME){box.innerHTML='<p>Sign in with the owner account to see the dashboard.</p><p><button id="admIn">Sign in</button></p>';$('#admIn').onclick=()=>openAuth('signin');return}
+  if(ADMIN&&ADMIN.u===ME.id&&ADMIN.ok===false){box.innerHTML='<p>Only the site owner can see this page.</p>';return}
+  box.innerHTML='<p class="note">Loading…</p>';
+  let s;try{s=await BH.adminStats(admDays)}catch(e){if(t===admTok)box.innerHTML=`<p>${esc(e.message)}</p>`;return}
+  if(t!==admTok)return;const T=s.totals,gn=g=>(GAMES.find(x=>x[0]===g)||[0,g])[1];
+  $('#admNote').textContent=(BH.mode==='demo'?'Demo mode: these numbers come from the listings and orders saved in this browser. ':'')+`Since ${admDay(s.since,1)}. Only you can see this page.`;
+  const pl=(n,w)=>`${admNum(n)} ${w}${+n===1?'':'s'}`,cw=admW=box.clientWidth,W=Math.round(cw>=872?(cw-32)/2:cw);
+  const k=(l,v,sub)=>`<div><small>${l}</small><strong>${v}</strong>${sub?`<small>${sub}</small>`:''}</div>`;
+  box.innerHTML=`<div class="kpis">${k('Sales',admNum(T.sales),`${pl(T.cards_sold,'card')} · ${pl(T.buyers,'buyer')}`)}${k('Sales value',admMoney(T.revenue),`${admMoney(T.revenue_all_time)} all time`)}${k('New members',admNum(T.new_users),`${admNum(T.users)} in total`)}${k('New listings',admNum(T.new_listings),`${admNum(T.listings)} on sale now`)}${k('Stock on sale',admMoney(T.stock_value),`${admNum(T.copies)} ${+T.copies===1?'copy':'copies'} · ${pl(T.sellers,'seller')}`)}${k('Wishlist entries',admNum(T.wishlist),T.cancelled?`${pl(T.cancelled,'order')} cancelled`:'')}</div>
+<div class="charts">${admChart('acRev','Sales value',s.daily,'revenue',1,W)}${admChart('acSales','Sales',s.daily,'sales',0,W)}${admChart('acUsers','New members',s.daily,'signups',0,W)}${admChart('acList','New listings',s.daily,'listings',0,W)}</div>
+<p class="note">Sales count orders that were not cancelled; values are card prices without shipping. Visitor numbers (page views, where people come from) are in Cloudflare Web Analytics.</p>
+<div class="two"><div><h2>By game</h2>${admTable([['Game'],['On sale',1],['Copies',1],['Sales',1],['Value',1]],s.games.map(g=>[esc(gn(g.game)),admNum(g.listings),admNum(g.copies),admNum(g.sales),admMoney(g.revenue)]))}</div>
+<div><h2>Members by country</h2>${admTable([['Country'],['Members',1]],s.countries.map(c=>[esc(c.country||'—'),admNum(c.users)]))}</div>
+<div><h2>Top sellers</h2>${admTable([['Seller'],['Sales',1],['Value',1]],s.top_sellers.map(x=>[`${esc(x.username)} <span class="st">${esc(x.country||'')}</span>`,admNum(x.sales),admMoney(x.revenue)]))}</div>
+<div><h2>Most sold cards</h2>${admTable([['Card'],['Copies',1],['Value',1]],s.top_cards.map(x=>[`${esc(x.card_name)} <span class="st">${esc(gn(x.game))} ${esc(x.set_code||'')}</span>`,admNum(x.cards),admMoney(x.revenue)]))}</div></div>`;
+  [['acRev','revenue',1],['acSales','sales'],['acUsers','signups'],['acList','listings']].forEach(([id,key,m])=>admHover($('#'+id),s.daily,key,m))}
+
 /* ---------- routing ---------- */
-const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees'];
+const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees','admin'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
 function route(){const v=curView(),sub=location.hash.slice(1).split('/')[1];
   if(v==='cards'){const c=['popular','rising','new','upcoming','deals','listed'].includes(sub)?sub:'';CATG=c;renderCat()}$('#acct').classList.toggle('on',v==='account');
   if(v==='cart'){const deck=sub==='deck';$$('#cartTabs a').forEach(a=>a.classList.toggle('on',a.hash===(deck?'#cart/deck':'#cart')));$('#cartBody').classList.toggle('hide',deck);$('#deckBody').classList.toggle('hide',!deck);if(deck)fillDeckGames();else renderCart()}
   $('#cartL').classList.toggle('on',v==='cart');
   if(v==='account'){acTab=['purchases','listings','wishlist','shipping','settings',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}
-  if(v==='orders'&&ME)BH.sales().then(x=>{SALES=x;renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',['import','pricing','api','fees'].includes(v)||(innerWidth<=480&&['stock','orders'].includes(v)));$('#more2').open=false;paintCartN();
+  if(v==='orders'&&ME)BH.sales().then(x=>{SALES=x;renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',['import','pricing','api','fees','admin'].includes(v)||(innerWidth<=480&&['stock','orders'].includes(v)));$('#more2').open=false;paintCartN();
+  if(v==='admin')renderAdmin();
   if(v==='import'&&!$('#csv').value)loadGame(G).then(d=>{if(!$('#csv').value){$('#csv').value=sampleCSV(d);parseCSV()}})}
 addEventListener('hashchange',route);
 addEventListener('storage',e=>{if(e.key==='bh-cart'){try{CART=JSON.parse(e.newValue)||[]}catch(x){CART=[]}paintCartN();if(curView()==='cart')renderCart()}});

@@ -114,6 +114,9 @@
           .eq('status', 'active').gt('quantity', 0).order('price').limit(50));
       },
       /* browse categories */
+      /* owner dashboard: only accounts in the admins table (the database refuses everyone else) */
+      async isAdmin() { if (!uid()) return false; try { return !!(await q(sb.rpc('is_admin'))) } catch (e) { return false } },
+      async adminStats(days) { return q(sb.rpc('admin_stats', { p_days: days })) },
       /* cheapest offer and number of offers for up to 300 printings: {card_key: {min, offers, copies}} */
       async offerSummary(game, keys) {
         const rows = await q(sb.rpc('offer_summary', { p_game: game, p_keys: keys.slice(0, 300) }));
@@ -293,6 +296,34 @@
           r.min = Math.min(r.min, l.price); r.offers++; r.copies += l.quantity;
         }
         return out;
+      },
+      /* owner dashboard, the same numbers as admin_stats in schema.sql. In demo mode the data is the visitor's own, so any signed-in visitor may see it */
+      async isAdmin() { return !!uid() },
+      async adminStats(days) {
+        fresh(); if (!uid()) fail('Sign in first');
+        const n = Math.min(Math.max(+days || 30, 1), 365), d0 = new Date(); d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() - (n - 1));
+        const since = d0.toISOString(), inP = x => x.created_at >= since, dayOf = ts => { const t = new Date(ts); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` };
+        const s = db.orders.filter(o => inP(o) && o.status !== 'cancelled'), al = db.listings.filter(l => l.status === 'active' && l.quantity > 0);
+        const sum = (xs, f) => +xs.reduce((a, x) => a + f(x), 0).toFixed(2), uniq = xs => new Set(xs).size;
+        const daily = []; for (let i = 0; i < n; i++) { const t = new Date(d0); t.setDate(t.getDate() + i); const k = dayOf(t), on = x => dayOf(x.created_at) === k, ss = s.filter(on);
+          daily.push({ day: k, signups: db.users.filter(on).length, listings: db.listings.filter(on).length, sales: ss.length, revenue: sum(ss, o => o.total) }) }
+        const top = (xs, key, f) => { const m = new Map(); xs.forEach(x => { const k = key(x); m.set(k, [...(m.get(k) || []), x]) }); return [...m.entries()].map(([k, v]) => f(k, v)) };
+        const countries = top(db.users, u => u.country_code || '—', (c, v) => ({ country: c, users: v.length })).sort((a, b) => b.users - a.users || a.country.localeCompare(b.country)).slice(0, 12);
+        return {
+          days: n, since: dayOf(d0), generated: now(),
+          totals: { users: db.users.length, new_users: db.users.filter(inP).length, sellers: uniq(al.map(l => l.seller_id)), listings: al.length, copies: sum(al, l => l.quantity),
+            stock_value: sum(al, l => l.price * l.quantity), new_listings: db.listings.filter(inP).length, sales: s.length, cards_sold: sum(s, o => o.quantity), revenue: sum(s, o => o.total),
+            buyers: uniq(s.map(o => o.buyer_id)), cancelled: db.orders.filter(o => inP(o) && o.status === 'cancelled').length, wishlist: db.wishlist.length,
+            sales_all_time: db.orders.filter(o => o.status !== 'cancelled').length, revenue_all_time: sum(db.orders.filter(o => o.status !== 'cancelled'), o => o.total) },
+          daily,
+          games: ['magic', 'onepiece', 'pokemon', 'yugioh'].map(g => ({ game: g, listings: al.filter(l => l.game === g).length, copies: sum(al.filter(l => l.game === g), l => l.quantity),
+            sales: s.filter(o => o.game === g).length, revenue: sum(s.filter(o => o.game === g), o => o.total) })),
+          top_sellers: top(s, o => o.seller_id, (id, v) => ({ username: (db.users.find(u => u.id === id) || {}).username || '—', country: (db.users.find(u => u.id === id) || {}).country_code || null, sales: v.length, revenue: sum(v, o => o.total) }))
+            .sort((a, b) => b.revenue - a.revenue || a.username.localeCompare(b.username)).slice(0, 10),
+          top_cards: top(s, o => o.game + '\u0000' + o.card_key, (k, v) => ({ game: v[0].game, card_key: v[0].card_key, card_name: v[0].card_name, set_code: v[0].set_code || null, cards: sum(v, o => o.quantity), revenue: sum(v, o => o.total) }))
+            .sort((a, b) => b.cards - a.cards || a.card_name.localeCompare(b.card_name)).slice(0, 10),
+          countries,
+        };
       },
       /* the same ranking as popular_cards in schema.sql */
       async popular(game) {

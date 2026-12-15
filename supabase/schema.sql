@@ -1067,3 +1067,87 @@ language sql stable set search_path = public as $$
 $$;
 revoke all on function public.offer_summary(text, text[]) from public;
 grant execute on function public.offer_summary(text, text[]) to anon, authenticated;
+
+-- ---------- owner dashboard ----------
+-- Who may see site-wide numbers. Nobody can add themselves from the site: there is no insert policy.
+-- Add the owner once in the SQL Editor (it runs as the database owner):
+--   insert into public.admins (user_id) select id from auth.users where email = 'you@example.com' on conflict do nothing;
+create table if not exists public.admins (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.admins enable row level security;
+revoke all on public.admins from anon, authenticated;
+grant select on public.admins to authenticated;
+drop policy if exists "admins see their own row" on public.admins;
+create policy "admins see their own row" on public.admins for select to authenticated using (user_id = auth.uid());
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.admins where user_id = auth.uid());
+$$;
+revoke all on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;
+
+-- Site-wide numbers for the last p_days days (1-365): totals, one row per day, per game, top sellers, top cards, countries.
+-- "Sales" are order lines (one per listing bought); cancelled ones do not count. Amounts in euros.
+create or replace function public.admin_stats(p_days int default 30) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  n int := least(greatest(coalesce(p_days, 30), 1), 365);
+  since timestamptz := date_trunc('day', now()) - make_interval(days => n - 1);
+  res jsonb;
+begin
+  if not public.is_admin() then
+    raise exception 'Only the site owner can see these numbers' using errcode = '42501';
+  end if;
+  with s as (select * from public.orders where created_at >= since and status <> 'cancelled'),
+  al as (select * from public.listings where status = 'active' and quantity > 0)
+  select jsonb_build_object(
+    'days', n, 'since', since::date, 'generated', now(),
+    'totals', jsonb_build_object(
+      'users', (select count(*) from public.profiles),
+      'new_users', (select count(*) from public.profiles where created_at >= since),
+      'sellers', (select count(distinct seller_id) from al),
+      'listings', (select count(*) from al),
+      'copies', (select coalesce(sum(quantity), 0) from al),
+      'stock_value', (select coalesce(sum(price * quantity), 0) from al),
+      'new_listings', (select count(*) from public.listings where created_at >= since),
+      'sales', (select count(*) from s),
+      'cards_sold', (select coalesce(sum(quantity), 0) from s),
+      'revenue', (select coalesce(sum(total), 0) from s),
+      'buyers', (select count(distinct buyer_id) from s),
+      'cancelled', (select count(*) from public.orders where created_at >= since and status = 'cancelled'),
+      'wishlist', (select count(*) from public.wishlist),
+      'sales_all_time', (select count(*) from public.orders where status <> 'cancelled'),
+      'revenue_all_time', (select coalesce(sum(total), 0) from public.orders where status <> 'cancelled')),
+    'daily', (select coalesce(jsonb_agg(jsonb_build_object(
+        'day', d::date,
+        'signups', (select count(*) from public.profiles p where p.created_at >= d and p.created_at < d + interval '1 day'),
+        'listings', (select count(*) from public.listings l where l.created_at >= d and l.created_at < d + interval '1 day'),
+        'sales', (select count(*) from s where s.created_at >= d and s.created_at < d + interval '1 day'),
+        'revenue', (select coalesce(sum(total), 0) from s where s.created_at >= d and s.created_at < d + interval '1 day'))
+        order by d), '[]')
+      from generate_series(since, date_trunc('day', now()), interval '1 day') d),
+    'games', (select coalesce(jsonb_agg(g order by g->>'game'), '[]') from (
+      select jsonb_build_object('game', x.game,
+        'listings', (select count(*) from al where al.game = x.game),
+        'copies', (select coalesce(sum(quantity), 0) from al where al.game = x.game),
+        'sales', (select count(*) from s where s.game = x.game),
+        'revenue', (select coalesce(sum(total), 0) from s where s.game = x.game)) g
+      from (values ('magic'), ('onepiece'), ('pokemon'), ('yugioh')) x(game)) q),
+    'top_sellers', (select coalesce(jsonb_agg(t order by (t->>'revenue')::numeric desc, t->>'username'), '[]') from (
+      select jsonb_build_object('username', p.username, 'country', p.country_code, 'sales', count(*), 'revenue', sum(s.total)) t
+      from s join public.profiles p on p.id = s.seller_id group by p.id order by sum(s.total) desc, p.username limit 10) q),
+    'top_cards', (select coalesce(jsonb_agg(t order by (t->>'cards')::int desc, t->>'card_name'), '[]') from (
+      select jsonb_build_object('game', s.game, 'card_key', s.card_key, 'card_name', max(s.card_name), 'set_code', max(s.set_code),
+        'cards', sum(s.quantity), 'revenue', sum(s.total)) t
+      from s group by s.game, s.card_key order by sum(s.quantity) desc, max(s.card_name) limit 10) q),
+    'countries', (select coalesce(jsonb_agg(t order by (t->>'users')::int desc, t->>'country'), '[]') from (
+      select jsonb_build_object('country', coalesce(country_code, '—'), 'users', count(*)) t
+      from public.profiles group by country_code order by count(*) desc limit 12) q)
+  ) into res;
+  return res;
+end $$;
+revoke all on function public.admin_stats(int) from public, anon;
+grant execute on function public.admin_stats(int) to authenticated;
