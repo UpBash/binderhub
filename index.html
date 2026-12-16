@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="js/i18n.js" data-v="20261216e"></script>
+<script>try{var t=localStorage.getItem('bh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script src="js/i18n.js" data-v="20261216f"></script>
 <title>Binderhub · trading cards from sellers across Europe</title>
 <meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece. Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
 <style>
@@ -37,7 +38,7 @@ nav a,.more summary{color:var(--mut);text-decoration:none;padding:8px 10px;borde
 .more summary::-webkit-details-marker{display:none}
 nav a.on,.more.on summary{color:var(--ink)}
 .more{position:relative}
-.more div{position:absolute;right:0;top:calc(100% + 6px);background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:6px;display:grid;min-width:170px;box-shadow:0 10px 30px #0002}
+.more div{position:absolute;right:0;top:calc(100% + 6px);background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:6px;display:grid;min-width:250px;box-shadow:0 10px 30px #0002}
 .more div a{color:var(--ink);font-weight:500}
 .more div a:hover{background:var(--soft)}
 @media(max-width:700px){.seg{order:3;flex:1 1 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.seg button{padding:0 4px;font-size:14px;justify-content:center}.seg button i{display:none}.top .row{justify-content:space-between;flex-wrap:wrap}nav a,.more summary{padding:8px 7px}.logo{font-size:17px}}
@@ -103,7 +104,10 @@ td input.q{width:60px}
 .setph.logo .cv{padding:12%}
 .setph.symk .wm{margin-top:28%}
 .art .cv.sym{inset:12% 35% auto;width:30%;height:20%;padding:0;opacity:.55}
-.art .fb{position:absolute;inset:0;display:flex;flex-direction:column;padding:12% 10%;gap:4px;border-top:4px solid var(--gc)}
+.art .fb{position:absolute;inset:0;display:flex;flex-direction:column;padding:12% 10%;gap:8px}
+.art .fb::before{content:'';position:absolute;inset:5%;border-radius:7px;border:1.5px solid light-dark(#0000000d,#ffffff12)}
+.art .fb::after{content:'';width:18%;aspect-ratio:3/4;border-radius:4px;background:var(--gc);opacity:.18;transform:rotate(-8deg);order:-1}
+.tile .art .fb .no{display:none}
 .art .fb small{font-size:11px;color:var(--mut);font-weight:600}
 .art .fb strong{font:700 clamp(14px,1.4vw,16px)/1.2 var(--f);overflow-wrap:anywhere}
 .art .fb em{margin-top:auto;font-style:normal;font-size:11px;color:var(--mut)}
@@ -148,7 +152,7 @@ nav a.sellb.on,nav a.sellb:hover{color:var(--bg);filter:brightness(1.15)}
 .foot a{display:block;color:var(--mut);text-decoration:none;padding:3px 0}.foot a:hover{color:var(--ink);text-decoration:underline}
 .foot .fine{grid-column:1/-1;font-size:12px;margin:8px 0 0}
 .langw{grid-column:1/-1;display:flex;gap:8px;align-items:center}.langsel{min-height:36px;padding:4px 10px;font-size:14px}
-.more .mlang{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border-top:1px solid var(--ln);margin-top:4px;color:var(--mut);font-size:14px;font-weight:600}
+.more .mth{border-top:0;margin-top:0}.more .mlang{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border-top:1px solid var(--ln);margin-top:4px;color:var(--mut);font-size:14px;font-weight:600}
 /* bottom bar on phones */
 .bnav{display:none}
 @media(max-width:600px){
@@ -233,7 +237,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--ln);border-radius:4p
 .tabs a.on{color:var(--ink);border-color:var(--ink)}
 .cats{margin:0 0 14px}.cats a{flex:none}
 #catBody{display:none}#v-cards.catmode #catBody{display:block}
-#v-cards.catmode #cT,#v-cards.catmode .ctl,#v-cards.catmode #filters,#v-cards.catmode #grid,#v-cards.catmode .pg{display:none}
+#v-cards.catmode #cT,#v-cards.catmode .ctl,#v-cards.catmode #filters,#v-cards.catmode #chips,#v-cards.catmode #grid,#v-cards.catmode .pg{display:none}
 #catN{margin:-4px 0 20px;font-size:14px}
 .gh{grid-column:1/-1;margin:10px 0 -8px;font-size:17px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.gh:first-child{margin-top:0}
 .gh button{all:unset;cursor:pointer;font-size:14px;font-weight:600;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
@@ -303,6 +307,23 @@ h3.sec .rate{margin-left:6px}
 #phv .phv{display:grid;gap:10px;justify-items:center;max-width:min(96vw,1100px)}
 #phv img{max-width:100%;max-height:calc(100vh - 110px);max-height:calc(100dvh - 110px);border-radius:10px;object-fit:contain;background:#111}
 #phv .bar{margin:0;justify-content:center;align-items:center}#phv .st{color:#ddd;min-width:4em;text-align:center}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;background:var(--bg);border:1px solid var(--ln);border-radius:14px;box-shadow:0 12px 32px #0002;padding:6px;max-height:min(70vh,520px);overflow-y:auto}
+.sg{display:flex;align-items:center;gap:12px;width:100%;min-height:0;padding:6px 8px;border-radius:10px;background:none;text-align:start;font-weight:400}
+.sg:hover,.sg[aria-selected=true]{background:var(--soft)}
+.sg .sga{width:34px;flex:none}.sg .sga .art{border-radius:4px;animation:none}.sg .sga .fb::before,.sg .sga .fb::after,.sg .sga .fb>*{display:none}
+.sg .sgt{flex:1;min-width:0;display:flex;flex-direction:column}.sg .sgt b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg .sgt small{color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg mark{background:none;color:inherit;text-decoration:underline;text-decoration-color:var(--gc);text-decoration-thickness:2px;text-underline-offset:3px}
+.sg .sgp{font-size:14px;font-variant-numeric:tabular-nums;color:var(--mut)}.sg .sgp .from{color:var(--ok)}
+.sg.all{justify-content:center;font-weight:600;min-height:40px;margin-top:2px;border-top:1px solid var(--ln);border-radius:0 0 10px 10px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-8px 0 20px;padding:2px 1px}.chips::-webkit-scrollbar{display:none}
+.chips:empty{display:none}
+.chips button{min-height:34px;padding:0 13px;border-radius:99px;background:var(--soft);font-size:14px;font-weight:600;white-space:nowrap;flex:none}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips i{width:1px;background:var(--ln);flex:none;margin:6px 2px}
+.th3{display:inline-flex;background:var(--soft);border-radius:8px;padding:2px}
+.th3 button{min-height:28px;padding:0 8px;font-size:13px;background:none;border-radius:6px;color:var(--mut)}
+.th3 button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px #0002}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -311,17 +332,18 @@ h3.sec .rate{margin-left:6px}
 <a class="logo" href="#cards" aria-label="Binderhub"><i></i><span>Binderhub</span></a>
 <div id="games" class="seg" role="group" aria-label="Card game"></div>
 <nav id="nav"><a href="#cards">Cards</a><a href="#sell" class="sellb">Sell</a><a href="#stock" class="wide">Stock</a><a href="#orders" class="wide">Orders</a>
-<details class="more" id="more2"><summary>More</summary><div><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><label class="mlang"><span>Language</span><select id="langSel2" class="langsel" aria-label="Language"></select></label></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
+<details class="more" id="more2"><summary>More</summary><div><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><label class="mlang"><span>Language</span><select id="langSel2" class="langsel" aria-label="Language"></select></label><span class="mlang mth"><span>Theme</span><span class="th3" role="group" aria-label="Theme"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">Light</button><button type="button" data-th="dark">Dark</button></span></span></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
 </div></header>
 <main>
 <section id="v-cards">
 <div class="hero hide" id="hero"><div><h2>Buy and sell trading cards across Europe</h2><div class="bar" style="margin-top:16px"><a class="btn pri" href="#sell">Start selling</a><a class="btn" href="#cards/popular" id="heroGo">Browse cards</a></div></div>
 <div class="fan" aria-hidden="true"><i style="--c:#8b3fd1;transform:rotate(-16deg)"></i><i style="--c:#c99700;transform:rotate(-5deg)"></i><i style="--c:#d9480f;transform:rotate(6deg)"></i><i style="--c:#1d5fd8;transform:rotate(17deg)"></i></div>
 <button class="x" id="heroX" aria-label="Hide this introduction">×</button></div>
-<div class="search"><input type="search" id="cq" placeholder="Search any card or number" aria-label="Search cards"></div>
+<div class="search"><input type="search" id="cq" placeholder="Search any card or number" aria-label="Search cards" role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false" autocomplete="off"><div class="sugg hide" id="sugg" role="listbox" aria-label="Suggestions"></div></div>
 <nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards/popular" data-cat="popular">Most popular</a><a href="#cards/rising" data-cat="rising">Rising this week</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/upcoming" data-cat="upcoming">Upcoming</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/listed" data-cat="listed">Just listed</a><a href="#cards/all" data-cat="">Full Cardlist</a></nav>
 <h1 id="cT">Loading…</h1>
-<div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="deckBtn" class="hide">Decks</button><button id="stapleBtn" class="hide" aria-pressed="false">Staples</button><button id="fBtn">Filter</button><button id="clrBtn" class="hide">Clear</button></div>
+<div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="deckBtn" class="hide">Decks</button><button id="stapleBtn" class="hide" aria-pressed="false">Staples</button><button id="fBtn">Sort and more</button><button id="clrBtn" class="hide">Clear</button></div>
+<div class="chips" id="chips" role="group" aria-label="Quick filters"></div>
 <div class="bar hide" id="filters">
 <select id="cRar" aria-label="Rarity"></select>
 <select id="cVar" aria-label="Version"></select>
@@ -723,7 +745,7 @@ function openGame(){
       renderGrid();
     });
   }
-  loadGame(g).then(d=>{if(g!==G)return;$('#loading').classList.add('hide');
+  loadGame(g).then(d=>{if(g!==G)return;$('#loading').classList.add('hide');PB='';FO=false;
     $('#cRar').innerHTML='<option value="">Any rarity</option>'+d.rar.map(r=>`<option>${esc(r)}</option>`).join('');
     $('#cVar').innerHTML='<option value="">All versions</option><option value="*">Alt arts and special versions</option><option value="-">Regular versions only</option>'+d.vars.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
     const keep=shown;runQuery();if(keep>shown){shown=keep;renderGrid()}renderStock();renderRule();
@@ -767,12 +789,21 @@ $('#dlist').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if
 $('#deckClose').onclick=()=>$('#deckDlg').classList.add('hide');
 $('#deckDlg').addEventListener('click',e=>{if(e.target.id==='deckDlg')$('#deckDlg').classList.add('hide')});
 $('#stapleBtn').onclick=()=>{STAPLE=!STAPLE;shown=PAGE;runQuery();scrollTo({top:0})};
-$('#clrBtn').onclick=()=>{DECK=null;STAPLE=false;shown=PAGE;runQuery()};
+$('#clrBtn').onclick=()=>{DECK=null;STAPLE=false;PB='';FO=false;$('#cRar').value='';shown=PAGE;runQuery()};
+let RCH=[],PB='',FO=false,FOWAIT=false,foRun=0;
+const PBANDS={u1:[0,1],b1:[1,10],b10:[10,50],b50:[50,1e9]},PBL={u1:'Under €1',b1:'€1–10',b10:'€10–50',b50:'€50+'};
+function paintChips(d){const box=$('#chips');if(!box)return;const rar=$('#cRar').value,on=x=>`aria-pressed="${x?'true':'false'}"`;
+  box.innerHTML=`<button type="button" data-fo ${on(FO)}>${FOWAIT?'…':'With offers'}</button>`
+    +(d.currency?'<i></i>'+Object.keys(PBANDS).map(k=>`<button type="button" data-pb="${k}" ${on(PB===k)}>${PBL[k]}</button>`).join(''):'')
+    +(RCH.length>1||rar?'<i></i>'+RCH.map(r=>{const a=rarBadge(d.key,r).replace(/<[^>]+>/g,'')||r;return `<button type="button" data-rc="${esc(r)}" title="${esc(r)}" translate="no" ${on(rar===r)}>${esc(a)}</button>`}).join(''):'')}
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-fo'))FO=!FO;else if(b.dataset.pb)PB=PB===b.dataset.pb?'':b.dataset.pb;else if(b.dataset.rc!=null){const r=$('#cRar');r.value=r.value===b.dataset.rc?'':b.dataset.rc}
+  shown=PAGE;runQuery()});
 function runQuery(){
   const d=CAT[G];if(!d){if(cq.value.trim()){$('#cN').textContent=`Loading all ${GN[G][1]} cards for search… ${LP[G]||0}%`;loadGame(G)}return}view=d;
   const q=cq.value.trim().toLowerCase(),rar=$('#cRar').value,vr=$('#cVar').value,so=$('#cSort').value;
   let idx=[];
-  const okF=c=>(!rar||c[3]===rar)&&(!vr||(vr==='*'?c[4]:vr==='-'?!c[4]:c[4].split(' · ').includes(vr)))
+  const okF=c=>(!vr||(vr==='*'?c[4]:vr==='-'?!c[4]:c[4].split(' · ').includes(vr)))
     &&(DECK==null||(d.nameTags&&d.nameTags[c[8]].includes(DECK)))&&(!STAPLE||d.stapleSet.has(c[8]));
   const narrow=DECK!=null||STAPLE,today=localDate();
   if(q){ensureIdx(d);const tk=q.split(/\s+/);for(let i=0;i<d.cards.length;i++){const h=d.hay[i];if(tk.every(x=>h.includes(x))&&okF(d.cards[i]))idx.push(i)}}
@@ -789,6 +820,17 @@ function runQuery(){
   else if(so==='lo')idx.sort((a,b)=>(C[a][6]??1e9)-(C[b][6]??1e9));
   else if(so==='new'||q){const nm=q;const rank=i=>{const n=C[i][0].toLowerCase();return n===nm?0:n.startsWith(nm)?1:2};idx.sort((a,b)=>(so==='new'?0:rank(a)-rank(b))||date(b).localeCompare(date(a))||nnum(C[a][2])-nnum(C[b][2]))}
   else idx.sort((a,b)=>nnum(C[a][2])-nnum(C[b][2])||C[a][2].localeCompare(C[b][2])||a-b);
+  /* quick filters: rarity chips come from what is in the list; price band and "with offers" narrow it */
+  const rc=new Map();idx.forEach(i=>{const r=C[i][3];if(r)rc.set(r,(rc.get(r)||0)+1)});
+  RCH=[...rc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0]).sort((a,b)=>d.rar.indexOf(a)-d.rar.indexOf(b));
+  if(rar&&!RCH.includes(rar))RCH.push(rar);
+  if(rar)idx=idx.filter(i=>C[i][3]===rar);
+  if(PB&&d.currency){const [a,b]=PBANDS[PB];idx=idx.filter(i=>{const v=refEUR(d,C[i][6]);return v!=null&&v>=a&&v<b})}
+  FOWAIT=false;
+  if(FO){const kOf=i=>d.lk?d.lk[i]:ck(d,i),miss=[...new Set(idx.slice(0,3000).map(kOf).filter(k=>offerOf(G,k)===undefined))];
+    if(miss.length){FOWAIT=true;const g=G,run=++foRun;(async()=>{const m=OFF[g]||(OFF[g]=new Map());for(let a=0;a<miss.length;a+=300){const ks=miss.slice(a,a+300);let r;try{r=await BH.offerSummary(g,ks)}catch(e){r={}}const t=Date.now();ks.forEach(k=>m.set(k,{v:r[k]||null,t}))}if(run===foRun&&g===G&&FO)runQuery()})()}
+    idx=idx.filter(i=>{const o=offerOf(G,kOf(i));return o})}
+  paintChips(d);
   results=idx;
   const s=d.sets[d.cur];
   const nl=[DECK!=null?d.tags[DECK]:'',STAPLE?d.stapleLabel:''].filter(Boolean).join(' · ');
@@ -839,7 +881,40 @@ function renderGrid(append){
   $('#more').classList.toggle('hide',shown>=results.length);
 }
 const moreIO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&shown<results.length){shown+=PAGE;renderGrid(true)}},{rootMargin:'800px'});moreIO.observe($('#more'));
-let qt;cq.addEventListener('input',()=>{if(CATG)location.hash='cards/all';clearTimeout(qt);qt=setTimeout(()=>{shown=PAGE;renderSets();runQuery()},120)});
+/* search suggestions: the best printing of up to 8 matching cards, opened straight from the list */
+let SG=[],SGi=-1,sgT;
+function sgPick(d,q){ensureIdx(d);const nm=q.toLowerCase(),tk=nm.split(/\s+/),best=new Map(),today=localDate();
+  const art=i=>{const sp=d.spr&&d.spr.sets[d.cards[i][1]];return sp&&!sp.m.has(d.rk[i])||(imgOK===true&&d.cards[i][5])?'1':'0'};
+  const sc=i=>{const c=d.cards[i],dt=d.sets[c[1]][2]||'';return art(i)+(c[4]?'0':'1')+(dt&&dt>today?'0':'1')+dt};
+  for(let i=0;i<d.cards.length;i++){if(!tk.every(x=>d.hay[i].includes(x)))continue;const n=d.cards[i][8],b=best.get(n);if(b==null||sc(i)>sc(b))best.set(n,i)}
+  const rank=i=>{const n=d.cards[i][0].toLowerCase();return n===nm?0:n.startsWith(nm)?1:n.split(/[\s,'-]+/).some(w=>w.startsWith(tk[0]))?2:3};
+  return [...best.values()].sort((a,b)=>rank(a)-rank(b)||(d.cards[b][6]??-1)-(d.cards[a][6]??-1)||d.cards[a][0].localeCompare(d.cards[b][0])).slice(0,8)}
+function hideSugg(){$('#sugg').classList.add('hide');cq.setAttribute('aria-expanded','false');cq.removeAttribute('aria-activedescendant');SGi=-1}
+function paintSugg(){const d=CAT[G],q=cq.value.trim();if(!d||q.length<2||document.activeElement!==cq){hideSugg();return}
+  SG=sgPick(d,q);SGi=-1;const box=$('#sugg');if(!SG.length){hideSugg();return}
+  const hl=n=>{const k=n.toLowerCase().indexOf(q.toLowerCase());return k<0?esc(n):esc(n.slice(0,k))+'<mark>'+esc(n.slice(k,k+q.length))+'</mark>'+esc(n.slice(k+q.length))};
+  box.innerHTML=SG.map((i,j)=>{const c=d.cards[i],o=offerOf(G,d.lk?d.lk[i]:ck(d,i)),ref=d.currency?refEUR(d,c[6]):null;
+    return `<button type="button" role="option" id="sg${j}" class="sg" data-sg="${j}"><span class="sga">${artHTML(d,i)}</span><span class="sgt"><b translate="no">${hl(c[0])}</b><small><span translate="no">${esc(d.sets[c[1]][1])}</span> · ${esc(c[2])}</small></span><span class="sgp">${o?`<b class="from">${fmt(o.min,'EUR')}</b>`:ref!=null?fmt(ref,'EUR'):''}</span></button>`}).join('')
+    +`<button type="button" class="sg all" data-sgall>See all results</button>`;
+  box.classList.remove('hide');cq.setAttribute('aria-expanded','true')}
+function moveSugg(k){const n=SG.length;if(!n)return;SGi=SGi<0?(k>0?0:n-1):(SGi+k+n)%n;
+  $$('#sugg .sg[data-sg]').forEach((b,j)=>b.setAttribute('aria-selected',j===SGi));const b=$('#sg'+SGi);cq.setAttribute('aria-activedescendant','sg'+SGi);if(b)b.scrollIntoView({block:'nearest'})}
+cq.addEventListener('keydown',e=>{const open=!$('#sugg').classList.contains('hide');
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(!open)paintSugg();e.preventDefault();moveSugg(e.key==='ArrowDown'?1:-1)}
+  else if(e.key==='Enter'){if(open&&SGi>=0){e.preventDefault();const i=SG[SGi];hideSugg();openCard(G,i)}else hideSugg()}
+  else if(e.key==='Escape'&&open){e.preventDefault();e.stopPropagation();hideSugg()}});
+cq.addEventListener('focus',()=>{if(cq.value.trim().length>1)paintSugg()});cq.addEventListener('click',()=>{if($('#sugg').classList.contains('hide')&&cq.value.trim().length>1)paintSugg()});
+cq.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==cq)hideSugg()},150));
+$('#sugg').addEventListener('pointerdown',e=>e.preventDefault());
+$('#sugg').addEventListener('click',e=>{const b=e.target.closest('.sg');if(!b)return;hideSugg();
+  if(b.hasAttribute('data-sgall')){cq.blur();location.hash='cards/all';$('#grid').scrollIntoView({block:'start'});return}openCard(G,SG[+b.dataset.sg])});
+/* theme: follow the device, or always light, or always dark */
+function paintTheme(){const t=document.documentElement.dataset.theme||'auto';$$('[data-th]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===t))}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(!b)return;const t=b.dataset.th;
+  if(t==='auto'){delete document.documentElement.dataset.theme;try{localStorage.removeItem('bh-theme')}catch(x){}}else{document.documentElement.dataset.theme=t;try{localStorage.setItem('bh-theme',t)}catch(x){}}
+  paintTheme();if(dc)drawChart()});
+paintTheme();
+let qt;cq.addEventListener('input',()=>{clearTimeout(sgT);sgT=setTimeout(paintSugg,60);if(CATG)location.hash='cards/all';clearTimeout(qt);qt=setTimeout(()=>{shown=PAGE;renderSets();runQuery()},120)});
 ['#cRar','#cVar','#cSort'].forEach(s=>$(s).addEventListener('input',()=>{shown=PAGE;runQuery()}));
 $('#more').onclick=()=>{shown+=PAGE;renderGrid(true)};
 $('#grid').addEventListener('click',e=>{const b=e.target.closest('.tile');if(!b)return;const g=G,i=+b.dataset.i;if(CAT[g])openCard(g,i);else{b.style.opacity=.5;loadGame(g).then(()=>{b.style.opacity='';if(g===G)openCard(g,i)})}});
@@ -1951,6 +2026,7 @@ addEventListener('hashchange',route);
 addEventListener('storage',e=>{if(e.key==='bh-cart'){try{CART=JSON.parse(e.newValue)||[]}catch(x){CART=[]}paintCartN();if(curView()==='cart')renderCart()}});
 document.addEventListener('keydown',e=>{
   if(PV&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){stepViewer(e.key==='ArrowLeft'?-1:1);return}
+  if(e.key==='Escape'&&$('#more2').open){$('#more2').open=false;$('#more2 summary').focus();return}
   if(e.key==='Escape'&&PV){closeViewer();return}if(e.key==='Escape'&&PE){closeEditor();return}
   if(e.key==='Escape'){if(!$('#notes').classList.contains('hide')){closeNotes();$('#bell').focus();return}if(!$('#rateDlg').classList.contains('hide')){closeRate();return}if(!sellerDlg.classList.contains('hide')){closeSeller();return}if(!$('#authDlg').classList.contains('hide')){closeAuth();return}if(!$('#deckDlg').classList.contains('hide')){$('#deckDlg').classList.add('hide');return}if(dc){closeCard();return}$('#setsDlg').classList.add('hide')}
   const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
