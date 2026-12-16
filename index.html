@@ -299,7 +299,6 @@ h3.sec .rate{margin-left:6px}
 <div class="grid" id="grid"></div>
 <div class="pg"><span id="cInfo"></span><button id="more">Show more</button></div>
 <div id="catBody"><h1 id="catT"></h1><p class="st" id="catN"></p><div class="grid" id="catGrid"></div><p class="note" id="catNote"></p></div>
-<p class="note" id="srcNote" style="margin-top:32px"></p>
 </section>
 
 <section id="v-stock" class="hide">
@@ -675,7 +674,7 @@ const numSort=(a,b)=>{const x=/(\d+)/.exec(a[2]),y=/(\d+)/.exec(b[2]);return (x?
 function openGame(){
   const g=G;
   if(!CAT[g]){
-    $('#grid').innerHTML='';$('#cT').textContent=GN[g][1];$('#cN').textContent='';$('#srcNote').textContent='';
+    $('#grid').innerHTML='';$('#cT').textContent=GN[g][1];$('#cN').textContent='';
     Promise.all([getFirst(g),getSpr(g)]).then(([fs,sp])=>{
       if(g!==G||CAT[g]||!fs){if(!fs&&!CAT[g])$('#loading').classList.remove('hide');return}
       const lite={key:g,built:fs.built,currency:fs.currency,sets:[],cards:{},rk:{}};lite.sets[fs.set]=fs.info;
@@ -691,7 +690,6 @@ function openGame(){
   loadGame(g).then(d=>{if(g!==G)return;$('#loading').classList.add('hide');
     $('#cRar').innerHTML='<option value="">Any rarity</option>'+d.rar.map(r=>`<option>${esc(r)}</option>`).join('');
     $('#cVar').innerHTML='<option value="">All versions</option><option value="*">Alt arts and special versions</option><option value="-">Regular versions only</option>'+d.vars.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
-    $('#srcNote').innerHTML=`${d.cards.length.toLocaleString('en-GB')} printings in ${d.sets.length.toLocaleString('en-GB')} sets. Card data from <a href="${esc(d.sourceUrl)}">${esc(d.source)}</a>, updated ${esc(d.built)}. Prices: ${esc(d.priceNote)}.`;
     const keep=shown;runQuery();if(keep>shown){shown=keep;renderGrid()}renderStock();renderRule();
   }).catch(err=>{$('#loading').classList.remove('hide');$('#loadT').textContent='Could not load the catalogue ('+err.message+'). Check your connection and pick the game again.'});
 }
