@@ -46,6 +46,8 @@ create table if not exists public.listings (
   updated_at timestamptz not null default now()
 );
 create index if not exists listings_card on public.listings (game, card_key) where status = 'active' and quantity > 0;
+-- the seller may refuse price offers on a listing (see "Price offers" at the end)
+alter table public.listings add column if not exists accepts_offers boolean not null default true;
 create index if not exists listings_seller on public.listings (seller_id);
 
 -- ---------- wishlist: private to each account ----------
@@ -696,6 +698,9 @@ begin
   select * into pay from public.payments where stripe_session = p_session for update;
   if not found or pay.status <> 'open' then return 0; end if;
   update public.payments set status = 'expired' where id = pay.id;
+  -- an accepted price offer used in this checkout can be used again
+  update public.offers b set status = 'accepted'
+    from public.orders o where o.payment_id = pay.id and o.status = 'awaiting_payment' and b.id = o.offer_id and b.status = 'used';
   update public.listings l set quantity = l.quantity + o.quantity
     from public.orders o where o.payment_id = pay.id and o.status = 'awaiting_payment' and l.id = o.listing_id;
   update public.orders set status = 'cancelled' where payment_id = pay.id and status = 'awaiting_payment';
@@ -923,6 +928,25 @@ returns jsonb language sql stable security definer set search_path = public as $
   from public.profiles p where p.id = p_seller;
 $$;
 
+-- price offers (the table; its rules are under "Price offers" at the end)
+create table if not exists public.offers (
+  id bigint generated always as identity primary key,
+  listing_id bigint not null references public.listings (id) on delete cascade,
+  buyer_id uuid not null references public.profiles (id) on delete cascade,
+  seller_id uuid not null references public.profiles (id) on delete cascade,
+  game text not null,
+  card_key text not null,
+  card_name text not null,
+  quantity int not null check (quantity between 1 and 9999),
+  price numeric(10, 2) not null check (price >= 0.02 and price <= 100000),
+  asking numeric(10, 2) not null,
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'declined', 'withdrawn', 'used')),
+  created_at timestamptz not null default now(),
+  decided_at timestamptz,
+  expires_at timestamptz not null default now() + interval '3 days'
+);
+alter table public.orders add column if not exists offer_id bigint references public.offers (id) on delete set null;
+
 -- take the cards and open one order per listing, grouped per seller, with that seller's postage on the group's first order.
 -- p_status is 'placed' (pay the seller directly) or 'awaiting_payment' (card checkout, p_payment is the payment).
 create or replace function public._reserve(p_user uuid, p_items jsonb, p_status text, p_fee_percent numeric, p_payment bigint)
@@ -942,6 +966,8 @@ declare
   amount numeric := 0;
   postage numeric := 0;
   d jsonb;
+  unit numeric;
+  bid public.offers;
 begin
   if p_user is null then raise exception 'Sign in first' using errcode = 'BH401'; end if;
   if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 100 then
@@ -968,6 +994,17 @@ begin
     if p_status = 'awaiting_payment' and not (select payouts_enabled from public.profiles where id = l.seller_id) then
       raise exception 'The seller of % has not set up payouts yet', l.card_name using errcode = 'BH409';
     end if;
+    -- an accepted price offer: its price, for exactly its quantity, once
+    unit := l.price; bid := null;
+    if jsonb_typeof(it -> 'offer_id') = 'number' then
+      select * into bid from public.offers where id = (it ->> 'offer_id')::bigint for update;
+      if not found or bid.buyer_id <> p_user or bid.listing_id <> l.id or bid.status <> 'accepted' or bid.expires_at < now() then
+        raise exception 'Your accepted offer for % has expired or was used', l.card_name using errcode = 'BH409';
+      end if;
+      if q <> bid.quantity then raise exception 'Your offer for % is for % cards', l.card_name, bid.quantity using errcode = 'BH422'; end if;
+      unit := bid.price;
+      update public.offers set status = 'used', decided_at = coalesce(decided_at, now()) where id = bid.id;
+    end if;
     grp := (groups ->> l.seller_id::text)::uuid;
     if grp is null then
       grp := gen_random_uuid();
@@ -975,10 +1012,10 @@ begin
     end if;
     update public.listings set quantity = quantity - q where id = l.id;
     insert into public.orders (buyer_id, seller_id, listing_id, game, card_key, card_name, set_code, set_name, number, version,
-      condition, language, foil, unit_price, quantity, total, status, payment_id, fee, ship_group, ship_to)
+      condition, language, foil, unit_price, quantity, total, status, payment_id, fee, ship_group, ship_to, offer_id)
     values (p_user, l.seller_id, l.id, l.game, l.card_key, l.card_name, l.set_code, l.set_name, l.number, l.version,
-      l.condition, l.language, l.foil, l.price, q, l.price * q, p_status, p_payment,
-      round(l.price * q * greatest(coalesce(p_fee_percent, 0), 0) / 100, 2), grp, dest)
+      l.condition, l.language, l.foil, unit, q, unit * q, p_status, p_payment,
+      round(unit * q * greatest(coalesce(p_fee_percent, 0), 0) / 100, 2), grp, dest, bid.id)
     returning * into o;
     ids := ids || to_jsonb(o.id);
     amount := amount + o.total;
@@ -1058,10 +1095,11 @@ grant execute on function public.popular_cards(text, int, int) to anon, authenti
 
 -- ---------- offers on card tiles: cheapest price and number of offers per printing ----------
 -- Active listings are public already (row level security above), so this runs as the caller.
+drop function if exists public.offer_summary(text, text[]);
 create or replace function public.offer_summary(p_game text, p_keys text[])
-returns table (card_key text, min_price numeric, offers int, copies int)
+returns table (card_key text, min_price numeric, offers int, copies int, offerable int)
 language sql stable set search_path = public as $$
-  select l.card_key, min(l.price), count(*)::int, sum(l.quantity)::int
+  select l.card_key, min(l.price), count(*)::int, sum(l.quantity)::int, count(*) filter (where l.accepts_offers)::int
   from public.listings l
   where l.game = p_game and l.card_key = any (p_keys[1:300]) and l.status = 'active' and l.quantity > 0
   group by l.card_key;
@@ -1185,7 +1223,8 @@ begin
   where n.emailed_at is null and (n.created_at < now() - interval '1 day' or not exists (
     select 1 from auth.users u left join public.notify_prefs p on p.user_id = u.id
     where u.id = n.user_id and u.email is not null and u.email <> ''
-      and case n.kind when 'wish' then coalesce(p.email_alerts, true) when 'order' then coalesce(p.email_orders, true) else false end));
+      and case n.kind when 'wish' then coalesce(p.email_alerts, true) when 'order' then coalesce(p.email_orders, true)
+                      when 'message' then coalesce(p.email_orders, true) when 'offer' then coalesce(p.email_orders, true) else false end));
   return query
   with picked as (
     select n.id from public.notifications n where n.emailed_at is null
@@ -1239,6 +1278,159 @@ begin
 exception when insufficient_privilege then
   raise warning 'Listing photos: could not set up the storage bucket here. Make it in Storage: a public bucket "listing-photos" whose authenticated users may insert, select and delete in the folder named after their own id.';
 end $$;
+
+-- =====================================================================
+-- Messages: the buyer and the seller of an order write to each other.
+-- One conversation per parcel: the site uses the first order of the ship group.
+-- =====================================================================
+create table if not exists public.messages (
+  id bigint generated always as identity primary key,
+  order_id bigint not null references public.orders (id) on delete cascade,
+  sender_id uuid not null references public.profiles (id) on delete cascade,
+  body text not null check (length(body) between 1 and 1000),
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index if not exists messages_order on public.messages (order_id, id);
+create index if not exists messages_unread on public.messages (order_id) where read_at is null;
+alter table public.messages enable row level security;
+drop policy if exists "order parties read messages" on public.messages;
+create policy "order parties read messages" on public.messages for select to authenticated
+  using (exists (select 1 from public.orders o where o.id = order_id and auth.uid() in (o.buyer_id, o.seller_id)));
+revoke all on public.messages from anon;
+revoke insert, update, delete on public.messages from authenticated;
+
+create or replace function public.send_message(p_order bigint, p_body text)
+returns public.messages language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  txt text := btrim(coalesce(p_body, ''));
+  o public.orders;
+  m public.messages;
+  who uuid;
+  nm text;
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  if txt = '' then raise exception 'Write a message first'; end if;
+  if length(txt) > 1000 then raise exception 'Keep a message under 1,000 characters'; end if;
+  select * into o from public.orders where id = p_order;
+  if not found or me not in (o.buyer_id, o.seller_id) then raise exception 'Order not found'; end if;
+  if o.status = 'awaiting_payment' then raise exception 'Messages open once the order is paid'; end if;
+  if (select count(*) from public.messages where sender_id = me and created_at > now() - interval '1 hour') >= 60 then
+    raise exception 'Too many messages. Wait a while and try again';
+  end if;
+  insert into public.messages (order_id, sender_id, body) values (p_order, me, txt) returning * into m;
+  who := case when me = o.buyer_id then o.seller_id else o.buyer_id end;
+  select username into nm from public.profiles where id = me;
+  -- one unread notification per conversation is enough
+  if not exists (select 1 from public.notifications where user_id = who and kind = 'message' and ref = p_order and read_at is null) then
+    insert into public.notifications (user_id, kind, ref, title, body, link)
+    values (who, 'message', p_order, 'Message from ' || nm, left(txt, 140), 'msg/' || p_order);
+  end if;
+  return m;
+end $$;
+create or replace function public.read_messages(p_order bigint) returns void
+language sql security definer set search_path = public as $$
+  update public.messages m set read_at = now()
+  from public.orders o
+  where m.order_id = p_order and o.id = m.order_id and m.read_at is null and m.sender_id <> auth.uid()
+    and auth.uid() in (o.buyer_id, o.seller_id);
+$$;
+revoke all on function public.send_message(bigint, text) from public, anon;
+grant execute on function public.send_message(bigint, text) to authenticated;
+revoke all on function public.read_messages(bigint) from public, anon;
+grant execute on function public.read_messages(bigint) to authenticated;
+
+-- =====================================================================
+-- Price offers: a buyer offers less than the asking price; the seller accepts or declines.
+-- A pending offer lasts 3 days. An accepted one can be bought at its price within 48 hours (see _reserve).
+-- Sellers can refuse offers per listing (listings.accepts_offers).
+-- =====================================================================
+create index if not exists offers_buyer on public.offers (buyer_id, created_at desc);
+create index if not exists offers_seller on public.offers (seller_id, created_at desc);
+create index if not exists offers_listing on public.offers (listing_id);
+alter table public.offers enable row level security;
+drop policy if exists "offer parties read offers" on public.offers;
+create policy "offer parties read offers" on public.offers for select to authenticated
+  using (auth.uid() in (buyer_id, seller_id));
+revoke all on public.offers from anon;
+revoke insert, update, delete on public.offers from authenticated;
+
+create or replace function public.make_offer(p_listing bigint, p_qty int, p_price numeric)
+returns public.offers language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  l public.listings;
+  b public.offers;
+  pr numeric := round(p_price, 2);
+  nm text;
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  select * into l from public.listings where id = p_listing;
+  if not found or l.status <> 'active' or l.quantity < 1 then raise exception 'This listing is no longer for sale'; end if;
+  if not l.accepts_offers then raise exception 'This seller does not take offers on this listing'; end if;
+  if l.seller_id = me then raise exception 'That is your own listing'; end if;
+  if p_qty is null or p_qty < 1 or p_qty > l.quantity then raise exception 'Choose 1 to % cards', l.quantity; end if;
+  if pr is null or pr < 0.02 then raise exception 'Offer at least €0.02 a card'; end if;
+  if pr >= l.price then raise exception 'Offer less than the asking price, or buy it now'; end if;
+  if (select count(*) from public.offers where buyer_id = me and status = 'pending' and expires_at > now()) >= 30 then
+    raise exception 'You have 30 open offers. Wait for answers first';
+  end if;
+  -- a new offer replaces your open one on the same listing (and its unread, unsent alert)
+  delete from public.notifications where kind = 'offer' and read_at is null and emailed_at is null
+    and ref in (select id from public.offers where buyer_id = me and listing_id = l.id and status = 'pending');
+  update public.offers set status = 'withdrawn', decided_at = now()
+    where buyer_id = me and listing_id = l.id and status = 'pending';
+  insert into public.offers (listing_id, buyer_id, seller_id, game, card_key, card_name, quantity, price, asking)
+  values (l.id, me, l.seller_id, l.game, l.card_key, l.card_name, p_qty, pr, l.price) returning * into b;
+  select username into nm from public.profiles where id = me;
+  insert into public.notifications (user_id, kind, ref, title, body, link)
+  values (l.seller_id, 'offer', b.id, 'Offer: ' || p_qty || '× ' || l.card_name,
+          format('€%s each · asking €%s · %s', to_char(pr, 'FM999990.00'), to_char(l.price, 'FM999990.00'), nm), 'account/offers');
+  return b;
+end $$;
+
+create or replace function public.answer_offer(p_offer bigint, p_accept boolean)
+returns public.offers language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  b public.offers;
+  l public.listings;
+begin
+  select * into b from public.offers where id = p_offer for update;
+  if not found or b.seller_id is distinct from me then raise exception 'Offer not found'; end if;
+  if b.status <> 'pending' then raise exception 'This offer was already answered or withdrawn'; end if;
+  if b.expires_at < now() then raise exception 'This offer has expired'; end if;
+  if p_accept then
+    select * into l from public.listings where id = b.listing_id;
+    if not found or l.status <> 'active' or l.quantity < b.quantity then
+      raise exception 'You no longer have % of this card for sale', b.quantity;
+    end if;
+    update public.offers set status = 'accepted', decided_at = now(), expires_at = now() + interval '48 hours'
+      where id = b.id returning * into b;
+    insert into public.notifications (user_id, kind, ref, title, body, link)
+    values (b.buyer_id, 'offer', b.id, 'Offer accepted: ' || b.quantity || '× ' || b.card_name,
+            format('€%s each · buy within 48 hours', to_char(b.price, 'FM999990.00')), 'account/offers');
+  else
+    update public.offers set status = 'declined', decided_at = now() where id = b.id returning * into b;
+    insert into public.notifications (user_id, kind, ref, title, body, link)
+    values (b.buyer_id, 'offer', b.id, 'Offer declined: ' || b.quantity || '× ' || b.card_name,
+            format('€%s each', to_char(b.price, 'FM999990.00')), 'account/offers');
+  end if;
+  return b;
+end $$;
+
+create or replace function public.withdraw_offer(p_offer bigint)
+returns void language sql security definer set search_path = public as $$
+  update public.offers set status = 'withdrawn', decided_at = now()
+  where id = p_offer and buyer_id = auth.uid() and status in ('pending', 'accepted');
+$$;
+revoke all on function public.make_offer(bigint, int, numeric) from public, anon;
+grant execute on function public.make_offer(bigint, int, numeric) to authenticated;
+revoke all on function public.answer_offer(bigint, boolean) from public, anon;
+grant execute on function public.answer_offer(bigint, boolean) to authenticated;
+revoke all on function public.withdraw_offer(bigint) from public, anon;
+grant execute on function public.withdraw_offer(bigint) to authenticated;
 
 -- Generated by tools/build_shipping.py from data/shipping.json. Do not edit by hand.
 -- Run in the Supabase SQL editor after schema.sql, and again whenever the presets change.

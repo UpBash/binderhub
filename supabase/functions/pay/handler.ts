@@ -110,7 +110,9 @@ export function makeHandler(sql: Sql, env: Env, fetchFn: typeof fetch = fetch) {
         throw new PayError(422, 'Each item needs a listing_id and a qty');
       }
     }
-    const clean = items.map((it: { listing_id: number; qty: number }) => ({ listing_id: it.listing_id, qty: it.qty }));
+    // offer_id: an accepted price offer, bought at its price (the database checks it)
+    const clean = items.map((it: { listing_id: number; qty: number; offer_id?: number }) =>
+      Number.isInteger(it.offer_id) ? { listing_id: it.listing_id, qty: it.qty, offer_id: it.offer_id } : { listing_id: it.listing_id, qty: it.qty });
     const [{ r }] = await sql`select public.pay_reserve(${uid}::uuid, ${JSON.stringify(clean)}::text::jsonb, ${feePercent}) as r`;
     const res = r as { payment_id: number; amount_cents: number; lines: { name: string; description: string; qty: number; unit_cents: number }[] };
     const expires = Math.floor(Date.now() / 1000) + 30 * 60; // Stripe's shortest checkout lifetime

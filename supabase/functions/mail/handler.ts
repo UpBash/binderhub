@@ -14,36 +14,42 @@ type Lang = typeof LANGS[number];
 // the same words the site uses (i18n/*.json), so an email reads like the bell
 const T: Record<Lang, Record<string, string>> = {
   en: {
+    msg: 'Message from {A}', Offer: 'Offer', 'Offer accepted': 'Offer accepted', 'Offer declined': 'Offer declined', each: '{0} each', asking: 'asking {0}', within: 'buy within 48 hours',
     sale: '{A} is for sale', 'New order': 'New order', 'On its way': 'On its way', Delivered: 'Delivered', Cancelled: 'Cancelled',
     Order: 'Order #{0}', many: '{0} new notifications', hi: 'Hi {A},', open: 'Open',
-    why: 'You get these emails for your wishlist and your orders. Choose which ones in Account → Settings.',
+    why: 'You get these emails for your wishlist, orders, offers and messages. Choose which ones in Account → Settings.',
     settings: 'Email settings',
   },
   de: {
+    msg: 'Nachricht von {A}', Offer: 'Angebot', 'Offer accepted': 'Angebot angenommen', 'Offer declined': 'Angebot abgelehnt', each: '{0} pro Stück', asking: 'verlangt {0}', within: 'innerhalb von 48 Stunden kaufen',
     sale: '{A} ist zu verkaufen', 'New order': 'Neue Bestellung', 'On its way': 'Unterwegs', Delivered: 'Zugestellt', Cancelled: 'Storniert',
     Order: 'Bestellung #{0}', many: '{0} neue Benachrichtigungen', hi: 'Hallo {A},', open: 'Öffnen',
     why: 'Du bekommst diese E-Mails zu deiner Wunschliste und deinen Bestellungen. Welche, wählst du unter Konto → Einstellungen.',
     settings: 'E-Mail-Einstellungen',
   },
   fr: {
+    msg: 'Message de {A}', Offer: 'Offre', 'Offer accepted': 'Offre acceptée', 'Offer declined': 'Offre refusée', each: '{0} l’unité', asking: 'demandé {0}', within: 'à acheter sous 48 heures',
     sale: '{A} est en vente', 'New order': 'Nouvelle commande', 'On its way': 'En route', Delivered: 'Livrée', Cancelled: 'Annulée',
     Order: 'Commande n° {0}', many: '{0} nouvelles notifications', hi: 'Bonjour {A},', open: 'Ouvrir',
     why: 'Vous recevez ces e-mails pour votre liste de souhaits et vos commandes. Choisissez lesquels dans Compte → Paramètres.',
     settings: 'Paramètres e-mail',
   },
   it: {
+    msg: 'Messaggio da {A}', Offer: 'Offerta', 'Offer accepted': 'Offerta accettata', 'Offer declined': 'Offerta rifiutata', each: '{0} l’una', asking: 'richiesti {0}', within: 'acquista entro 48 ore',
     sale: '{A} è in vendita', 'New order': 'Nuovo ordine', 'On its way': 'In viaggio', Delivered: 'Consegnato', Cancelled: 'Annullato',
     Order: 'Ordine n. {0}', many: '{0} nuove notifiche', hi: 'Ciao {A},', open: 'Apri',
     why: 'Ricevi queste e-mail per la tua lista desideri e i tuoi ordini. Scegli quali in Account → Impostazioni.',
     settings: 'Impostazioni e-mail',
   },
   es: {
+    msg: 'Mensaje de {A}', Offer: 'Oferta', 'Offer accepted': 'Oferta aceptada', 'Offer declined': 'Oferta rechazada', each: '{0} cada una', asking: 'pide {0}', within: 'compra en 48 horas',
     sale: '{A} está a la venta', 'New order': 'Nuevo pedido', 'On its way': 'En camino', Delivered: 'Entregado', Cancelled: 'Cancelado',
     Order: 'Pedido n.º {0}', many: '{0} notificaciones nuevas', hi: 'Hola, {A}:', open: 'Abrir',
     why: 'Recibes estos correos por tu lista de deseos y tus pedidos. Elige cuáles en Cuenta → Ajustes.',
     settings: 'Ajustes de correo',
   },
   el: {
+    msg: 'Μήνυμα από {A}', Offer: 'Προσφορά', 'Offer accepted': 'Η προσφορά έγινε δεκτή', 'Offer declined': 'Η προσφορά απορρίφθηκε', each: '{0} το τεμάχιο', asking: 'ζητά {0}', within: 'αγόρασε μέσα σε 48 ώρες',
     sale: 'Το {A} πωλείται', 'New order': 'Νέα παραγγελία', 'On its way': 'Καθ’ οδόν', Delivered: 'Παραδόθηκε', Cancelled: 'Ακυρώθηκε',
     Order: 'Παραγγελία #{0}', many: '{0} νέες ειδοποιήσεις', hi: 'Γεια σου {A},', open: 'Άνοιγμα',
     why: 'Λαμβάνεις αυτά τα email για τη λίστα επιθυμιών και τις παραγγελίες σου. Διάλεξε ποια στο Λογαριασμός → Ρυθμίσεις.',
@@ -65,6 +71,14 @@ export function line(it: Item, lang: Lang, site: string): { title: string; body:
     const m = /^(New order|On its way|Delivered|Cancelled): (.*)$/.exec(title);
     if (m) title = t[m[1]] + ': ' + m[2];
     body = body.replace(/^Order #(\d+)/, (_, n) => fill(t.Order, { 0: n }));
+  } else if (it.kind === 'message') {
+    const m = /^Message from (.*)$/.exec(title);
+    if (m) title = fill(t.msg, { A: m[1] });
+  } else if (it.kind === 'offer') {
+    const m = /^(Offer accepted|Offer declined|Offer): (.*)$/.exec(title);
+    if (m) title = t[m[1]] + ': ' + m[2];
+    body = body.replace(/^(€[\d.,]+) each/, (_, p) => fill(t.each, { 0: p })).replace(/asking (€[\d.,]+)/, (_, p) => fill(t.asking, { 0: p }))
+      .replace('buy within 48 hours', t.within);
   }
   const l = it.link || '';
   const url = l.startsWith('card:')

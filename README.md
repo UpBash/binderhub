@@ -261,6 +261,14 @@ folder. Removing a listing deletes its photos. Nothing else to set up.
 - **Big picture:** tap the card art in a card's window for a full-screen picture (Scryfall `large`, Pokémon `_hires`, YGOPRODeck full size), falling back to the normal one. Tap the picture to zoom; move the pointer or finger to pan. Listing photos use the same viewer.
 - **Printings strip:** above the printings table, up to 40 printings as small pictures with rarity, number and trend; the open one is outlined.
 
+## Messages, price offers, Sell several
+
+Needs the database update (`binderhub_setup.sql`): tables `messages` and `offers`, column `listings.accepts_offers`.
+
+- **Messages:** buyer and seller can write to each other inside an order once it is paid (Message button on Account → Purchases and on the Orders board). Only the two people in the order can read it. Up to 1,000 characters a message, 60 an hour. The other person gets a notification (and an email, if order emails are on). A link `#msg/<order>` opens the thread.
+- **Price offers:** on any listing that accepts offers, “Make offer” sends a price below the asking price for 1 or more cards. The seller answers in Account → Offers (Accept / Decline); offers expire after 3 days. An accepted offer must be bought within 48 hours: “Add to cart” puts it in the cart at the offer price, and checkout checks it on the server. Sellers turn offers off per listing (“Accept offers” when listing, or the Offers column in Account → Listings). The “Accepts offers” chip filters cards, the card window and shop pages to listings that take offers.
+- **Sell several:** “Sell several” above the card grid lets a signed-in seller tick up to 500 cards, choose condition, language, quantity, foil and offers, and price them at the trend ± a percentage (with a lowest price) or at one fixed price. One confirm lists them all.
+
 ## Payments (Stripe Connect)
 
 Buyers pay by card at checkout. Binderhub holds the money until the buyer presses “I received it” (or 14 days after

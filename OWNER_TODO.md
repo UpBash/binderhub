@@ -10,7 +10,9 @@
 
 - [ ] **Ενημέρωση βάσης.** Supabase → SQL Editor → New query → επικόλληση όλου του `binderhub_setup.sql` → Run.
       Τρέχει ξανά χωρίς πρόβλημα όσες φορές χρειαστεί. Φτιάχνει: πίνακα διαχειριστών, φωτογραφίες αγγελιών
-      (bucket `listing-photos`), ρυθμίσεις email.
+      (bucket `listing-photos`), ρυθμίσεις email, μηνύματα παραγγελιών και προσφορές τιμής.
+      **Ξανατρέξ' το τώρα:** χωρίς αυτό τα κουμπιά «Μήνυμα» και «Κάνε προσφορά» στο σάιτ βγάζουν σφάλμα.
+      Αν έχεις ήδη στήσει τις functions `mail` και `pay`, κάνε τους ξανά deploy (README: «Emails», «Payments»).
       - Προαιρετικά, για να γίνεται μόνο του από εδώ και πέρα: GitHub → Settings → Secrets and variables → Actions →
         New repository secret `SUPABASE_DB_URL` (README: «Database changes apply by themselves»).
       - Αν βγάλει προειδοποίηση για το «Listing photos», φτιάξε το bucket με το χέρι (README: «Listing photos»).

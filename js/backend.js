@@ -28,6 +28,9 @@
   const shipFromFile = () => shipFile || (shipFile = fetch('data/shipping.json').then(r => { if (!r.ok) throw 0; return r.json() })
     .catch(() => { shipFile = null; fail('Could not load the postage table. Check your connection and try again') }));
   const checkPhotos = p => { if (p !== undefined && !(Array.isArray(p) && p.length <= 4 && p.every(x => typeof x === 'string'))) fail('Up to 4 photos a listing') };
+  const items_ = items => items.map(i => ({ listing_id: +i.listing_id, qty: +i.qty, ...(i.offer_id ? { offer_id: +i.offer_id } : {}) }));
+  const checkMsg = t => { t = (t || '').trim(); if (!t) fail('Write a message first'); if (t.length > 1000) fail('Keep a message under 1,000 characters'); return t };
+  const LISTING_FIELDS = [...CARD_FIELDS, 'condition', 'language', 'foil', 'price', 'quantity', 'accepts_offers'];
   const checkListing = r => {
     if (!(r.price >= 0.02 && r.price <= 100000)) fail('Price must be between €0.02 and €100,000');
     if (!(Number.isInteger(r.quantity) && r.quantity >= 0 && r.quantity <= 9999)) fail('Quantity must be 0 to 9,999');
@@ -121,7 +124,7 @@
       /* cheapest offer and number of offers for up to 300 printings: {card_key: {min, offers, copies}} */
       async offerSummary(game, keys) {
         const rows = await q(sb.rpc('offer_summary', { p_game: game, p_keys: keys.slice(0, 300) }));
-        return Object.fromEntries(rows.map(r => [r.card_key, { min: +r.min_price, offers: r.offers, copies: r.copies }]))
+        return Object.fromEntries(rows.map(r => [r.card_key, { min: +r.min_price, offers: r.offers, copies: r.copies, ao: r.offerable ?? null }]))
       },
       async popular(game) { return (await q(sb.rpc('popular_cards', { p_game: game, p_days: 30, p_limit: 48 }))).map(r => ({ ...r, score: +r.score })) },
       async recentListings(game, limit) {
@@ -130,11 +133,17 @@
       },
       async myListings() { return q(sb.from('listings').select('*').eq('seller_id', uid()).neq('status', 'removed').order('created_at', { ascending: false }).limit(1000)) },
       async addListing(r) {
-        const row = { ...pick(r, [...CARD_FIELDS, 'condition', 'language', 'foil', 'price', 'quantity']), seller_id: uid() };
+        const row = { ...pick(r, LISTING_FIELDS), seller_id: uid() };
         if (r.photos && r.photos.length) row.photos = r.photos;
         checkListing(row); checkPhotos(row.photos); return q(sb.from('listings').insert(row).select().single());
       },
-      async updateListing(id, p) { const row = pick(p, ['price', 'quantity', 'photos']); checkListing({ price: 1, quantity: 1, ...row }); checkPhotos(row.photos); return q(sb.from('listings').update(row).eq('id', id).select().single()) },
+      // many listings in one go (bulk listing): checked first, then sent 100 at a time
+      async addListings(rows) {
+        const me_ = uid(), all = rows.map(r => { const row = { ...pick(r, LISTING_FIELDS), seller_id: me_ }; checkListing(row); return row });
+        let n = 0; for (let i = 0; i < all.length; i += 100) { await q(sb.from('listings').insert(all.slice(i, i + 100))); n += Math.min(100, all.length - i) }
+        return n;
+      },
+      async updateListing(id, p) { const row = pick(p, ['price', 'quantity', 'photos', 'accepts_offers']); checkListing({ price: 1, quantity: 1, ...row }); checkPhotos(row.photos); return q(sb.from('listings').update(row).eq('id', id).select().single()) },
       /* listing photos: the public bucket "listing-photos", each seller in their own folder, a small copy ("_t") next to each */
       photoUrl(p, small) {
         if (/^data:/.test(p)) return p;
@@ -178,7 +187,30 @@
       },
       async buy(id, qty) { return q(sb.rpc('buy_listing', { p_listing: id, p_qty: qty })) },
       // the whole cart in one step: every card or none, one parcel (and one postage) per seller
-      async buyCart(items) { return q(sb.rpc('buy_cart', { p_items: items.map(i => ({ listing_id: +i.listing_id, qty: +i.qty })) })) },
+      async buyCart(items) { return q(sb.rpc('buy_cart', { p_items: items_(items) })) },
+      /* price offers: buyer offers, seller answers; an accepted one is bought at its price within 48 hours */
+      async makeOffer(listingId, qty, price) { uid(); return q(sb.rpc('make_offer', { p_listing: +listingId, p_qty: +qty, p_price: +price })) },
+      async answerOffer(id, accept) { return q(sb.rpc('answer_offer', { p_offer: +id, p_accept: !!accept })) },
+      async withdrawOffer(id) { await q(sb.rpc('withdraw_offer', { p_offer: +id })) },
+      async myOffers() {
+        uid(); return q(sb.from('offers').select('*, buyer:profiles!offers_buyer_id_fkey(username), seller:profiles!offers_seller_id_fkey(username), listing:listings(id,price,quantity,status,condition,language,foil,set_name,set_code,number,version,game,card_key,card_name,seller_id)')
+          .order('created_at', { ascending: false }).limit(200));
+      },
+      /* messages about an order: one conversation per parcel (the first order of its ship group) */
+      async thread(orderId) {
+        const me_ = uid(), sel = '*, buyer:profiles!orders_buyer_id_fkey(username), seller:profiles!orders_seller_id_fkey(username)';
+        const o = await q(sb.from('orders').select(sel).eq('id', +orderId).maybeSingle()); if (!o) fail('Order not found');
+        const os = o.ship_group ? await q(sb.from('orders').select(sel).eq('ship_group', o.ship_group).order('id')) : [o];
+        const root = Math.min(...os.map(x => x.id)), msgs = await q(sb.from('messages').select('*').eq('order_id', root).order('id').limit(500));
+        return { root, orders: os, msgs, role: o.buyer_id === me_ ? 'buyer' : 'seller', other: o.buyer_id === me_ ? o.seller?.username : o.buyer?.username };
+      },
+      async sendMessage(orderId, body) { return q(sb.rpc('send_message', { p_order: +orderId, p_body: checkMsg(body) })) },
+      async readMessages(orderId) { try { await q(sb.rpc('read_messages', { p_order: +orderId })) } catch (e) { } },
+      async unreadMessages() {
+        if (!me) return {}; let rows = [];
+        try { rows = await q(sb.from('messages').select('order_id').is('read_at', null).neq('sender_id', me.id).limit(1000)) } catch (e) { return {} }
+        const out = {}; rows.forEach(r => out[r.order_id] = (out[r.order_id] || 0) + 1); return out;
+      },
       // the postal presets the database charges by (falls back to the file before shipping_data.sql is loaded)
       async shipData() {
         await load();
@@ -230,7 +262,7 @@
       async markRead() { await q(sb.from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', uid()).is('read_at', null)) },
       async clearNotifications() { await q(sb.from('notifications').delete().eq('user_id', uid())) },
       /* payments: checkout leaves the page for Stripe, and comes back to Purchases */
-      async checkout(items) { return pay('/checkout', { items: items.map(i => ({ listing_id: +i.listing_id, qty: +i.qty })) }) },
+      async checkout(items) { return pay('/checkout', { items: items_(items) }) },
       async connectPayouts() { return pay('/connect') },
       async payoutStatus() { return pay('/connect/status') },
       async runJobs() { try { await pay('/jobs') } catch (e) { } },
@@ -323,8 +355,8 @@
         fresh(); const want = new Set(keys.slice(0, 300)), out = {};
         for (const l of db.listings) {
           if (l.game !== game || l.status !== 'active' || !(l.quantity > 0) || !want.has(l.card_key)) continue;
-          const r = out[l.card_key] || (out[l.card_key] = { min: l.price, offers: 0, copies: 0 });
-          r.min = Math.min(r.min, l.price); r.offers++; r.copies += l.quantity;
+          const r = out[l.card_key] || (out[l.card_key] = { min: l.price, offers: 0, copies: 0, ao: 0 });
+          r.min = Math.min(r.min, l.price); r.offers++; r.copies += l.quantity; if (l.accepts_offers !== false) r.ao++;
         }
         return out;
       },
@@ -372,12 +404,17 @@
       },
       async myListings() { fresh(); return db.listings.filter(l => l.seller_id === uid() && l.status !== 'removed').sort((a, b) => b.id - a.id) },
       async addListing(r) {
-        const row = { ...pick(r, [...CARD_FIELDS, 'condition', 'language', 'foil', 'price', 'quantity', 'photos']) }; checkListing(row); checkPhotos(row.photos); fresh();
-        const l = { id: db.seq++, seller_id: uid(), status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, photos: [], ...row };
+        const row = { ...pick(r, [...LISTING_FIELDS, 'photos']) }; checkListing(row); checkPhotos(row.photos); fresh();
+        const l = { id: db.seq++, seller_id: uid(), status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, photos: [], accepts_offers: true, ...row };
         db.listings.push(l); wishAlerts(l, null); save(); return l;
       },
+      async addListings(rows) {
+        const me_ = uid(), all = rows.map(r => { const row = pick(r, LISTING_FIELDS); checkListing(row); return row }); fresh();
+        all.forEach(row => { const l = { id: db.seq++, seller_id: me_, status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, photos: [], accepts_offers: true, ...row }; db.listings.push(l); wishAlerts(l, null) });
+        save(); return all.length;
+      },
       async updateListing(id, p) {
-        const row = pick(p, ['price', 'quantity', 'photos']); checkListing({ price: 1, quantity: 1, ...row }); checkPhotos(row.photos); fresh();
+        const row = pick(p, ['price', 'quantity', 'photos', 'accepts_offers']); checkListing({ price: 1, quantity: 1, ...row }); checkPhotos(row.photos); fresh();
         const l = db.listings.find(x => x.id === id && x.seller_id === uid()) || fail('Listing not found');
         const old = { ...l }; Object.assign(l, row, { updated_at: now() }); wishAlerts(l, old); save(); return l;
       },
@@ -413,16 +450,25 @@
         const dest = db.users.find(x => x.id === me_).country_code;
         if (!dest) fail('Choose the country you live in (Account → Settings) so sellers can quote postage');
         const take = new Map(), groups = new Map();
+        const unit = new Map();
         for (const it of [...items].sort((a, b) => a.listing_id - b.listing_id)) {
           const q = +it.qty, l = db.listings.find(x => x.id === +it.listing_id);
           if (!(Number.isInteger(q) && q >= 1)) fail('Quantity must be 1 or more');
           if (!l || l.status !== 'active') fail('A listing is no longer for sale');
           if (l.seller_id === me_) fail('You cannot buy your own listing');
+          let p = l.price;
+          if (it.offer_id) {
+            const b = (db.bids || []).find(x => x.id === +it.offer_id);
+            if (!b || b.buyer_id !== me_ || b.listing_id !== l.id || b.status !== 'accepted' || Date.parse(b.expires_at) < Date.now()) fail(`Your accepted offer for ${l.card_name} has expired or was used`);
+            if (q !== b.quantity) fail(`Your offer for ${l.card_name} is for ${b.quantity} cards`);
+            p = b.price;
+          }
+          unit.set(it, p);
           const used = (take.get(l.id) || 0) + q;
           if (l.quantity < used) fail(`Only ${l.quantity} left of ${l.card_name}`);
           take.set(l.id, used);
           if (!groups.has(l.seller_id)) groups.set(l.seller_id, { cards: 0, value: 0 });
-          const g = groups.get(l.seller_id); g.cards += q; g.value += l.price * q;
+          const g = groups.get(l.seller_id); g.cards += q; g.value += p * q;
         }
         const quotes = new Map();
         for (const [sid, g] of groups) {
@@ -433,16 +479,83 @@
         }
         const ids = [], first = new Map(); let amount = 0, shipping = 0;
         for (const it of [...items].sort((a, b) => a.listing_id - b.listing_id)) {
-          const l = db.listings.find(x => x.id === +it.listing_id), q = +it.qty;
+          const l = db.listings.find(x => x.id === +it.listing_id), q = +it.qty, p = unit.get(it);
           l.quantity -= q;
+          if (it.offer_id) { const b = db.bids.find(x => x.id === +it.offer_id); b.status = 'used'; b.decided_at = b.decided_at || now() }
           if (!first.has(l.seller_id)) first.set(l.seller_id, crypto.randomUUID());
-          const o = { id: db.seq++, buyer_id: me_, seller_id: l.seller_id, listing_id: l.id, ...pick(l, [...CARD_FIELDS, 'condition', 'language', 'foil']), unit_price: l.price, quantity: q, total: +(l.price * q).toFixed(2), status: 'placed', shipping: 0, ship_method: null, ship_group: first.get(l.seller_id), ship_to: dest, created_at: now(), updated_at: now() };
+          const o = { id: db.seq++, buyer_id: me_, seller_id: l.seller_id, listing_id: l.id, ...pick(l, [...CARD_FIELDS, 'condition', 'language', 'foil']), unit_price: p, quantity: q, total: +(p * q).toFixed(2), offer_id: it.offer_id ? +it.offer_id : null, status: 'placed', shipping: 0, ship_method: null, ship_group: first.get(l.seller_id), ship_to: dest, created_at: now(), updated_at: now() };
           db.orders.push(o); ids.push(o.id); amount += o.total;
           const qt = quotes.get(l.seller_id);
           if (qt) { o.shipping = qt.cost; o.ship_method = qt.name; shipping += qt.cost; quotes.delete(l.seller_id) }
           orderNote(o, me_);
         }
         save(); return { order_ids: ids, shipping: +shipping.toFixed(2), amount: +(amount + shipping).toFixed(2) };
+      },
+      async makeOffer(listingId, qty, price) {
+        await wait(); fresh(); const me_ = uid(), l = db.listings.find(x => x.id === +listingId), pr = Math.round(+price * 100) / 100; qty = +qty;
+        if (!l || l.status !== 'active' || l.quantity < 1) fail('This listing is no longer for sale');
+        if (l.accepts_offers === false) fail('This seller does not take offers on this listing');
+        if (l.seller_id === me_) fail('That is your own listing');
+        if (!(Number.isInteger(qty) && qty >= 1 && qty <= l.quantity)) fail(`Choose 1 to ${l.quantity} cards`);
+        if (!(pr >= 0.02)) fail('Offer at least €0.02 a card');
+        if (pr >= l.price) fail('Offer less than the asking price, or buy it now');
+        db.bids = db.bids || [];
+        if (db.bids.filter(b => b.buyer_id === me_ && b.status === 'pending' && Date.parse(b.expires_at) > Date.now()).length >= 30) fail('You have 30 open offers. Wait for answers first');
+        const old = db.bids.filter(b => b.buyer_id === me_ && b.listing_id === l.id && b.status === 'pending');
+        db.notes = (db.notes || []).filter(n => !(n.kind === 'offer' && !n.read_at && old.some(b => b.id === n.ref)));
+        old.forEach(b => { b.status = 'withdrawn'; b.decided_at = now() });
+        const b = { id: db.seq++, listing_id: l.id, buyer_id: me_, seller_id: l.seller_id, game: l.game, card_key: l.card_key, card_name: l.card_name, quantity: qty, price: pr, asking: l.price, status: 'pending', created_at: now(), decided_at: null, expires_at: new Date(Date.now() + 3 * 864e5).toISOString() };
+        db.bids.push(b);
+        note(l.seller_id, 'offer', b.id, `Offer: ${qty}× ${l.card_name}`, `${eur(pr)} each · asking ${eur(l.price)} · ${prof(me_).username}`, 'account/offers');
+        save(); return b;
+      },
+      async answerOffer(id, accept) {
+        await wait(); fresh(); const me_ = uid(), b = (db.bids || []).find(x => x.id === +id);
+        if (!b || b.seller_id !== me_) fail('Offer not found');
+        if (b.status !== 'pending') fail('This offer was already answered or withdrawn');
+        if (Date.parse(b.expires_at) < Date.now()) fail('This offer has expired');
+        if (accept) {
+          const l = db.listings.find(x => x.id === b.listing_id);
+          if (!l || l.status !== 'active' || l.quantity < b.quantity) fail(`You no longer have ${b.quantity} of this card for sale`);
+          Object.assign(b, { status: 'accepted', decided_at: now(), expires_at: new Date(Date.now() + 48 * 36e5).toISOString() });
+          note(b.buyer_id, 'offer', b.id, `Offer accepted: ${b.quantity}× ${b.card_name}`, `${eur(b.price)} each · buy within 48 hours`, 'account/offers');
+        } else {
+          Object.assign(b, { status: 'declined', decided_at: now() });
+          note(b.buyer_id, 'offer', b.id, `Offer declined: ${b.quantity}× ${b.card_name}`, `${eur(b.price)} each`, 'account/offers');
+        }
+        save(); return b;
+      },
+      async withdrawOffer(id) { fresh(); const me_ = uid(), b = (db.bids || []).find(x => x.id === +id && x.buyer_id === me_ && ['pending', 'accepted'].includes(x.status)); if (b) { b.status = 'withdrawn'; b.decided_at = now(); save() } },
+      async myOffers() {
+        fresh(); const me_ = uid();
+        return (db.bids || []).filter(b => b.buyer_id === me_ || b.seller_id === me_).sort((a, b) => b.id - a.id).slice(0, 200).map(b => {
+          const l = db.listings.find(x => x.id === b.listing_id);
+          return { ...b, buyer: prof(b.buyer_id), seller: prof(b.seller_id), listing: l && (l.status === 'active' || l.seller_id === me_) ? { ...l } : null };
+        });
+      },
+      async thread(orderId) {
+        fresh(); const me_ = uid(), o = db.orders.find(x => x.id === +orderId && (x.buyer_id === me_ || x.seller_id === me_)) || fail('Order not found');
+        const os = (o.ship_group ? db.orders.filter(x => x.ship_group === o.ship_group) : [o]).sort((a, b) => a.id - b.id).map(x => ({ ...x, buyer: prof(x.buyer_id), seller: prof(x.seller_id) }));
+        const root = os[0].id, msgs = (db.msgs || []).filter(m => m.order_id === root).sort((a, b) => a.id - b.id);
+        return { root, orders: os, msgs, role: o.buyer_id === me_ ? 'buyer' : 'seller', other: (prof(o.buyer_id === me_ ? o.seller_id : o.buyer_id) || {}).username };
+      },
+      async sendMessage(orderId, body) {
+        const txt = checkMsg(body); await wait(); fresh(); const me_ = uid(), o = db.orders.find(x => x.id === +orderId && (x.buyer_id === me_ || x.seller_id === me_)) || fail('Order not found');
+        if (o.status === 'awaiting_payment') fail('Messages open once the order is paid');
+        db.msgs = db.msgs || [];
+        if (db.msgs.filter(m => m.sender_id === me_ && Date.parse(m.created_at) > Date.now() - 36e5).length >= 60) fail('Too many messages. Wait a while and try again');
+        const m = { id: db.seq++, order_id: o.id, sender_id: me_, body: txt, created_at: now(), read_at: null }; db.msgs.push(m);
+        const who = me_ === o.buyer_id ? o.seller_id : o.buyer_id;
+        if (!(db.notes || []).some(n => n.user_id === who && n.kind === 'message' && n.ref === o.id && !n.read_at)) note(who, 'message', o.id, 'Message from ' + prof(me_).username, txt.slice(0, 140), 'msg/' + o.id);
+        save(); return m;
+      },
+      async readMessages(orderId) {
+        fresh(); const me_ = uid(), o = db.orders.find(x => x.id === +orderId && (x.buyer_id === me_ || x.seller_id === me_)); if (!o) return;
+        let ch = false; (db.msgs || []).forEach(m => { if (m.order_id === o.id && !m.read_at && m.sender_id !== me_) { m.read_at = now(); ch = true } }); if (ch) save();
+      },
+      async unreadMessages() {
+        if (!me) return {}; fresh(); const me_ = me.id, mine = new Set(db.orders.filter(o => o.buyer_id === me_ || o.seller_id === me_).map(o => o.id)), out = {};
+        (db.msgs || []).forEach(m => { if (mine.has(m.order_id) && !m.read_at && m.sender_id !== me_) out[m.order_id] = (out[m.order_id] || 0) + 1 }); return out;
       },
       async shipData() { return shipFromFile() },
       async shipProfiles(ids) {
