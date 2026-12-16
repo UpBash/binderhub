@@ -107,9 +107,12 @@ def build(game, budget):
     chosen = pick_sets(game, d, budget)
     out_dir = os.path.join(DATA, "img", game)
     os.makedirs(out_dir, exist_ok=True)
-    index = {}
+    index, used = {}, set()
     for si in chosen:
         code = re.sub(r"[^A-Za-z0-9-]", "_", d["sets"][si][0])
+        if code in used:  # two sets can share a code (a main set and its subset): keep their sheets apart
+            code = f"{code}_{si}"
+        used.add(code)
         idxs = by_set[si]
         with ThreadPoolExecutor(THREADS[game]) as ex:
             ims = list(ex.map(lambda i: fetch(game, d["cards"][i][5]) if d["cards"][i][5] else None, idxs))

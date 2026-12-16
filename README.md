@@ -254,6 +254,13 @@ The photos sit in the public storage bucket `listing-photos`, which `binderhub_s
 only write and delete in a folder named after their account, and a listing can only name photos from its seller's
 folder. Removing a listing deletes its photos. Nothing else to set up.
 
+## Seller shops, recently viewed, big pictures
+
+- **Shop page:** `#seller/<username>` lists everything a seller has for sale, across games, with a game filter, a name search, the postage to the buyer's country and a Share button. Open it from the seller window (“Open shop”) or, for your own shop, Account → Seller tools → Your shop. No database change: it reads public profiles and active listings.
+- **Recently viewed:** the last 30 cards opened are kept in this browser only (`bh-recent` in localStorage); Most popular shows the newest 12 for the chosen game, with Clear.
+- **Big picture:** tap the card art in a card's window for a full-screen picture (Scryfall `large`, Pokémon `_hires`, YGOPRODeck full size), falling back to the normal one. Tap the picture to zoom; move the pointer or finger to pan. Listing photos use the same viewer.
+- **Printings strip:** above the printings table, up to 40 printings as small pictures with rarity, number and trend; the open one is outlined.
+
 ## Payments (Stripe Connect)
 
 Buyers pay by card at checkout. Binderhub holds the money until the buyer presses “I received it” (or 14 days after

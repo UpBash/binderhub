@@ -222,6 +222,8 @@
       },
       async sellerReviews(id) { return q(sb.from('reviews').select('stars,comment,created_at,card_name,buyer:profiles!reviews_buyer_id_fkey(username)').eq('seller_id', id).order('created_at', { ascending: false }).limit(50)) },
       async sellerProfile(id) { return q(sb.from('profiles').select('id,username,country,bio,created_at').eq('id', id).single()) },
+      async sellerByName(name) { if (!USER_RE.test(name || '')) return null; return q(sb.from('profiles').select('id,username,country,bio,created_at').ilike('username', name.replace(/_/g, '\\_')).maybeSingle()) },
+      async sellerListings(id) { return q(sb.from('listings').select('*').eq('seller_id', id).eq('status', 'active').gt('quantity', 0).order('created_at', { ascending: false }).limit(500)) },
       async leaveReview(orderId, stars, comment) { checkReview(stars, comment); return q(sb.rpc('leave_review', { p_order: orderId, p_stars: stars, p_comment: comment || '' })) },
       /* notifications */
       async notifications() { uid(); return q(sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(30)) },
@@ -490,6 +492,8 @@
           .map(r => ({ stars: r.stars, comment: r.comment, created_at: r.created_at, card_name: (db.orders.find(o => o.id === r.order_id) || {}).card_name, buyer: prof(r.buyer_id) }));
       },
       async sellerProfile(id) { fresh(); const u = db.users.find(x => x.id === id) || fail('Seller not found'); return pub(u) },
+      async sellerByName(name) { fresh(); if (!USER_RE.test(name || '')) return null; const u = db.users.find(x => (x.username || '').toLowerCase() === name.toLowerCase()); return u ? pub(u) : null },
+      async sellerListings(id) { fresh(); return db.listings.filter(l => l.seller_id === id && l.status === 'active' && l.quantity > 0).sort((a, b) => b.id - a.id).slice(0, 500) },
       async leaveReview(orderId, stars, comment) {
         checkReview(stars, comment); await wait(); fresh(); const me_ = uid();
         const o = db.orders.find(x => x.id === orderId && x.buyer_id === me_) || fail('Order not found');

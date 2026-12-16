@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>try{var t=localStorage.getItem('bh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="js/i18n.js" data-v="20261216f"></script>
+<script src="js/i18n.js" data-v="20261216g"></script>
 <title>Binderhub · trading cards from sellers across Europe</title>
 <meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece. Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
 <style>
@@ -225,6 +225,30 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--ln);border-radius:4p
 #chart{width:100%;height:170px;display:block;touch-action:pan-y}
 #chart text{font:12px var(--f);fill:var(--mut)}
 #tip{position:absolute;top:0;background:var(--ink);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:6px;pointer-events:none;white-space:nowrap;transform:translateX(-50%)}
+.rrow{grid-column:1/-1;display:flex;gap:16px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+.rrow .tile{flex:0 0 140px;scroll-snap-align:start;content-visibility:visible}
+.prow{position:relative;display:flex;gap:10px;overflow-x:auto;padding:4px 2px 12px;margin:10px 0 6px;overscroll-behavior-x:contain}
+.prow button{all:unset;box-sizing:border-box;cursor:pointer;flex:0 0 96px;display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut);padding:5px;border-radius:10px;border:2px solid transparent}
+.prow button:hover{background:var(--soft)}.prow button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.prow button.cur{border-color:var(--ink);color:var(--ink)}
+.prow .art{border-radius:6px}.prow .art .fb .no{display:none}.prow .rbw{display:flex;justify-content:flex-end;height:16px}
+.prow .rb{font:800 10px/16px var(--f);letter-spacing:.05em;padding:0 6px 0 12px;border-radius:5px 5px 0 0;clip-path:polygon(6px 0,100% 0,100% 100%,0 100%);background:var(--ink);color:var(--bg)}
+.prow .rb.lo{background:light-dark(#dcdce0,#3a3b3f);color:var(--ink)}.prow .rb.hi{background:linear-gradient(100deg,#b07d10,#f0cf63 60%,#c89520);color:#2b1d00}
+.prow .rbw:has(.rb)+.art{border-top-right-radius:0}
+.prow .pn{display:flex;justify-content:space-between;gap:4px;white-space:nowrap}.prow .pn b{color:var(--ink);font-weight:600}
+.prow .ps{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.artz{all:unset;box-sizing:border-box;display:block;cursor:zoom-in;border-radius:12px;position:relative;max-width:240px;width:100%}
+.artz:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.artz .zi{position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:50%;background:#000a;color:#fff;display:grid;place-items:center;font-size:17px;pointer-events:none}
+#phv .zw{overflow:hidden;border-radius:10px;max-width:100%;touch-action:pan-y}
+#phv .zw.on{touch-action:none}
+#phv img{cursor:zoom-in;transition:transform .15s;display:block}#phv .zw.on img{cursor:zoom-out;transform:scale(2.4)}
+.shop .sh{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end;justify-content:space-between}
+.shop .sh h1{margin:0}.shop .meta{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:6px}
+.shop .ctl2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:22px 0 14px}
+.shop .ctl2 input{flex:1 1 200px;max-width:320px}
+a.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.shop .chips{margin:0}#shopGrid .tile .of{display:none}
 .prints tr{cursor:pointer}.prints tr:hover td{background:var(--soft)}.prints tr.cur td{font-weight:700}
 .addf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:8px;align-items:end;margin-top:8px}
 .addf label{margin:0 0 4px}
@@ -508,6 +532,8 @@ h3.sec .rate{margin-left:6px}
 <p class="note" id="sellMine" style="margin-top:0"></p>
 </section>
 
+<section id="v-seller" class="hide shop"><div id="shopBody"></div></section>
+
 <section id="v-info" class="hide doc">
 <article data-p="about">
 <h1>About Binderhub</h1>
@@ -600,7 +626,7 @@ h3.sec .rate{margin-left:6px}
 </nav>
 
 <div class="dlg hide" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dName"><div class="dbox" id="dbox"></div></div>
-<div class="dlg hide" id="phv" style="z-index:50" role="dialog" aria-modal="true" aria-label="Photos"><div class="phv"><img id="phvImg" alt="Photo of the card for sale"><div class="bar"><button class="sm" id="phvP" aria-label="Previous photo">‹</button><span class="st" id="phvC" translate="no"></span><button class="sm" id="phvN" aria-label="Next photo">›</button><button class="sm" id="phvX">Close</button></div></div></div>
+<div class="dlg hide" id="phv" style="z-index:50" role="dialog" aria-modal="true" aria-label="Photos"><div class="phv"><div class="zw" id="phvZ"><img id="phvImg" alt="Photo of the card for sale"></div><div class="bar"><button class="sm" id="phvP" aria-label="Previous photo">‹</button><span class="st" id="phvC" translate="no"></span><button class="sm" id="phvN" aria-label="Next photo">›</button><button class="sm" id="phvX">Close</button></div></div></div>
 <div class="dlg hide" id="phDlg" style="z-index:45" role="dialog" aria-modal="true" aria-labelledby="phT"><div class="dbox sheet"><div class="dh"><h2 id="phT">Photos</h2><button class="sm" id="phClose">Close</button></div><div id="phBody"></div></div></div>
 <div class="dlg hide" id="sellerDlg" style="z-index:45" role="dialog" aria-modal="true" aria-labelledby="sellerT"><div class="dbox sheet"><div class="dh"><h2 id="sellerT">Seller</h2><button class="sm" id="sellerClose">Close</button></div><div id="sellerBody"></div></div></div>
 <div class="dlg hide" id="rateDlg" style="z-index:45" role="dialog" aria-modal="true" aria-labelledby="rateT"><form class="dbox sheet" id="rateF"><div class="dh"><h2 id="rateT">Rate the seller</h2><button class="sm" type="button" id="rateClose">Close</button></div>
@@ -648,6 +674,8 @@ const GN=Object.fromEntries(GAMES.map(g=>[g[0],g])),CONDS=['MT','NM','EX','GD','
 const KEY='bh-v3';
 const IMG={magic:id=>`https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg`,pokemon:id=>id.startsWith("http")?id:`https://images.pokemontcg.io/${id}`,yugioh:id=>`https://images.ygoprodeck.com/images/cards_small/${id}.jpg`,onepiece:id=>`https://optcgapi.com/media/static/Card_Images/${id}.jpg`};
 
+/* bigger pictures for the full-screen view; the normal one stays as the fallback */
+const IMGB={magic:id=>IMG.magic(id).replace('/normal/','/large/'),pokemon:id=>id.startsWith("http")?id:IMG.pokemon(id).replace(/\.png$/,'_hires.png'),yugioh:id=>`https://images.ygoprodeck.com/images/cards/${id}.jpg`,onepiece:id=>IMG.onepiece(id)};
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.stock)S={stock:[],orders:[],keys:[],fx:0.9};
 S.stock.forEach(x=>{if(x.k&&x.k.split('|').length===4)x.k=`${x.set}|${x.no}|${x.rar}|${x.v}|0`});
@@ -901,7 +929,7 @@ function moveSugg(k){const n=SG.length;if(!n)return;SGi=SGi<0?(k>0?0:n-1):(SGi+k
   $$('#sugg .sg[data-sg]').forEach((b,j)=>b.setAttribute('aria-selected',j===SGi));const b=$('#sg'+SGi);cq.setAttribute('aria-activedescendant','sg'+SGi);if(b)b.scrollIntoView({block:'nearest'})}
 cq.addEventListener('keydown',e=>{const open=!$('#sugg').classList.contains('hide');
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(!open)paintSugg();e.preventDefault();moveSugg(e.key==='ArrowDown'?1:-1)}
-  else if(e.key==='Enter'){if(open&&SGi>=0){e.preventDefault();const i=SG[SGi];hideSugg();openCard(G,i)}else hideSugg()}
+  else if(e.key==='Enter'){clearTimeout(sgT);if(open&&SGi>=0){e.preventDefault();const i=SG[SGi];hideSugg();openCard(G,i)}else hideSugg()}
   else if(e.key==='Escape'&&open){e.preventDefault();e.stopPropagation();hideSugg()}});
 cq.addEventListener('focus',()=>{if(cq.value.trim().length>1)paintSugg()});cq.addEventListener('click',()=>{if($('#sugg').classList.contains('hide')&&cq.value.trim().length>1)paintSugg()});
 cq.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==cq)hideSugg()},150));
@@ -982,7 +1010,7 @@ function renderCat(){
       const rows=await BH.popular(g).catch(()=>[]);if(tok!==catTok)return;
       const hits=rows.map(r=>({r,i:d.byKey.get(r.card_key)})).filter(x=>x.i!=null);
       const why=r=>[r.buyers&&`${r.buyers} bought`,r.wishers&&`${r.wishers} wishlisted`,r.sellers&&`${r.sellers} selling`].filter(Boolean).join(' · ');
-      let h='',note='';
+      let h=recentRow(d),note='';
       if(hits.length)h+=`<h3 class="gh">On Binderhub, last 30 days</h3>`+hits.map(({r,i})=>catTile(d,i,esc(why(r)))).join('');
       if(hits.length<12){
         if(d.stapleSet&&d.stapleSet.size){const pos=new Map((d.staples||[]).map((n,k)=>[n,k]));
@@ -1012,8 +1040,16 @@ function renderCat(){
 }
 $('#catGrid').addEventListener('click',e=>{const d=CAT[G];if(!d)return;
   const st=e.target.closest('[data-set]');if(st){d.cur=+st.dataset.set;DECK=null;STAPLE=false;cq.value='';shown=PAGE;runQuery();location.hash='cards/all';scrollTo({top:0});return}
+  if(e.target.closest('[data-act=recentclr]')){const g=G;try{localStorage.setItem('bh-recent',JSON.stringify(recentGet().filter(x=>x.g!==g)))}catch(x){}renderCat();return}
   if(e.target.closest('[data-act=staples]')){DECK=null;STAPLE=true;cq.value='';shown=PAGE;runQuery();location.hash='cards/all';scrollTo({top:0});return}
   const t=e.target.closest('.tile[data-i]');if(t)openCard(G,+t.dataset.i)});
+
+/* recently viewed cards, newest first, kept in this browser */
+const RECENT_MAX=30;
+function recentGet(){try{const r=JSON.parse(localStorage.getItem('bh-recent'));return Array.isArray(r)?r:[]}catch(e){return []}}
+function recentPush(g,k){const r=recentGet().filter(x=>!(x.g===g&&x.k===k));r.unshift({g,k});try{localStorage.setItem('bh-recent',JSON.stringify(r.slice(0,RECENT_MAX)))}catch(e){}}
+function recentRow(d){const r=recentGet().filter(x=>x.g===d.key).map(x=>d.byKey.get(x.k)).filter(i=>i!=null).slice(0,12);
+  return r.length?`<h3 class="gh">Recently viewed<button data-act="recentclr">Clear</button></h3><div class="rrow">${r.map(i=>catTile(d,i)).join('')}</div>`:''}
 
 /* ---------- card dialog ---------- */
 let dc=null;
@@ -1021,9 +1057,11 @@ function openCard(g,i){
   const d=CAT[g];if(!d)return;dc={g,i};NEWPH.forEach(x=>URL.revokeObjectURL(x.url));NEWPH=[];const c=d.cards[i],s=d.sets[c[1]];
   ensureIdx(d);const prints=(d.byName.get(c[0])||[i]).slice().sort((a,b)=>d.rank.get(d.cards[a][1])-d.rank.get(d.cards[b][1])||a-b);
   const alts=d.alts&&d.alts[c[0]];
-  const have=S.stock.filter(x=>x.g===g&&x.k===ck(d,i)).reduce((a,x)=>a+x.qty,0);
+  const have=S.stock.filter(x=>x.g===g&&x.k===ck(d,i)).reduce((a,x)=>a+x.qty,0);recentPush(g,ck(d,i));
+  const zoom=imgOK===true&&c[5]!=null&&c[5]!=='';
+  let strip=prints;if(strip.length>40){const at=strip.indexOf(i),a=Math.max(0,Math.min(at-20,strip.length-40));strip=strip.slice(a,a+40)}
   $('#dbox').innerHTML=`<div class="dh"><div><h2 id="dName">${esc(c[0])}</h2><div class="st">${esc(c[7]||'')}</div></div><div class="bar" style="margin:0;flex-wrap:nowrap"><button class="sm" id="dWish" aria-pressed="false">Wishlist</button><button class="sm" id="dClose">Close</button></div></div>
-<div class="dgrid" style="margin-top:14px"><div>${artHTML(d,i,1)}${alts?`<p class="st">This card has ${alts.length} different artworks across its printings.</p>`:''}</div>
+<div class="dgrid" style="margin-top:14px"><div>${zoom?`<button class="artz" id="dZoom" aria-label="Bigger picture">${artHTML(d,i,1)}<span class="zi" aria-hidden="true">⤢</span></button>`:artHTML(d,i,1)}${alts?`<p class="st">This card has ${typeof alts==='number'?alts:alts.length} different artworks across its printings.</p>`:''}</div>
 <div>
 <div class="facts"><div><b><button class="lk" id="dSet">${esc(s[1])}</button></b></div>${d.nameTags?d.nameTags[c[8]].map(t=>`<div><button class="lk" data-deck="${t}">${esc(d.tags[t])}</button></div>`).join(''):''}${d.stapleSet&&d.stapleSet.has(c[8])?`<div><span class="tag">${d.stapleLabel.startsWith('Commander')?'Commander staple':'Staple'}</span></div>`:''}<div><b>${esc(c[2])}</b></div><div>${esc(c[3]||'—')}</div>${c[4]?`<div><span class="tag v">${esc(c[4])}</span></div>`:''}</div>
 <div class="prices">${d.currency?`<div><span class="st">Trend</span><div class="big">${fmt(refEUR(d,c[6]),'EUR')}</div><span class="st">${c[6]==null?'No market price yet':d.currency==='USD'?`${fmt(c[6],'USD')} on TCGplayer`:'Cardmarket trend'}</span></div>`:''}
@@ -1045,11 +1083,15 @@ ${ME&&PROFILE&&!PROFILE.country_code?'<p class="note"><a href="#account/shipping
 ${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD reference at your rate of ${(+S.fx).toFixed(2)}. Change the rate under Repricing.</p>`:''}
 </div></div>
 <h3 style="margin-top:26px">${prints.length>1?`${prints.length} printings`:'1 printing'}</h3>
+${prints.length>1?`<div class="prow" role="list" aria-label="Printings">${strip.map(j=>{const p=d.cards[j],ps=d.sets[p[1]];return `<button role="listitem" data-j="${j}" class="${j===i?'cur':''}" ${j===i?'aria-current="true"':''} title="${esc(ps[1])} · ${esc(p[2])}${p[3]?' · '+esc(p[3]):''}"><span class="rbw">${rarBadge(g,p[3])}</span>${artHTML(d,j)}<span class="ps" translate="no">${ps[0]&&!String(p[2]).startsWith(ps[0])?esc(ps[0])+' ':''}${esc(p[2])}</span>${d.currency?`<span class="pn"><span>Trend</span><b>${p[6]!=null?fmt(refEUR(d,p[6]),'EUR'):'—'}</b></span>`:''}</button>`}).join('')}</div>`:''}
 <div class="scroll" style="max-height:340px;overflow-y:auto"><table class="stack prints"><thead><tr><th>Set</th><th>Number</th><th>Rarity</th><th>Version</th><th class="num">Trend</th><th class="num">From</th></tr></thead><tbody>${prints.map(j=>{const p=d.cards[j],ps=d.sets[p[1]];return `<tr data-j="${j}" class="${j===i?'cur':''}" tabindex="0"><td>${esc(ps[1])} <span class="st">${esc(ps[2]||'')}</span></td><td>${esc(p[2])}</td><td>${esc(p[3])}</td><td>${p[4]?`<span class="tag v">${esc(p[4])}</span>`:'Regular'}</td><td class="num">${d.currency&&p[6]!=null?fmt(refEUR(d,p[6]),'EUR'):'—'}</td><td class="num" data-pk="${esc(ck(d,j))}"></td></tr>`}).join('')}</tbody></table></div>`;
   $('#dlg').classList.remove('hide');$('#dClose').focus();
   $('#dClose').onclick=closeCard;
   $('#dSet').onclick=()=>{closeCard();location.hash='cards/all';if(g!==G){G=g;try{localStorage.setItem('bh-g',G)}catch(e){}renderGames();page=0;sel.clear();renderStock()}d.cur=c[1];cq.value='';shown=PAGE;renderSets();openGame()};
   $('#dbox .prints').onclick=e=>{const tr=e.target.closest('tr[data-j]');if(tr)openCard(g,+tr.dataset.j)};
+  {const pr=$('#dbox .prow');if(pr){pr.onclick=e=>{const b=e.target.closest('button[data-j]');if(b&&+b.dataset.j!==i)openCard(g,+b.dataset.j)};
+    const cu=pr.querySelector('.cur');if(cu)pr.scrollLeft=cu.offsetLeft-pr.clientWidth/2+cu.offsetWidth/2}}
+  if(zoom)$('#dZoom').onclick=()=>{const id=String(c[5]);openViewer([IMGB[g](id)],0,[IMG[g](id)],c[0])};
   $('#dbox .prints').onkeydown=e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-j]');if(tr)openCard(g,+tr.dataset.j)}};
   $('#aAdd').onclick=()=>{
     const qty=Math.max(1,Math.round(+$('#aQty').value||1)),price=Math.max(0,+$('#aPrice').value||0),cond=$('#aCond').value,foil=$('#aFoil').checked,k=ck(d,i);
@@ -1359,11 +1401,12 @@ async function openSeller(id){const box=$('#sellerBody');$('#sellerT').textConte
   try{const [p,st,rv]=await Promise.all([BH.sellerProfile(id),BH.sellerStats([id]),BH.sellerReviews(id)]),x=st[id]||{};
     $('#sellerT').textContent=p.username;
     box.innerHTML=`<p class="st">${[p.country,'Member since '+new Date(p.created_at).toLocaleDateString(LOC,{month:'long',year:'numeric'})].filter(Boolean).map(esc).join(' · ')}</p>${p.bio?`<p>${esc(p.bio)}</p>`:''}
+<div class="bar" style="margin:4px 0 14px"><a class="btn" href="#seller/${esc(p.username)}" data-shoplink>Open shop</a></div>
 <div class="kpis"><div><small>Rating</small><strong>${x.ratings?'★ '+x.rating.toFixed(1):'—'}</strong></div><div><small>Ratings</small><strong>${x.ratings||0}</strong></div><div><small>Completed sales</small><strong>${x.sales||0}</strong></div></div>
 ${rv.length?rv.map(r=>`<div class="rv"><div><b>${'★'.repeat(r.stars)}</b><span class="st">${'★'.repeat(5-r.stars)}</span> <span class="st">${esc(r.buyer?.username||'—')} · ${when(r.created_at)}${r.card_name?' · '+esc(r.card_name):''}</span></div>${r.comment?`<div style="margin-top:4px">${esc(r.comment)}</div>`:''}</div>`).join(''):'<p class="st">No ratings yet. Buyers rate a seller once their cards arrive.</p>'}`}
   catch(e){box.innerHTML=`<p class="dn">${esc(e.message)}</p>`}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-seller]');if(b){e.preventDefault();openSeller(b.dataset.seller)}});
-$('#sellerClose').onclick=closeSeller;sellerDlg.addEventListener('click',e=>{if(e.target===sellerDlg)closeSeller()});
+$('#sellerClose').onclick=closeSeller;$('#sellerBody').addEventListener('click',e=>{if(e.target.closest('[data-shoplink]'))closeSeller()});sellerDlg.addEventListener('click',e=>{if(e.target===sellerDlg)closeSeller()});
 let RATE=null,PURCH=[];
 function paintStars(){$$('#rateStars button').forEach(b=>{const n=+b.dataset.star;b.classList.toggle('on',n<=RATE.stars);b.setAttribute('aria-checked',n===RATE.stars)})}
 function openRate(o){RATE={id:o.id,stars:o.review?.stars||0};$('#rateWhat').textContent=`${o.quantity}× ${o.card_name} from ${o.seller?.username||'the seller'}`;$('#rateC').value=o.review?.comment||'';$('#rateMsg').textContent='';paintStars();$('#rateDlg').classList.remove('hide');$('#rateStars button').focus()}
@@ -1464,15 +1507,22 @@ async function addPh(input,items,sel){const fs=[...input.files].slice(0,4-items.
   paintPh(sel,items)}
 $('#dbox').addEventListener('change',e=>{if(e.target.matches('#aPh [data-phadd]'))addPh(e.target,NEWPH,'#aPh')});
 $('#dbox').addEventListener('click',e=>{const x=e.target.closest('#aPh [data-phx]');if(x){const [r]=NEWPH.splice(+x.dataset.phx,1);if(r)URL.revokeObjectURL(r.url);paintPh('#aPh',NEWPH);return}
-  const v=e.target.closest('[data-phl]');if(v){const l=OFFERS.get(+v.dataset.phl);if(l&&l.photos)openViewer(l.photos,0)}});
+  const v=e.target.closest('[data-phl]');if(v){const l=OFFERS.get(+v.dataset.phl);if(l&&l.photos)openViewer(l.photos.map(x=>BH.photoUrl(x)),0)}});
 /* photo viewer */
-function openViewer(ps,i){PV={ps,i};$('#phv').classList.remove('hide');paintViewer();$('#phvX').focus()}
-function paintViewer(){if(!PV)return;const {ps,i}=PV,many=ps.length>1;$('#phvImg').src=BH.photoUrl(ps[i]);$('#phvC').textContent=many?`${i+1} / ${ps.length}`:'';$('#phvP').classList.toggle('hide',!many);$('#phvN').classList.toggle('hide',!many)}
+function openViewer(ps,i,fb,alt){PV={ps,i,fb:fb||[]};$('#phvImg').alt=alt||'Photo of the card for sale';$('#phv').classList.remove('hide');paintViewer();$('#phvX').focus()}
+function zoomOff(){$('#phvZ').classList.remove('on')}
+function zoomAt(x,y){const im=$('#phvImg'),r=im.getBoundingClientRect();if(!r.width)return;
+  im.style.transformOrigin=`${Math.max(0,Math.min(100,(x-r.left)/r.width*100))}% ${Math.max(0,Math.min(100,(y-r.top)/r.height*100))}%`}
+function paintViewer(){if(!PV)return;const {ps,i}=PV,many=ps.length>1,im=$('#phvImg');zoomOff();im.dataset.fb=PV.fb[i]||'';im.src=ps[i];$('#phvC').textContent=many?`${i+1} / ${ps.length}`:'';$('#phvP').classList.toggle('hide',!many);$('#phvN').classList.toggle('hide',!many)}
 const stepViewer=d=>{if(PV&&PV.ps.length>1){PV.i=(PV.i+d+PV.ps.length)%PV.ps.length;paintViewer()}};
-function closeViewer(){$('#phv').classList.add('hide');$('#phvImg').removeAttribute('src');PV=null}
+function closeViewer(){$('#phv').classList.add('hide');zoomOff();$('#phvImg').removeAttribute('src');PV=null}
+$('#phvImg').addEventListener('error',e=>{const im=e.target,f=im.dataset.fb;if(f){im.dataset.fb='';im.src=f}});
+$('#phvImg').addEventListener('click',e=>{const z=$('#phvZ');if(z.classList.contains('on'))zoomOff();else{z.classList.add('on');zoomAt(e.clientX,e.clientY)}});
+$('#phvImg').addEventListener('mousemove',e=>{if($('#phvZ').classList.contains('on'))zoomAt(e.clientX,e.clientY)});
+$('#phvImg').addEventListener('touchmove',e=>{if($('#phvZ').classList.contains('on')&&e.touches.length===1){e.preventDefault();zoomAt(e.touches[0].clientX,e.touches[0].clientY)}},{passive:false});
 $('#phvX').onclick=closeViewer;$('#phvP').onclick=()=>stepViewer(-1);$('#phvN').onclick=()=>stepViewer(1);
 $('#phv').addEventListener('click',e=>{if(e.target.id==='phv')closeViewer()});
-{let x0=null;$('#phv').addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});$('#phv').addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40)stepViewer(dx<0?1:-1)})}
+{let x0=null;$('#phv').addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});$('#phv').addEventListener('touchend',e=>{if(x0==null||$('#phvZ').classList.contains('on'))return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40)stepViewer(dx<0?1:-1)})}
 /* photo editor for a listing (Account → Listings) */
 function openPhotoEditor(l){PE={l,keep:[...(l.photos||[])],add:[]};$('#phT').textContent=l.card_name;$('#phDlg').classList.remove('hide');paintEditor();$('#phClose').focus()}
 function paintEditor(busy){if(!PE)return;const items=[...PE.keep.map(p=>({url:BH.photoUrl(p,1)})),...PE.add];
@@ -1802,6 +1852,45 @@ function openByKey(gk){const [g,...k]=gk.split('|'),key=k.join('|');if(!GAMES.so
   loadGame(g).then(d=>{const i=ensureIdx(d).byKey.get(key);if(i!=null)openCard(g,i);else toast('This printing is no longer in the catalogue',false)})}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(b)openByKey(b.dataset.card)});
 
+/* ---------- a seller's shop: #seller/<username> ---------- */
+let SHOP=null,shopTok=0;
+async function renderShop(name){const tok=++shopTok,box=$('#shopBody');
+  if(!SHOP||SHOP.name.toLowerCase()!==String(name).toLowerCase()){SHOP=null;box.innerHTML='<p class="st">Loading…</p>';
+    try{const p=await BH.sellerByName(name);if(tok!==shopTok)return;
+      if(!p){box.innerHTML='<div class="empty"><h3>Seller not found</h3><p><a href="#cards">Browse cards</a></p></div>';return}
+      const [st,L]=await Promise.all([BH.sellerStats([p.id]),BH.sellerListings(p.id)]);if(tok!==shopTok)return;
+      const games=GAMES.map(x=>x[0]).filter(g=>L.some(l=>l.game===g));
+      await Promise.all(games.map(g=>loadGame(g).then(d=>ensureIdx(d)).catch(()=>null)));if(tok!==shopTok)return;
+      SHOP={name:String(name),p,x:st[p.id]||{},L,games,g:'',q:''}}
+    catch(e){if(tok===shopTok)box.innerHTML=`<p class="dn">${esc(e.message)}</p>`;return}}
+  paintShop();shipD().then(()=>shipProfs([SHOP.p.id])).then(()=>{if(tok===shopTok)paintShopShip()}).catch(()=>{})}
+function paintShop(){const {p,x,L,games}=SHOP,mine=ME&&ME.id===p.id;
+  $('#shopBody').innerHTML=`<div class="sh"><div><h1 translate="no">${esc(p.username)}</h1>
+<div class="meta">${rateChip(x)}${x.sales?`<span class="st">${x.sales} ${x.sales===1?'sale':'sales'}</span>`:''}<span class="st">${[p.country,'Member since '+new Date(p.created_at).toLocaleDateString(LOC,{month:'long',year:'numeric'})].filter(Boolean).map(esc).join(' · ')}</span></div>
+<p class="st" id="shopShip" style="margin:6px 0 0"></p>${p.bio?`<p style="margin:10px 0 0;max-width:40em">${esc(p.bio)}</p>`:''}</div>
+<div class="bar" style="margin:0"><button class="sm" data-seller="${esc(p.id)}">Ratings</button><button class="sm" id="shopShare">Share</button>${mine?'<a class="btn sm" href="#account/listings">Edit listings</a>':''}</div></div>
+${L.length?`<div class="ctl2">${games.length>1?`<div class="chips" id="shopG" role="group" aria-label="Game"><button data-sg="" aria-pressed="true">All</button>${games.map(g=>`<button data-sg="${g}" aria-pressed="false">${esc(GN[g][1])}</button>`).join('')}</div>`:''}<input type="search" id="shopQ" placeholder="Card name" aria-label="Search this shop"></div>
+<p class="st" id="shopN"></p><div class="grid" id="shopGrid"></div><p class="note">Postage not included</p>`:'<div class="empty"><h3>No cards for sale</h3></div>'}`;
+  $('#shopShare').onclick=shareShop;
+  if(L.length){$('#shopQ').value=SHOP.q;$('#shopQ').oninput=e=>{SHOP.q=e.target.value;paintShopGrid()};
+    const sg=$('#shopG');if(sg)sg.onclick=e=>{const b=e.target.closest('[data-sg]');if(!b)return;SHOP.g=b.dataset.sg;sg.querySelectorAll('[data-sg]').forEach(x=>{const on=x===b;x.setAttribute('aria-pressed',on)});paintShopGrid()};
+    paintShopGrid()}
+  paintShopShip()}
+function paintShopShip(){const el=$('#shopShip');if(!el||!SHOP||!SHIPDV||!(SHOP.p.id in SHIPP))return;const to=shipTo();
+  if(!to||(ME&&ME.id===SHOP.p.id)){el.textContent='';return}const q=quoteFor(SHOP.p.id,1,1);
+  el.innerHTML=q.error?`<span class="dn">${esc(q.error)}</span>`:`Postage to ${esc(cname(to))}: ${q.free?'free':`from ${eur(q.cost)}`}`}
+function paintShopGrid(){const {L,g,q}=SHOP,t=q.trim().toLowerCase();
+  const xs=L.filter(l=>(!g||l.game===g)&&(!t||(l.card_name||'').toLowerCase().includes(t)));
+  $('#shopN').textContent=xs.length===L.length?`${L.length} ${L.length===1?'card':'cards'} for sale`:`${xs.length} of ${L.length}`;
+  $('#shopGrid').innerHTML=xs.length?xs.map(l=>{const d=CAT[l.game],i=d&&d.byKey?d.byKey.get(l.card_key):null,
+      line=`<b>${fmt(l.price,'EUR')}</b> · ${esc(l.condition)} ${esc(l.language)}${l.foil?' · foil':''}${l.quantity>1?` · ${l.quantity}×`:''}`,gk=`${esc(l.game)}|${esc(l.card_key)}`;
+    return i!=null?tileHTML(d,i,line).replace('<button class="tile"',`<button class="tile" data-card="${gk}"`)
+      :`<div class="tile"><div class="art"><div class="fb"><strong>${esc(l.card_name)}</strong></div></div><span class="nm">${esc(l.card_name)}</span><span class="sub"><span class="ln">${line}</span></span></div>`}).join('')
+    :'<div class="empty" style="grid-column:1/-1"><h3>No cards match</h3></div>'}
+async function shareShop(){const url=location.origin+location.pathname+'#seller/'+encodeURIComponent(SHOP.p.username);
+  if(navigator.share){try{await navigator.share({title:SHOP.p.username,url});return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(url);toast('Link copied',false)}catch(e){prompt('Link',url)}}
+
 /* account page */
 const OST={awaiting_payment:['Awaiting payment','st'],placed:['Waiting for seller',''],shipped:['On its way',''],received:['Received','up'],cancelled:['Cancelled','st']};
 const PAYOUT={held:'Paid · held until delivery',transferring:'Payout on its way',transferred:'Paid out',refunding:'Refund on its way',refunded:'Refunded',failed:'Payment problem: we are looking into it'};
@@ -1817,7 +1906,7 @@ async function renderAccount(){
   if(!body.dataset.tab||body.dataset.tab!==tab)body.innerHTML='<p class="st">Loading…</p>';body.dataset.tab=tab;
   const put=h=>{if(tok===acTok)body.innerHTML=h};
   try{
-    if(tab==='tools'){put(`<div class="tools">${[['import','Import CSV'],['pricing','Repricing'],['fees','Fees'],['api','Seller API'],...(ADMIN&&ADMIN.ok?[['admin','Dashboard']]:[])].map(([h,t])=>`<a href="#${h}">${t}</a>`).join('')}</div>`);return}
+    if(tab==='tools'){put(`<div class="tools">${[...(PROFILE&&PROFILE.username?[['seller/'+PROFILE.username,'Your shop']]:[]),['import','Import CSV'],['pricing','Repricing'],['fees','Fees'],['api','Seller API'],...(ADMIN&&ADMIN.ok?[['admin','Dashboard']]:[])].map(([h,t])=>`<a href="#${h}">${t}</a>`).join('')}</div>`);return}
     if(tab==='purchases'){
       const os=await BH.purchases();PURCH=os;
       const open=o=>o.status==='awaiting_payment'&&o.payment&&o.payment.status==='open'&&/^https:\/\//.test(o.payment.checkout_url||'')&&new Date(o.payment.expires_at)>Date.now();
@@ -2006,7 +2095,7 @@ async function renderAdmin(){const box=$('#admBody'),t=++admTok;
   [['acRev','revenue',1],['acSales','sales'],['acUsers','signups'],['acList','listings']].forEach(([id,key,m])=>admHover($('#'+id),s.daily,key,m))}
 
 /* ---------- routing ---------- */
-const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees','admin','sell','info'];
+const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees','admin','sell','info','seller'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
 function route(){const cm=location.hash.match(/^#card\/([a-z]+)\/(.+)$/);if(cm){history.replaceState(null,'',location.pathname+location.search+'#cards');let k=cm[2];try{k=decodeURIComponent(k)}catch(e){}openByKey(cm[1]+'|'+k)}
   const v=curView(),sub=location.hash.slice(1).split('/')[1];
@@ -2018,7 +2107,8 @@ function route(){const cm=location.hash.match(/^#card\/([a-z]+)\/(.+)$/);if(cm){
   if(v==='admin')renderAdmin();
   if(v==='sell')renderSell();
   if(v==='info')renderInfo(sub);
-  if(['sell','info'].includes(v))scrollTo(0,0);
+  if(v==='seller'){let n=sub||'';try{n=decodeURIComponent(n)}catch(e){}renderShop(n)}
+  if(['sell','info','seller'].includes(v))scrollTo(0,0);
   $$('#bnav a').forEach(a=>a.classList.toggle('on',a.dataset.v===(TOOLV.includes(v)?'account':v)));$('#nav a.sellb').classList.toggle('on',v==='sell');
   requestAnimationFrame(()=>$$('.tabs').forEach(tabFade));
   if(v==='import'&&!$('#csv').value)loadGame(G).then(d=>{if(!$('#csv').value){$('#csv').value=sampleCSV(d);parseCSV()}})}
