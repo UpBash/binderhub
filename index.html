@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="js/i18n.js" data-v="20261216d"></script>
+<script src="js/i18n.js" data-v="20261216e"></script>
 <title>Binderhub · trading cards from sellers across Europe</title>
 <meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece. Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
 <style>
@@ -42,7 +42,7 @@ nav a.on,.more.on summary{color:var(--ink)}
 .more div a:hover{background:var(--soft)}
 @media(max-width:700px){.seg{order:3;flex:1 1 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.seg button{padding:0 4px;font-size:14px;justify-content:center}.seg button i{display:none}.top .row{justify-content:space-between;flex-wrap:wrap}nav a,.more summary{padding:8px 7px}.logo{font-size:17px}}
 @media(max-width:380px){.seg button{font-size:13px;padding:0 2px;white-space:nowrap;letter-spacing:-.01em}}
-@media(max-width:480px){.logo span{display:none}.top .row{flex-wrap:wrap}nav{margin-left:auto}.dgrid .art{max-width:150px}}
+@media(max-width:340px){.logo span{display:none}}@media(max-width:480px){.top .row{flex-wrap:wrap}nav{margin-left:auto}.dgrid .art{max-width:150px}}
 main{max-width:1200px;margin:auto;padding:24px max(4vw,16px) 60px}
 .pn{padding:0}
 .search{position:relative;margin-bottom:22px}
@@ -137,7 +137,7 @@ nav a.sellb.on,nav a.sellb:hover{color:var(--bg);filter:brightness(1.15)}
 .steps li::before{content:counter(st);display:grid;place-items:center;width:30px;height:30px;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:700}
 .steps li p{margin:0;color:var(--mut);font-size:15px}
 .steps li .bar{margin:auto 0 0;padding-top:6px}
-.sellq{display:flex;gap:8px;max-width:560px}.sellq input{flex:1}
+.sellq{display:flex;gap:8px;max-width:560px;margin-top:auto;padding-top:6px}.sellq input{flex:1;min-width:0;background:var(--bg)}
 /* info pages */
 .doc{max-width:720px}.doc h2{font-size:19px;margin:26px 0 6px}.doc p,.doc li{color:var(--ink)}.doc ul{padding-left:20px}
 .doc .note{margin-top:28px}
@@ -479,13 +479,11 @@ h3.sec .rate{margin-left:6px}
 <p class="st" style="margin-top:8px;max-width:40em"><span id="sellFee"></span></p>
 <ol class="steps">
 <li><h3>Make a free account</h3><div class="bar" id="sellS1"></div></li>
-<li><h3>Find a card and list it</h3></li>
+<li><h3>Find a card and list it</h3><form class="sellq" id="sellF"><input type="search" id="sellQ" placeholder="Card name" aria-label="Card to sell"><button class="pri">Find</button></form></li>
 <li><h3>Many cards? Import them</h3><div class="bar"><a class="btn" href="#import">Import CSV</a></div></li>
 <li><h3>Ship and get paid</h3><div class="bar"><a class="btn" href="#fees">What you keep</a></div></li>
 </ol>
-<h2 style="font-size:19px;margin-bottom:10px">Which card do you want to sell?</h2>
-<form class="sellq" id="sellF"><input type="search" id="sellQ" placeholder="Card name or number" aria-label="Card to sell"><button class="pri">Find</button></form>
-<p class="note" id="sellMine" style="margin-top:14px"></p>
+<p class="note" id="sellMine" style="margin-top:0"></p>
 </section>
 
 <section id="v-info" class="hide doc">
@@ -821,7 +819,7 @@ function tileHTML(d,i,line){const c=d.cards[i],ref=refEUR(d,c[6]),k=d.lk?d.lk[i]
 /* offers per printing, fetched for the tiles on screen and kept for a minute: OFF[game] = Map(key -> {v, t}) */
 const OFF={},OFF_TTL=60e3;
 function offerOf(g,k){const e=OFF[g]&&OFF[g].get(k);return e&&Date.now()-e.t<OFF_TTL?e.v:undefined}
-const offTxt=o=>o===undefined?'<span>&nbsp;</span>':o===null?'<span class="none">No offers yet</span>':`<b class="from">From ${fmt(o.min,'EUR')}</b><span>${o.offers} ${o.offers===1?'offer':'offers'}</span>`;
+const offTxt=o=>o===undefined?'<span>&nbsp;</span>':o===null?'<span>&nbsp;</span>':`<b class="from">From ${fmt(o.min,'EUR')}</b><span>${o.offers} ${o.offers===1?'offer':'offers'}</span>`;
 let offRun=0;
 async function fillOffers(){const g=G,run=++offRun,tiles=[...document.querySelectorAll('#grid .tile[data-ck],#catGrid .tile[data-ck]')];
   const need=[...new Set(tiles.map(t=>t.dataset.ck).filter(k=>offerOf(g,k)===undefined))];
@@ -917,7 +915,7 @@ function renderCat(){
           h+=`<h3 class="gh">${esc(d.stapleLabel)}<button data-act="staples">See all ${d.stapleSet.size}</button></h3>`+L.map(i=>catTile(d,i)).join('');
           }
         else{const si=d.cur0??d.cur,s=d.sets[si],seen=new Set(hits.map(x=>x.i)),L=chase(d,setIdx(d,si).filter(i=>!seen.has(i)),24);
-          h+=`<h3 class="gh">Top cards of ${esc(s[1])}<button data-set="${si}">See the set</button></h3>`+L.map(i=>catTile(d,i,esc(d.cards[i][3]))).join('');
+          h+=`<h3 class="gh">Top cards of ${esc(s[1])}<button data-set="${si}">See the set</button></h3>`+L.map(i=>catTile(d,i)).join('');
           }}
       return out(hits.length?`${hits.length} ${hits.length===1?'card':'cards'} with activity on Binderhub`:'',h,note)}
     const L=await BH.recentListings(g,500).catch(e=>{out('',empty('Could not load listings',esc(e.message)));return null});
@@ -953,11 +951,11 @@ function openCard(g,i){
 <div class="dgrid" style="margin-top:14px"><div>${artHTML(d,i,1)}${alts?`<p class="st">This card has ${alts.length} different artworks across its printings.</p>`:''}</div>
 <div>
 <div class="facts"><div><b><button class="lk" id="dSet">${esc(s[1])}</button></b></div>${d.nameTags?d.nameTags[c[8]].map(t=>`<div><button class="lk" data-deck="${t}">${esc(d.tags[t])}</button></div>`).join(''):''}${d.stapleSet&&d.stapleSet.has(c[8])?`<div><span class="tag">${d.stapleLabel.startsWith('Commander')?'Commander staple':'Staple'}</span></div>`:''}<div><b>${esc(c[2])}</b></div><div>${esc(c[3]||'—')}</div>${c[4]?`<div><span class="tag v">${esc(c[4])}</span></div>`:''}</div>
-<div class="prices"><div><span class="st">Trend</span><div class="big">${d.currency?fmt(refEUR(d,c[6]),'EUR'):'—'}</div><span class="st">${!d.currency?'No market prices for this game':c[6]==null?'No market price yet':d.currency==='USD'?`${fmt(c[6],'USD')} on TCGplayer`:'Cardmarket trend'}</span></div>
-<div><span class="st">From</span><div class="big" id="dFrom">…</div><span class="st" id="dOffers">&nbsp;</span></div></div><div class="palert" id="dAlert"></div><div class="st">${have?`You have ${have} in stock`:'Not in your stock'}</div>
+<div class="prices">${d.currency?`<div><span class="st">Trend</span><div class="big">${fmt(refEUR(d,c[6]),'EUR')}</div><span class="st">${c[6]==null?'No market price yet':d.currency==='USD'?`${fmt(c[6],'USD')} on TCGplayer`:'Cardmarket trend'}</span></div>`:''}
+<div><span class="st">From</span><div class="big" id="dFrom">…</div><span class="st" id="dOffers">&nbsp;</span></div></div><div class="palert" id="dAlert"></div>${have?`<div class="st">You have ${have} in stock</div>`:''}
 <div class="cw"><svg id="chart" role="img" aria-label="Price history chart"></svg><div id="tip" class="hide"></div></div>
 <p class="note" id="hNote"></p>
-<h3 class="sec">For sale</h3><div id="offers"><p class="st">Loading offers…</p></div>
+<h3 class="sec" id="offH">For sale</h3><div id="offers"><p class="st">Loading offers…</p></div>
 <h3 class="sec">Sell this card</h3>
 <div class="addf"><div><label for="aCond">Condition</label><select id="aCond">${CONDS.map(x=>`<option ${x==='NM'?'selected':''}>${x}</option>`).join('')}</select></div>
 <div><label for="aLang">Language</label><select id="aLang">${BH.LANGS.map(x=>`<option>${x}</option>`).join('')}</select></div>
@@ -1019,17 +1017,19 @@ let pts=[];
 function drawChart(){
   if(!dc)return;const svg=$('#chart');if(!svg)return;const d=CAT[dc.g],c=d.cards[dc.i];
   const W=svg.clientWidth||600,H=170,L=52,Rr=14,T=16,B=26;
-  if(!d.currency){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No prices in this game's data source yet</text>`;$('#hNote').textContent='Price tracking for this game starts once a price source is connected.';return}
+  const cw=svg.parentElement;cw.classList.remove('hide');
+  if(!d.currency){cw.classList.add('hide');$('#hNote').textContent='';return}
   const h=HIST[dc.g+':s'+c[1]];
   if(!h||h.then){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Loading price history…</text>`;return}
   const arr=h.p[ck(d,dc.i)]||[];const P=h.dates.map((dt,k)=>[dt,arr[k]]).filter(x=>x[1]!=null);
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  if(!P.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">No price recorded for this printing</text>`;$('#hNote').textContent='';return}
+  if(!P.length){cw.classList.add('hide');$('#hNote').textContent='';return}
+  if(P.length===1){cw.classList.add('hide');$('#hNote').textContent=`Tracking started ${dayLbl(P[0][0])}. A new price is recorded every day. Prices in ${d.currency}: ${d.priceNote}.`;return}
   const vals=P.map(p=>p[1]),mn=Math.min(...vals),mx=Math.max(...vals),pad=(mx-mn)*.15||mx*.15||1,lo=Math.max(0,mn-pad),hi=mx+pad,n=P.length;
   const x=k=>n===1?(L+W-Rr)/2:L+k/(n-1)*(W-L-Rr),y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
   pts=P.map((p,k)=>[x(k),y(p[1]),p[1],p[0]]);
   const col=GN[dc.g][2],line=pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
-  let gr='';for(let k=0;k<=3;k++){const v=lo+(hi-lo)*k/3,yy=y(v);gr+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" stroke="var(--ln)"/><text x="${L-6}" y="${yy+4}" text-anchor="end">${v.toFixed(v<10?2:0)}</text>`}
+  let gr='';for(let k=0;k<=3;k++){const v=lo+(hi-lo)*k/3,yy=y(v);gr+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" stroke="var(--ln)"/><text x="${L-6}" y="${yy+4}" text-anchor="end">${v.toFixed(hi-lo<.3?3:v<10?2:0)}</text>`}
   const xl=n===1?[0]:[0,n-1];xl.forEach((k,j)=>gr+=`<text x="${x(k)}" y="${H-6}" text-anchor="${n===1?'middle':j?'end':'start'}">${dayLbl(P[k][0])}</text>`);
   svg.innerHTML=gr+(n>1?`<polygon points="${L},${H-B} ${line} ${W-Rr},${H-B}" fill="${col}" opacity=".14"/><polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round"/>`:'')+pts.map(p=>n<=40?`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${col}"/>`:'').join('')+`<circle id="dot" r="5" fill="${col}" stroke="var(--pn)" stroke-width="2" cx="-20" cy="-20"/>`;
   const ch=n>1?(vals[n-1]-vals[0])/vals[0]:0;
@@ -1443,7 +1443,8 @@ async function loadOffers(){
     PLAN=need?null:plan;
     const setBar=PLAN?`<div class="bar" style="margin:0 0 10px"><button class="pri" id="buySet" data-total="${tot.toFixed(2)}">Buy a playset · ${N}× for ${eur(tot)}</button><button id="cartSet">Add playset to cart</button><span class="st">${PLAN.length===1?'from one seller':`cheapest copies from ${PLAN.length} sellers`}</span></div>`:'';
     box.innerHTML=ls.length?setBar+(D?shipBar('offTo','Postage to',D,''):'')+`<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Condition</th><th class="num">Available</th><th class="num">Price</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr data-l="${l.id}"><td><button class="lk" data-seller="${esc(l.seller_id)}"><b>${esc(l.seller?.username||'—')}</b></button>${shipCell(l,D)}<div>${rateChip(st[l.seller_id])}</div></td><td>${vers(l)}${phBtn(l,'data-phl')}</td><td class="num">${l.quantity}</td><td class="num"><b>${eur(l.price)}</b></td><td>${ME&&l.seller_id===ME.id?'<span class="st">Your listing</span>':`<span class="buy">${l.quantity>1?`<input class="ed q" type="number" min="1" max="${l.quantity}" value="1" aria-label="Quantity to buy">`:''}<button class="sm pri" data-buy="${l.id}" data-p="${l.price}">Buy</button><button class="sm" data-cart="${l.id}">Add to cart</button></span>`}</td></tr>`).join('')}</tbody></table></div>`
-      :`<div class="empty" style="padding:20px 12px"><h3>Nobody is selling this printing yet</h3><button class="pri" id="sellThis">Sell yours</button></div>`;
+      :'';
+    if($('#offH'))$('#offH').classList.toggle('hide',!ls.length);
   }catch(e){box.innerHTML=`<p class="dn">${esc(e.message)}</p>`}
 }
 $('#dbox').addEventListener('click',async e=>{
