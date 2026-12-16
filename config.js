@@ -12,6 +12,9 @@ window.BH_CONFIG = {
   // Card payments with Stripe Connect (README: "Payments"). Turn on after deploying the pay function,
   // and also run in the SQL editor: update app_settings set payments_required = true;
   payments: false,
+  // Emails for price alerts and orders (README: "Price alerts and emails"). Turn on after deploying the mail
+  // function: it shows the email settings under Account -> Settings.
+  emails: false,
   // Shown to sellers; keep it the same as the pay function's PLATFORM_FEE_PERCENT secret
   feePercent: 3,
   // Payments service address, if you put it behind your own domain. Empty: <supabaseUrl>/functions/v1/pay

@@ -27,6 +27,7 @@
   let shipFile = null;
   const shipFromFile = () => shipFile || (shipFile = fetch('data/shipping.json').then(r => { if (!r.ok) throw 0; return r.json() })
     .catch(() => { shipFile = null; fail('Could not load the postage table. Check your connection and try again') }));
+  const checkPhotos = p => { if (p !== undefined && !(Array.isArray(p) && p.length <= 4 && p.every(x => typeof x === 'string'))) fail('Up to 4 photos a listing') };
   const checkListing = r => {
     if (!(r.price >= 0.02 && r.price <= 100000)) fail('Price must be between €0.02 and €100,000');
     if (!(Number.isInteger(r.quantity) && r.quantity >= 0 && r.quantity <= 9999)) fail('Quantity must be 0 to 9,999');
@@ -34,7 +35,7 @@
 
   /* ---------------- Supabase ---------------- */
   function supabaseBackend() {
-    let sb, me = null, ready;
+    let sb, me = null, ready, photosOk = null;
     const here = () => location.origin + location.pathname;
     const nice = e => {
       const m = (e && e.message) || String(e);
@@ -130,9 +131,37 @@
       async myListings() { return q(sb.from('listings').select('*').eq('seller_id', uid()).neq('status', 'removed').order('created_at', { ascending: false }).limit(1000)) },
       async addListing(r) {
         const row = { ...pick(r, [...CARD_FIELDS, 'condition', 'language', 'foil', 'price', 'quantity']), seller_id: uid() };
-        checkListing(row); return q(sb.from('listings').insert(row).select().single());
+        if (r.photos && r.photos.length) row.photos = r.photos;
+        checkListing(row); checkPhotos(row.photos); return q(sb.from('listings').insert(row).select().single());
       },
-      async updateListing(id, p) { const row = pick(p, ['price', 'quantity']); checkListing({ price: 1, quantity: 1, ...row }); return q(sb.from('listings').update(row).eq('id', id).select().single()) },
+      async updateListing(id, p) { const row = pick(p, ['price', 'quantity', 'photos']); checkListing({ price: 1, quantity: 1, ...row }); checkPhotos(row.photos); return q(sb.from('listings').update(row).eq('id', id).select().single()) },
+      /* listing photos: the public bucket "listing-photos", each seller in their own folder, a small copy ("_t") next to each */
+      photoUrl(p, small) {
+        if (/^data:/.test(p)) return p;
+        const path = small ? p.replace(/\.(webp|jpg)$/, '_t.$1') : p;
+        return cfg.supabaseUrl.replace(/\/$/, '') + '/storage/v1/object/public/listing-photos/' + path.split('/').map(encodeURIComponent).join('/');
+      },
+      async photosReady() {
+        if (photosOk == null) photosOk = load().then(() => q(sb.from('listings').select('photos').limit(1))).then(() => true, () => false);
+        return photosOk;
+      },
+      async uploadPhoto(img) {
+        const name = uid() + '/' + crypto.randomUUID().replace(/-/g, '').slice(0, 20) + '.' + img.ext, type = img.ext === 'webp' ? 'image/webp' : 'image/jpeg';
+        const up = (path, blob) => q(sb.storage.from('listing-photos').upload(path, blob, { contentType: type, cacheControl: '31536000', upsert: false }));
+        await up(name, img.full); await up(name.replace(/\.(webp|jpg)$/, '_t.$1'), img.small);
+        return name;
+      },
+      async deletePhotos(paths) {
+        const all = (paths || []).filter(p => !/^data:/.test(p)).flatMap(p => [p, p.replace(/\.(webp|jpg)$/, '_t.$1')]);
+        if (all.length) try { await sb.storage.from('listing-photos').remove(all) } catch (e) { }
+      },
+      /* which notifications also come by email, and in which language (null: the database has no such table yet) */
+      emails: !!cfg.emails,
+      async mailPrefs() {
+        try { return (await q(sb.from('notify_prefs').select('email_alerts,email_orders,lang').eq('user_id', uid()).maybeSingle())) || { email_alerts: true, email_orders: true, lang: null } }
+        catch (e) { return null }
+      },
+      async saveMailPrefs(p) { await q(sb.from('notify_prefs').upsert({ ...pick(p, ['email_alerts', 'email_orders', 'lang']), user_id: uid() })) },
       async removeListing(id) { await q(sb.from('listings').update({ status: 'removed' }).eq('id', id)) },
       async wishlist() { return q(sb.from('wishlist').select('*').eq('user_id', uid()).order('created_at', { ascending: false })) },
       async addWish(r) { await q(sb.from('wishlist').upsert({ ...pick(r, [...CARD_FIELDS, 'max_price']), user_id: uid() })) },
@@ -341,16 +370,26 @@
       },
       async myListings() { fresh(); return db.listings.filter(l => l.seller_id === uid() && l.status !== 'removed').sort((a, b) => b.id - a.id) },
       async addListing(r) {
-        const row = { ...pick(r, [...CARD_FIELDS, 'condition', 'language', 'foil', 'price', 'quantity']) }; checkListing(row); fresh();
-        const l = { id: db.seq++, seller_id: uid(), status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, ...row };
+        const row = { ...pick(r, [...CARD_FIELDS, 'condition', 'language', 'foil', 'price', 'quantity', 'photos']) }; checkListing(row); checkPhotos(row.photos); fresh();
+        const l = { id: db.seq++, seller_id: uid(), status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, photos: [], ...row };
         db.listings.push(l); wishAlerts(l, null); save(); return l;
       },
       async updateListing(id, p) {
-        const row = pick(p, ['price', 'quantity']); checkListing({ price: 1, quantity: 1, ...row }); fresh();
+        const row = pick(p, ['price', 'quantity', 'photos']); checkListing({ price: 1, quantity: 1, ...row }); checkPhotos(row.photos); fresh();
         const l = db.listings.find(x => x.id === id && x.seller_id === uid()) || fail('Listing not found');
         const old = { ...l }; Object.assign(l, row, { updated_at: now() }); wishAlerts(l, old); save(); return l;
       },
       async removeListing(id) { fresh(); const l = db.listings.find(x => x.id === id && x.seller_id === uid()); if (l) { l.status = 'removed'; save() } },
+      /* photos live inside this browser's storage, as data addresses */
+      photoUrl(p) { return p },
+      async photosReady() { return true },
+      async uploadPhoto(img) {
+        uid(); return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the photo')); r.readAsDataURL(img.demo || img.full) });
+      },
+      async deletePhotos() { },
+      emails: true,
+      async mailPrefs() { fresh(); return { email_alerts: true, email_orders: true, lang: null, ...((db.prefs || {})[uid()] || {}) } },
+      async saveMailPrefs(p) { fresh(); const me_ = uid(); db.prefs = db.prefs || {}; db.prefs[me_] = { ...(db.prefs[me_] || {}), ...pick(p, ['email_alerts', 'email_orders', 'lang']) }; save() },
       async wishlist() { fresh(); return db.wishlist.filter(w => w.user_id === uid()).sort((a, b) => b.created_at.localeCompare(a.created_at)) },
       async addWish(r) {
         fresh(); const me_ = uid(), ex = db.wishlist.find(w => w.user_id === me_ && w.game === r.game && w.card_key === r.card_key);

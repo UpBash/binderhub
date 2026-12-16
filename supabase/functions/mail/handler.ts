@@ -1,0 +1,137 @@
+// Binderhub emails: sends the bell's notifications (wishlist price alerts, order news) by email.
+//
+// POST /mail/run, called every few minutes by pg_cron with the header x-cron-secret.
+// The database decides what to send (mail_claim: one row per member, in the member's language, only the kinds
+// they want); this file writes the email and hands it to Resend. A send that fails is released for the next run.
+
+type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Record<string, unknown>[]>;
+type Env = (name: string) => string | undefined;
+type Item = { kind: string; title: string; body: string | null; link: string | null };
+
+const LANGS = ['en', 'de', 'fr', 'it', 'es', 'el'] as const;
+type Lang = typeof LANGS[number];
+
+// the same words the site uses (i18n/*.json), so an email reads like the bell
+const T: Record<Lang, Record<string, string>> = {
+  en: {
+    sale: '{A} is for sale', 'New order': 'New order', 'On its way': 'On its way', Delivered: 'Delivered', Cancelled: 'Cancelled',
+    Order: 'Order #{0}', many: '{0} new notifications', hi: 'Hi {A},', open: 'Open',
+    why: 'You get these emails for your wishlist and your orders. Choose which ones in Account → Settings.',
+    settings: 'Email settings',
+  },
+  de: {
+    sale: '{A} ist zu verkaufen', 'New order': 'Neue Bestellung', 'On its way': 'Unterwegs', Delivered: 'Zugestellt', Cancelled: 'Storniert',
+    Order: 'Bestellung #{0}', many: '{0} neue Benachrichtigungen', hi: 'Hallo {A},', open: 'Öffnen',
+    why: 'Du bekommst diese E-Mails zu deiner Wunschliste und deinen Bestellungen. Welche, wählst du unter Konto → Einstellungen.',
+    settings: 'E-Mail-Einstellungen',
+  },
+  fr: {
+    sale: '{A} est en vente', 'New order': 'Nouvelle commande', 'On its way': 'En route', Delivered: 'Livrée', Cancelled: 'Annulée',
+    Order: 'Commande n° {0}', many: '{0} nouvelles notifications', hi: 'Bonjour {A},', open: 'Ouvrir',
+    why: 'Vous recevez ces e-mails pour votre liste de souhaits et vos commandes. Choisissez lesquels dans Compte → Paramètres.',
+    settings: 'Paramètres e-mail',
+  },
+  it: {
+    sale: '{A} è in vendita', 'New order': 'Nuovo ordine', 'On its way': 'In viaggio', Delivered: 'Consegnato', Cancelled: 'Annullato',
+    Order: 'Ordine n. {0}', many: '{0} nuove notifiche', hi: 'Ciao {A},', open: 'Apri',
+    why: 'Ricevi queste e-mail per la tua lista desideri e i tuoi ordini. Scegli quali in Account → Impostazioni.',
+    settings: 'Impostazioni e-mail',
+  },
+  es: {
+    sale: '{A} está a la venta', 'New order': 'Nuevo pedido', 'On its way': 'En camino', Delivered: 'Entregado', Cancelled: 'Cancelado',
+    Order: 'Pedido n.º {0}', many: '{0} notificaciones nuevas', hi: 'Hola, {A}:', open: 'Abrir',
+    why: 'Recibes estos correos por tu lista de deseos y tus pedidos. Elige cuáles en Cuenta → Ajustes.',
+    settings: 'Ajustes de correo',
+  },
+  el: {
+    sale: 'Το {A} πωλείται', 'New order': 'Νέα παραγγελία', 'On its way': 'Καθ’ οδόν', Delivered: 'Παραδόθηκε', Cancelled: 'Ακυρώθηκε',
+    Order: 'Παραγγελία #{0}', many: '{0} νέες ειδοποιήσεις', hi: 'Γεια σου {A},', open: 'Άνοιγμα',
+    why: 'Λαμβάνεις αυτά τα email για τη λίστα επιθυμιών και τις παραγγελίες σου. Διάλεξε ποια στο Λογαριασμός → Ρυθμίσεις.',
+    settings: 'Ρυθμίσεις email',
+  },
+};
+const fill = (s: string, a: Record<string, string | number>) => s.replace(/\{(\w)\}/g, (m, k) => k in a ? String(a[k]) : m);
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+// one notification, in the member's language
+export function line(it: Item, lang: Lang, site: string): { title: string; body: string; url: string } {
+  const t = T[lang];
+  let title = it.title, body = it.body || '';
+  if (it.kind === 'wish') {
+    const m = /^(.*) is for sale$/.exec(title);
+    if (m) title = fill(t.sale, { A: m[1] });
+    body = body.replace(/ at (€[\d.,]+)/, ' · $1');
+  } else if (it.kind === 'order') {
+    const m = /^(New order|On its way|Delivered|Cancelled): (.*)$/.exec(title);
+    if (m) title = t[m[1]] + ': ' + m[2];
+    body = body.replace(/^Order #(\d+)/, (_, n) => fill(t.Order, { 0: n }));
+  }
+  const l = it.link || '';
+  const url = l.startsWith('card:')
+    ? site + '#card/' + l.slice(5).split('|')[0] + '/' + encodeURIComponent(l.slice(5).split('|').slice(1).join('|'))
+    : site + (l ? '#' + l.replace(/^#/, '') : '');
+  return { title, body, url };
+}
+
+export function compose(r: { username: string; lang: string; items: Item[] }, site: string, name: string) {
+  const lang = (LANGS as readonly string[]).includes(r.lang) ? r.lang as Lang : 'en';
+  const t = T[lang], ls = r.items.map((it) => line(it, lang, site));
+  const subject = ls.length === 1 ? ls[0].title : fill(t.many, { 0: ls.length });
+  const settings = site + '#account/settings';
+  const rows = ls.map((x) => `<tr><td style="padding:12px 0;border-top:1px solid #e4e4e7"><a href="${esc(x.url)}" style="color:#111;font-weight:600;font-size:15px;text-decoration:none">${esc(x.title)}</a>${x.body ? `<div style="font-size:14px;color:#52525b;margin-top:3px">${esc(x.body)}</div>` : ''}</td><td style="padding:12px 0 12px 12px;border-top:1px solid #e4e4e7;text-align:right;white-space:nowrap"><a href="${esc(x.url)}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;font-weight:600;font-size:13px;padding:7px 14px;border-radius:8px">${esc(t.open)}</a></td></tr>`).join('');
+  const html = `<!doctype html>
+<html lang="${lang}"><body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:32px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fff;border-radius:14px;padding:28px 28px 16px">
+<tr><td colspan="2" style="font-size:18px;font-weight:700;padding-bottom:20px"><span style="display:inline-block;width:12px;height:16px;background:#e11d1d;border-radius:3px;vertical-align:-2px;margin-right:8px"></span>${esc(name)}</td></tr>
+<tr><td colspan="2" style="font-size:15px;color:#3f3f46;padding-bottom:8px">${esc(fill(t.hi, { A: r.username }))}</td></tr>
+${rows}
+</table>
+<p style="font-size:12px;line-height:1.5;color:#a1a1aa;margin:16px auto 0;max-width:480px">${esc(t.why)} <a href="${esc(settings)}" style="color:#71717a">${esc(t.settings)}</a></p>
+</td></tr></table></body></html>`;
+  const text = [fill(t.hi, { A: r.username }), '', ...ls.flatMap((x) => [x.title, ...(x.body ? [x.body] : []), x.url, '']), t.why, settings].join('\n');
+  return { subject, html, text };
+}
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+
+// constant-time compare, so the secret cannot be guessed byte by byte
+function same(a: string, b: string) {
+  const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
+  let d = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) d |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return d === 0;
+}
+
+export function makeHandler(sql: Sql, env: Env, fetchFn: typeof fetch = fetch) {
+  return async (req: Request): Promise<Response> => {
+    const path = new URL(req.url).pathname.replace(/^.*\/mail/, '') || '/';
+    if (req.method !== 'POST' || path !== '/run') return json(404, { error: 'Not found' });
+    const secret = env('CRON_SECRET') || '';
+    if (!secret || !same(req.headers.get('x-cron-secret') || '', secret)) return json(401, { error: 'Not allowed' });
+    const key = env('RESEND_API_KEY');
+    if (!key) return json(503, { error: 'RESEND_API_KEY is not set' });
+    const site = (env('SITE_URL') || 'https://www.binderhub.eu/').replace(/\/?$/, '/');
+    const name = env('SITE_NAME') || 'Binderhub';
+    const from = env('MAIL_FROM') || `${name} <noreply@binderhub.eu>`;
+    const rows = await sql`select user_id, email, username, lang, ids, items from public.mail_claim(300)`;
+    let sent = 0, failed = 0;
+    for (const r of rows) {
+      const ids = (r.ids as (number | string)[]).map(Number);
+      const m = compose({ username: String(r.username), lang: String(r.lang), items: r.items as Item[] }, site, name);
+      let ok = false;
+      try {
+        const res = await fetchFn('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Idempotency-Key': `bh-mail-${ids[0]}-${ids[ids.length - 1]}-${ids.length}` },
+          body: JSON.stringify({ from, to: [r.email], subject: m.subject, html: m.html, text: m.text }),
+        });
+        ok = res.ok;
+      } catch { ok = false; }
+      if (ok) sent++;
+      else { failed++; await sql`select public.mail_release(${ids}::bigint[])`; }
+    }
+    return json(200, { sent, failed });
+  };
+}

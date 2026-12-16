@@ -215,6 +215,43 @@ To change a translation, edit the JSON file. To add a text, add its English key 
 
 Both need nothing extra: they come with `supabase/schema.sql`.
 
+## Price alerts and emails
+
+- **Price alert:** in a card's window, “🔔 Price alert” asks for a price. It is a wishlist entry with that price as
+  its limit (Account → Wishlist shows it as “Alert under €”). The bell says when an offer is at or under it.
+- **Emails:** the bell's news (price alerts, wishlist, orders) also goes out by email, at most one email per member
+  every few minutes, in the language the member uses the site in. Each member chooses under Account → Settings →
+  Emails. The database queues them (`notify_prefs`, `notifications.emailed_at`, `mail_claim`); the Edge Function
+  in `supabase/functions/mail` sends them with [Resend](https://resend.com). A send that fails is tried again on the
+  next run; news older than a day is never sent.
+
+Set up (once; until then the bell works as before and no emails go out):
+
+1. Run `binderhub_setup.sql` (or let the Update database workflow do it).
+2. Resend: verify the domain (the same DNS records as for the sign-up emails) and make an API key with
+   “Sending access”.
+3. Supabase → Edge Functions → Secrets: add `RESEND_API_KEY` (that key), `SITE_URL` (`https://www.binderhub.eu/`) and
+   `CRON_SECRET` (a long random text; the same one as the payments service if it is set up). Optional: `MAIL_FROM`
+   (default `Binderhub <noreply@binderhub.eu>`) and `SITE_NAME`.
+4. Deploy the function: `supabase functions deploy mail --no-verify-jwt`. Without the command line: Edge Functions →
+   Deploy a new function → Via Editor, name it `mail`, paste `index.ts` and `handler.ts`, and turn off “Verify JWT”.
+5. SQL editor, so it runs every 10 minutes:
+   ```
+   create extension if not exists pg_cron;  create extension if not exists pg_net;
+   select cron.schedule('bh-mail', '*/10 * * * *', $$select net.http_post('https://<your-project>.supabase.co/functions/v1/mail/run', '{}'::jsonb, '{}'::jsonb, '{"x-cron-secret":"<the same CRON_SECRET>"}'::jsonb)$$);
+   ```
+6. `config.js`: `emails: true`, so members see the email settings.
+
+## Listing photos
+
+Sellers can add up to 4 photos to a listing: when listing from a card's window, or later under Account → Listings →
+Photos. The browser makes each photo smaller before it uploads (at most 1600 pixels, WebP or JPEG, under 1 MB) and
+also makes a small copy for the offer list. Buyers see a photo button in the offer list and open the photos full size.
+
+The photos sit in the public storage bucket `listing-photos`, which `binderhub_setup.sql` creates: each seller can
+only write and delete in a folder named after their account, and a listing can only name photos from its seller's
+folder. Removing a listing deletes its photos. Nothing else to set up.
+
 ## Payments (Stripe Connect)
 
 Buyers pay by card at checkout. Binderhub holds the money until the buyer presses “I received it” (or 14 days after

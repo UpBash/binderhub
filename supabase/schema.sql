@@ -1151,3 +1151,90 @@ begin
 end $$;
 revoke all on function public.admin_stats(int) from public, anon;
 grant execute on function public.admin_stats(int) to authenticated;
+
+-- =====================================================================
+-- Emails: the bell's notifications also go out by email (supabase/functions/mail, every few minutes),
+-- one email per member per run, in the member's language. Each member chooses which kinds.
+-- =====================================================================
+create table if not exists public.notify_prefs (
+  user_id uuid primary key default auth.uid() references public.profiles (id) on delete cascade,
+  email_alerts boolean not null default true,
+  email_orders boolean not null default true,
+  lang text not null default 'en' check (lang in ('en', 'de', 'fr', 'it', 'es', 'el')),
+  updated_at timestamptz not null default now()
+);
+alter table public.notify_prefs enable row level security;
+drop policy if exists "own email settings" on public.notify_prefs;
+create policy "own email settings" on public.notify_prefs for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+revoke all on public.notify_prefs from anon;
+drop trigger if exists notify_prefs_touch on public.notify_prefs;
+create trigger notify_prefs_touch before update on public.notify_prefs for each row execute function public.touch();
+
+alter table public.notifications add column if not exists emailed_at timestamptz;
+create index if not exists notifications_unmailed on public.notifications (id) where emailed_at is null;
+
+-- take the notifications still to email (at most p_limit), mark them sent, and return them per member.
+-- Ones older than a day, or of a kind the member does not want by email, are marked and never sent.
+create or replace function public.mail_claim(p_limit int default 300)
+returns table (user_id uuid, email text, username text, lang text, ids bigint[], items jsonb)
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.notifications n set emailed_at = now()
+  where n.emailed_at is null and (n.created_at < now() - interval '1 day' or not exists (
+    select 1 from auth.users u left join public.notify_prefs p on p.user_id = u.id
+    where u.id = n.user_id and u.email is not null and u.email <> ''
+      and case n.kind when 'wish' then coalesce(p.email_alerts, true) when 'order' then coalesce(p.email_orders, true) else false end));
+  return query
+  with picked as (
+    select n.id from public.notifications n where n.emailed_at is null
+    order by n.id limit greatest(1, least(p_limit, 1000)) for update skip locked
+  ), done as (
+    update public.notifications n set emailed_at = now() from picked where n.id = picked.id returning n.*
+  )
+  select d.user_id, u.email::text, max(pr.username), coalesce(max(p.lang), 'en'), array_agg(d.id order by d.id),
+         jsonb_agg(jsonb_build_object('kind', d.kind, 'title', d.title, 'body', d.body, 'link', d.link) order by d.id)
+  from done d join auth.users u on u.id = d.user_id join public.profiles pr on pr.id = d.user_id
+  left join public.notify_prefs p on p.user_id = d.user_id
+  group by d.user_id, u.email;
+end $$;
+-- an email that could not be sent: try these again on the next run
+create or replace function public.mail_release(p_ids bigint[]) returns void
+language sql security definer set search_path = public as $$
+  update public.notifications set emailed_at = null where id = any(p_ids) and created_at > now() - interval '1 day';
+$$;
+revoke all on function public.mail_claim(int) from public, anon, authenticated;
+revoke all on function public.mail_release(bigint[]) from public, anon, authenticated;
+
+-- =====================================================================
+-- Listing photos: up to 4 per listing, in the public storage bucket "listing-photos".
+-- Each seller writes only in a folder named after their account id; a listing names its photos by path.
+-- The site also stores a small copy next to each photo, with "_t" before the extension.
+-- =====================================================================
+create or replace function public.photos_ok(p_seller uuid, p text[]) returns boolean
+language sql immutable as $$
+  select cardinality(p) <= 4 and coalesce(bool_and(x ~ ('^' || p_seller::text || '/[A-Za-z0-9_-]{8,64}\.(webp|jpg)$')), true)
+  from unnest(p) x
+$$;
+alter table public.listings add column if not exists photos text[] not null default '{}';
+alter table public.listings drop constraint if exists listings_photos_ok;
+alter table public.listings add constraint listings_photos_ok check (public.photos_ok(seller_id, photos));
+
+do $$
+begin
+  if to_regclass('storage.buckets') is null then return; end if;
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('listing-photos', 'listing-photos', true, 1048576, array['image/webp', 'image/jpeg'])
+  on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+  drop policy if exists "listing photos: add to own folder" on storage.objects;
+  create policy "listing photos: add to own folder" on storage.objects for insert to authenticated
+    with check (bucket_id = 'listing-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+  drop policy if exists "listing photos: see own folder" on storage.objects;
+  create policy "listing photos: see own folder" on storage.objects for select to authenticated
+    using (bucket_id = 'listing-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+  drop policy if exists "listing photos: delete from own folder" on storage.objects;
+  create policy "listing photos: delete from own folder" on storage.objects for delete to authenticated
+    using (bucket_id = 'listing-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+exception when insufficient_privilege then
+  raise warning 'Listing photos: could not set up the storage bucket here. Make it in Storage: a public bucket "listing-photos" whose authenticated users may insert, select and delete in the folder named after their own id.';
+end $$;
