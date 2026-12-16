@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>try{var t=localStorage.getItem('bh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="js/i18n.js" data-v="20261216h"></script>
+<script src="js/i18n.js" data-v="20261217a"></script>
 <title>Binderhub · trading cards from sellers across Europe</title>
 <meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece. Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
 <style>
@@ -336,6 +336,14 @@ h3.sec .rate{margin-left:6px}
 .rv{border-top:1px solid var(--ln);padding:12px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
+.awayb{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--soft);margin:0 0 14px}
+.awayf{max-width:600px;padding:16px 18px;border-radius:14px;background:var(--soft);margin:0 0 18px}
+.awayf h3{margin:0 0 4px}.awayf .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px}
+.wlbuy{padding:14px 16px;border-radius:14px;background:var(--soft);margin:0 0 18px}
+.wlbuy .addf{margin:10px 0 4px}
+.chrow{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin-top:12px;min-height:0}
+.chrow .chips button{padding:3px 11px;font-size:13px}
+.flw{list-style:none;padding:0;margin:0;max-width:600px}.flw li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-top:1px solid var(--ln)}
 .tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:8px}
 .tools a{display:block;padding:20px 18px;border-radius:14px;background:var(--soft);color:var(--ink);font-weight:600;text-decoration:none}
 .tools a:hover{background:var(--ln)}
@@ -462,6 +470,7 @@ h3.sec .rate{margin-left:6px}
 <div id="acIn" class="hide">
 <h1 id="acName"></h1>
 <div class="ctl" id="acMeta"></div>
+<div id="awayNote"></div>
 <nav class="tabs" id="acTabs" aria-label="Account"><a href="#account/purchases">Purchases</a><a href="#account/listings">Listings</a><a href="#account/wishlist">Wishlist</a><a href="#account/offers">Offers</a><a href="#account/payouts" id="payTab" class="hide">Payouts</a><a href="#account/shipping">Shipping</a><a href="#account/settings">Settings</a><a href="#account/tools">Seller tools</a></nav>
 <div id="acBody"></div>
 </div>
@@ -1101,7 +1110,7 @@ function openCard(g,i){
 <div class="facts"><div><b><button class="lk" id="dSet">${esc(s[1])}</button></b></div>${d.nameTags?d.nameTags[c[8]].map(t=>`<div><button class="lk" data-deck="${t}">${esc(d.tags[t])}</button></div>`).join(''):''}${d.stapleSet&&d.stapleSet.has(c[8])?`<div><span class="tag">${d.stapleLabel.startsWith('Commander')?'Commander staple':'Staple'}</span></div>`:''}<div><b>${esc(c[2])}</b></div><div>${esc(c[3]||'—')}</div>${c[4]?`<div><span class="tag v">${esc(c[4])}</span></div>`:''}</div>
 <div class="prices">${d.currency?`<div><span class="st">Trend</span><div class="big">${fmt(refEUR(d,c[6]),'EUR')}</div><span class="st">${c[6]==null?'No market price yet':d.currency==='USD'?`${fmt(c[6],'USD')} on TCGplayer`:'Cardmarket trend'}</span></div>`:''}
 <div><span class="st">From</span><div class="big" id="dFrom">…</div><span class="st" id="dOffers">&nbsp;</span></div></div><div class="palert" id="dAlert"></div>${have?`<div class="st">You have ${have} in stock</div>`:''}
-<div class="cw"><svg id="chart" role="img" aria-label="Price history chart"></svg><div id="tip" class="hide"></div></div>
+<div class="chrow"><span class="st" id="chLH"></span><div class="chips" id="chr" role="group" aria-label="Period"></div></div><div class="cw"><svg id="chart" role="img" aria-label="Price history chart"></svg><div id="tip" class="hide"></div></div>
 <p class="note" id="hNote"></p>
 <h3 class="sec" id="offH">For sale</h3><div id="offers"><p class="st">Loading offers…</p></div>
 <h3 class="sec">Sell this card</h3>
@@ -1166,19 +1175,24 @@ ${prints.length>1?`<div class="prow" role="list" aria-label="Printings">${strip.
 function closeCard(){$('#dlg').classList.add('hide');dc=null}
 $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeCard()});
 const dayLbl=iso=>new Date(iso+'T12:00').toLocaleDateString(LOC,{day:'numeric',month:'short',year:'numeric'});
-let pts=[];
+let pts=[],CHR='all';
+document.addEventListener('click',e=>{const b=e.target.closest('[data-chr]');if(b){CHR=b.dataset.chr;drawChart()}});
 function drawChart(){
-  if(!dc)return;const svg=$('#chart');if(!svg)return;const d=CAT[dc.g],c=d.cards[dc.i];
+  if(!dc)return;const svg=$('#chart');if(!svg)return;const d=CAT[dc.g],c=d.cards[dc.i];$('#chr').innerHTML='';$('#chLH').textContent='';
   const W=svg.clientWidth||600,H=170,L=52,Rr=14,T=16,B=26;
   const cw=svg.parentElement;cw.classList.remove('hide');
   if(!d.currency){cw.classList.add('hide');$('#hNote').textContent='';return}
   const h=HIST[dc.g+':s'+c[1]];
   if(!h||h.then){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Loading price history…</text>`;return}
-  const arr=h.p[ck(d,dc.i)]||[];const P=h.dates.map((dt,k)=>[dt,arr[k]]).filter(x=>x[1]!=null);
+  const arr=h.p[ck(d,dc.i)]||[];let P=h.dates.map((dt,k)=>[dt,arr[k]]).filter(x=>x[1]!=null);
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   if(!P.length){cw.classList.add('hide');$('#hNote').textContent='';return}
   if(P.length===1){cw.classList.add('hide');$('#hNote').textContent=`Tracking started ${dayLbl(P[0][0])}. A new price is recorded every day. Prices in ${d.currency}: ${d.priceNote}.`;return}
-  const vals=P.map(p=>p[1]),mn=Math.min(...vals),mx=Math.max(...vals),pad=(mx-mn)*.15||mx*.15||1,lo=Math.max(0,mn-pad),hi=mx+pad,n=P.length;
+  // periods: only those shorter than the history we have
+  const last=Date.parse(P[P.length-1][0]),span=(last-Date.parse(P[0][0]))/864e5,opts=[['1m',31,'1 month'],['3m',92,'3 months'],['1y',366,'1 year']].filter(o=>span>o[1]),sel=opts.find(o=>o[0]===CHR);
+  if(opts.length)$('#chr').innerHTML=[...opts,['all',0,'All']].map(([k,,t])=>`<button type="button" data-chr="${k}" aria-pressed="${sel?sel[0]===k:k==='all'}">${t}</button>`).join('');
+  if(sel)P=P.filter(p=>Date.parse(p[0])>=last-sel[1]*864e5);
+  const vals=P.map(p=>p[1]),mn=Math.min(...vals),mx=Math.max(...vals);$('#chLH').textContent=`Low ${fmt(mn,d.currency)} · High ${fmt(mx,d.currency)}`;const pad=(mx-mn)*.15||mx*.15||1,lo=Math.max(0,mn-pad),hi=mx+pad,n=P.length;
   const x=k=>n===1?(L+W-Rr)/2:L+k/(n-1)*(W-L-Rr),y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
   pts=P.map((p,k)=>[x(k),y(p[1]),p[1],p[0]]);
   const col=GN[dc.g][2],line=pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
@@ -1396,9 +1410,20 @@ function renderFees(){
 /* ---------- accounts ---------- */
 let MYL=new Map(),ME=null,PROFILE=null,WISH=new Map(),SALES=[],afterAuth=null,acTab='purchases',acTok=0,acRefresh=0;
 const cardRow=(g,d,i)=>{const c=d.cards[i],s=d.sets[c[1]];return {game:g,card_key:ck(d,i),card_name:c[0],set_code:s[0],set_name:s[1],number:c[2],version:c[4]||null}};
+const awayNow=p=>!!(p&&p.away&&(!p.away_until||p.away_until>new Date().toISOString().slice(0,10)));
+let FOLLOWING=null;
+async function loadFollowing(){if(!ME){FOLLOWING=null;return []}if(!FOLLOWING)FOLLOWING=await BH.following().catch(()=>[]);return FOLLOWING}
+const isFol=id=>!!(FOLLOWING&&FOLLOWING.some(f=>f.seller_id===id));
+function paintAway(){const el=$('#awayNote');if(!el)return;
+  el.innerHTML=awayNow(PROFILE)?`<div class="awayb"><b>Holiday mode is on</b><span class="st">${PROFILE.away_until?`Buyers cannot see your listings until <span>${dayLbl(PROFILE.away_until)}</span>`:'Buyers cannot see your listings'}</span><button class="sm" id="awayOff">Turn off</button></div>`:''}
+async function setAway(away,until){
+  try{PROFILE=await BH.saveProfile({away,away_until:away?(until||null):null});toast(awayNow(PROFILE)?'Holiday mode is on':'Holiday mode is off',false)}catch(err){toast(err.message,false)}
+  paintAway();if(curView()==='account'&&acTab==='tools')renderAccount()}
+document.addEventListener('click',e=>{if(e.target.closest('#awayOff'))setAway(false,null)});
 function needAuth(why,then){if(ME)return true;afterAuth=then||null;openAuth('signin',why);return false}
 let rP=null;
 function refreshMe(){return rP||(rP=(async()=>{
+  FOLLOWING=null;
   if(!BH.user()){PROFILE=null;WISH=new Map();SALES=[];return}
   try{const [p,w,s]=await Promise.all([BH.profile(),BH.wishlist(),BH.sales()]);PROFILE=p;WISH=new Map(w.map(x=>[x.game+'|'+x.card_key,x]));SALES=s;
     if(BH.mailPrefs){const L=(window.BHI18N&&BHI18N.lang)||'en';BH.mailPrefs().then(mp=>{if(mp&&mp.lang!==L)return BH.saveMailPrefs({lang:L})}).catch(()=>{})}}
@@ -1669,7 +1694,8 @@ async function ensureCountry(){
   try{await saveCountry(c);return true}catch(e){toast(e.message,false);return false}}
 document.addEventListener('change',async e=>{const t=e.target.closest('[data-shipto]');if(!t)return;
   try{if(await saveCountry(t.value))toast(`Saved ${cname(t.value)} as your country`,false)}catch(err){toast(err.message,false)}
-  if(dc)loadOffers();if(curView()==='cart'){if(location.hash.startsWith('#cart/deck')){if(DK)renderDeck()}else renderCart()}});
+  if(dc)loadOffers();if(curView()==='cart'){if(location.hash.startsWith('#cart/deck')){if(DK&&!DK.wish)renderDeck()}else renderCart()}
+  else if(curView()==='account'&&acTab==='wishlist'&&DK&&DK.wish)renderDeck()});
 
 /* ---------- cart: listings from any sellers, bought together ---------- */
 let CART=[];try{CART=JSON.parse(localStorage.getItem('bh-cart'))||[]}catch(e){}
@@ -1784,11 +1810,11 @@ function editDist(a,b,max){let prev=Array.from({length:b.length+1},(_,i)=>i);
   return prev[b.length]}
 const newestPrint=(d,name)=>(d.byName.get(name)||[]).slice().sort((a,b)=>d.rank.get(d.cards[a][1])-d.rank.get(d.cards[b][1]))[0];
 // cheapest copies for each card; "few" first gives whole groups of cards to sellers who have several of them at close to the lowest price
-function planDeck(lines,offers,minC,mode){
+function planDeck(lines,offers,minC,mode,K=o=>o.card_name){
   const by=new Map(),left=new Map(),picks=new Map(),stock=new Map();
-  for(const o of offers){if(ME&&o.seller_id===ME.id)continue;if(CONDS.indexOf(o.condition)>minC)continue;if(!by.has(o.card_name))by.set(o.card_name,[]);by.get(o.card_name).push(o);stock.set(o.id,o.quantity)}
+  for(const o of offers){if(ME&&o.seller_id===ME.id)continue;if(CONDS.indexOf(o.condition)>minC)continue;const k=K(o);if(!by.has(k))by.set(k,[]);by.get(k).push(o);stock.set(o.id,o.quantity)}
   lines.forEach(l=>{if(l.name){left.set(l.name,l.qty);picks.set(l.name,[])}});
-  const take=(o,q)=>{picks.get(o.card_name).push([o,q]);left.set(o.card_name,left.get(o.card_name)-q);stock.set(o.id,stock.get(o.id)-q)};
+  const take=(o,q)=>{const k=K(o);picks.get(k).push([o,q]);left.set(k,left.get(k)-q);stock.set(o.id,stock.get(o.id)-q)};
   const cap=n=>{const os=by.get(n)||[];const c=os.find(o=>stock.get(o.id)>0);return c?c.price*1.25+0.10:-1};
   if(mode==='few')for(let round=0;round<200;round++){
     const score=new Map();
@@ -1801,7 +1827,7 @@ function planDeck(lines,offers,minC,mode){
       for(const o of by.get(n)||[]){if(r<=0||o.price>lim)break;if(o.seller_id!==best)continue;const s=stock.get(o.id);if(s>0){const q=Math.min(s,r);take(o,q);r-=q}}}
   }
   for(const [n,need] of left){let r=need;for(const o of by.get(n)||[]){if(r<=0)break;const s=stock.get(o.id);if(s>0){const q=Math.min(s,r);take(o,q);r-=q}}}
-  return mkPlan(picks,new Set(offers.map(o=>o.card_name)),by);
+  return mkPlan(picks,new Set(offers.map(K)),by);
 }
 function mkPlan(picks,anyCond,by){const all=[...picks.values()].flat();
   return {picks,anyCond,by,total:all.reduce((a,[o,q])=>a+o.price*q,0),sellers:new Set(all.map(([o])=>o.seller_id)).size,got:all.reduce((a,[,q])=>a+q,0)}}
@@ -1846,30 +1872,43 @@ $('#dkF').addEventListener('submit',async e=>{
   }catch(err){m.textContent=err.message}finally{b.disabled=false;b.textContent='Find the cards'}
 });
 $('#dkC').addEventListener('change',()=>{if(DK)renderDeck()});
+// Buy my wishlist: the same planner, one line per wishlist card (that printing, or any printing of the name)
+let WL={g:'',p:'exact',n:1,c:6,max:true};
+async function runWish(){const b=$('#wlGo'),out=$('#wlOut');if(!b||!out)return;b.disabled=true;b.textContent='Finding the cards…';
+  try{const g=WL.g,ws=[...WISH.values()].filter(w=>w.game===g),d=ensureIdx(await loadGame(g)),exact=WL.p==='exact',lines=[],mx=new Map();
+    for(const w of ws){const id=exact?w.card_key:w.card_name,lim=WL.max?w.max_price:null;
+      if(!mx.has(id)){mx.set(id,lim);const i=exact?d.byKey.get(w.card_key):newestPrint(d,w.card_name);lines.push({qty:WL.n,name:id,label:w.card_name,idx:i==null?null:i,cell:exact?cardCell(w):null})}
+      else{const a=mx.get(id);mx.set(id,a==null||lim==null?null:Math.max(a,lim))}}
+    const all=exact?await BH.offersForKeys(g,lines.map(l=>l.name)):await BH.offersForNames(g,lines.map(l=>l.name));
+    const K=exact?(o=>o.card_key):(o=>o.card_name),offers=all.filter(o=>{const m=mx.get(K(o));return m==null||o.price<=m}),cut=new Set(all.filter(o=>!offers.includes(o)).map(K));
+    if(offers.length&&await shipD().catch(()=>null))await shipProfs(offers.map(o=>o.seller_id)).catch(()=>{});
+    if(!$('#wlOut'))return;DK={g,lines,offers,mode:'cheap',wish:true,K,cut,minC:WL.c,out:'#wlOut'};$('#dkOut').innerHTML='';renderDeck();
+    $('#wlOut').scrollIntoView({behavior:'smooth',block:'start'})}
+  catch(err){out.innerHTML=`<p class="dn">${esc(err.message)}</p>`}finally{if($('#wlGo')){b.disabled=false;b.textContent='Find the cheapest'}}}
 function renderDeck(){
-  const {g,lines}=DK,d=CAT[g],minC=+$('#dkC').value,to=shipTo();
+  const {g,lines}=DK,d=CAT[g],minC=DK.wish?DK.minC:+$('#dkC').value,to=shipTo(),K=DK.K||(o=>o.card_name),box=$(DK.out||'#dkOut');if(!box)return;
   // leave out sellers who cannot send to the buyer's country
   const offers=SHIPDV&&to?DK.offers.filter(o=>!quoteFor(o.seller_id,1,o.price).error):DK.offers,hidden=DK.offers.length-offers.length;
-  const cheap=improve(withPost(planDeck(lines,offers,minC,'cheap'))),few=improve(withPost(planDeck(lines,offers,minC,'few'))),better=few.sellers<cheap.sellers;
+  const cheap=improve(withPost(planDeck(lines,offers,minC,'cheap',K))),few=improve(withPost(planDeck(lines,offers,minC,'few',K))),better=few.sellers<cheap.sellers;
   if(!better)DK.mode='cheap';const P=DK.mode==='few'?few:cheap;DK.plan=P;
   const need=lines.reduce((a,l)=>a+l.qty,0),missing=lines.filter(l=>l.name&&(P.picks.get(l.name)||[]).reduce((a,[,q])=>a+q,0)<l.qty);
   const unknown=lines.filter(l=>!l.name);
   const withP=X=>X.post==null?eur(X.total):eur(X.grand)+' with postage';
-  $('#dkOut').innerHTML=`<h2 style="margin-top:28px">${P.got===need?'Everything is on sale':`${P.got} of ${need} cards found`}</h2>
-${SHIPDV?shipBar('dkTo','Ship to',SHIPDV,'Choose your country to include postage'):''}
+  box.innerHTML=`<h2 style="margin-top:${DK.wish?8:28}px">${P.got===need?'Everything is on sale':`${P.got} of ${need} cards found`}</h2>
+${SHIPDV?shipBar(DK.wish?'wlTo':'dkTo','Ship to',SHIPDV,'Choose your country to include postage'):''}
 <div class="kpis"><div><small>Cards</small><strong>${P.got} / ${need}</strong></div><div><small>Cards cost</small><strong>${eur(P.total)}</strong></div><div><small>Postage</small><strong>${P.post==null?'—':eur(P.post)}</strong></div><div><small>Total</small><strong>${eur(P.grand)}</strong></div><div><small>Sellers</small><strong>${P.sellers}</strong></div></div>
 ${better?`<div role="radiogroup" aria-label="How to choose sellers"><label class="chk"><input type="radio" name="dkm" value="cheap" ${DK.mode==='cheap'?'checked':''}> Cheapest: ${withP(cheap)} from ${cheap.sellers} sellers</label><label class="chk"><input type="radio" name="dkm" value="few" ${DK.mode==='few'?'checked':''}> Fewer sellers: ${withP(few)} from ${few.sellers} seller${few.sellers===1?'':'s'}</label></div>`:''}
 ${P.bad?`<p class="note dn">${P.bad} seller${P.bad===1?' cannot':'s cannot'} quote postage for this many cards. The cart will show who.</p>`:''}${hidden?`<p class="note">${hidden} offer${hidden===1?' is':'s are'} left out: ${hidden===1?'its seller does':'their sellers do'} not ship to ${esc(cname(to))}.</p>`:''}
-<div class="bar" style="margin:12px 0 18px"><button class="pri" id="dkCart" ${P.got?'':'disabled'}>Add ${P.got} card${P.got===1?'':'s'} to cart</button>${missing.length?`<button id="dkWish">Add ${missing.length} missing to wishlist</button>`:''}</div>
+<div class="bar" style="margin:12px 0 18px"><button class="pri" id="dkCart" ${P.got?'':'disabled'}>Add ${P.got} card${P.got===1?'':'s'} to cart</button>${missing.length&&!DK.wish?`<button id="dkWish">Add ${missing.length} missing to wishlist</button>`:''}</div>
 <div class="scroll"><table class="stack"><thead><tr><th>Card</th><th class="num">Need</th><th class="num">Found</th><th class="num">Cost</th><th>From</th></tr></thead><tbody>${lines.map((l,li)=>{
   if(!l.name)return `<tr><td><b>${esc(l.typed)}</b><div>${l.guess?`<button class="lk" data-guess="${li}">Did you mean ${esc(l.guess)}?</button>`:'<span class="st">Check the spelling, or the game</span>'}</div></td><td class="num">${l.qty}</td><td class="num">—</td><td class="num">—</td><td><span class="dn">Not in the ${esc(GN[g][1])} catalogue</span></td></tr>`;
-  const ps=P.picks.get(l.name)||[],got=ps.reduce((a,[,q])=>a+q,0),cost=ps.reduce((a,[o,q])=>a+o.price*q,0),i=newestPrint(d,l.name);
+  const ps=P.picks.get(l.name)||[],got=ps.reduce((a,[,q])=>a+q,0),cost=ps.reduce((a,[o,q])=>a+o.price*q,0),i=l.idx!==undefined?l.idx:newestPrint(d,l.name);
   const sel=[...new Set(ps.map(([o])=>o.seller?.username||'—'))];
-  return `<tr><td>${i!=null?`<button class="lk" data-card="${esc(g)}|${esc(d.keys[i])}">${esc(l.name)}</button>`:esc(l.name)}</td><td class="num">${l.qty}</td><td class="num">${got===l.qty?`<span class="up">${got}</span>`:got?`<b>${got}</b>`:'<span class="dn">0</span>'}</td><td class="num">${got?eur(cost):'—'}</td><td>${got?esc(sel.slice(0,3).join(', '))+(sel.length>3?` +${sel.length-3}`:''):`<span class="st">${P.anyCond.has(l.name)?'None in this condition':'Nobody is selling it'}</span>`}</td></tr>`}).join('')}</tbody></table></div>
+  return `<tr><td>${l.cell?l.cell:i!=null?`<button class="lk" data-card="${esc(g)}|${esc(d.keys[i])}">${esc(l.label||l.name)}</button>`:esc(l.label||l.name)}</td><td class="num">${l.qty}</td><td class="num">${got===l.qty?`<span class="up">${got}</span>`:got?`<b>${got}</b>`:'<span class="dn">0</span>'}</td><td class="num">${got?eur(cost):'—'}</td><td>${got?esc(sel.slice(0,3).join(', '))+(sel.length>3?` +${sel.length-3}`:''):`<span class="st">${P.anyCond.has(l.name)?'None in this condition':DK.cut&&DK.cut.has(l.name)?'None at your alert price':'Nobody is selling it'}</span>`}</td></tr>`}).join('')}</tbody></table></div>
 ${unknown.length?`<p class="note">${unknown.length} line${unknown.length===1?' was':'s were'} not recognised.</p>`:''}`;
 }
-$('#dkOut').addEventListener('change',e=>{if(e.target.name==='dkm'){DK.mode=e.target.value;renderDeck()}});
-$('#dkOut').addEventListener('click',async e=>{
+const dkChange=e=>{if(e.target.name==='dkm'&&DK){DK.mode=e.target.value;renderDeck()}};$('#dkOut').addEventListener('change',dkChange);$('#acBody').addEventListener('change',dkChange);
+const dkClick=async e=>{if(!DK||!e.target.closest('#dkOut,#wlOut'))return;
   const gb=e.target.closest('[data-guess]');
   if(gb){const l=DK.lines[+gb.dataset.guess];const t=$('#dkT');t.value=t.value.split(/\r?\n/).map(x=>{const p=parseDeck(x)[0];return p&&p.name===l.typed?`${p.qty} ${l.guess}`:x}).join('\n');$('#dkGo').click();return}
   if(e.target.closest('#dkCart')){let n=0,full=false;for(const ps of DK.plan.picks.values())for(const [o,q] of ps){const r=addToCart({...o,game:DK.g},q);if(r==='full')full=true;else if(r!=='own')n+=q}
@@ -1880,7 +1919,8 @@ $('#dkOut').addEventListener('click',async e=>{
       if([...WISH.values()].some(w=>w.game===DK.g&&w.card_name===l.name))continue;const i=newestPrint(d,l.name);if(i==null)continue;
       const r=cardRow(DK.g,d,i);try{await BH.addWish(r);WISH.set(DK.g+'|'+r.card_key,{...r,max_price:null,created_at:new Date().toISOString()});n++}catch(err){toast(err.message,false);break}}
     toast(n?`Added ${n} card${n===1?'':'s'} to your wishlist. You will be told when they go on sale`:'They are already on your wishlist',false);wb.disabled=false}
-});
+};
+$('#dkOut').addEventListener('click',dkClick);$('#acBody').addEventListener('click',dkClick);
 
 /* order status changes: from the orders board and from purchases */
 document.addEventListener('click',async e=>{
@@ -2002,20 +2042,21 @@ async function renderShop(name){const tok=++shopTok,box=$('#shopBody');
   if(!SHOP||SHOP.name.toLowerCase()!==String(name).toLowerCase()){SHOP=null;box.innerHTML='<p class="st">Loading…</p>';
     try{const p=await BH.sellerByName(name);if(tok!==shopTok)return;
       if(!p){box.innerHTML='<div class="empty"><h3>Seller not found</h3><p><a href="#cards">Browse cards</a></p></div>';return}
-      const [st,L]=await Promise.all([BH.sellerStats([p.id]),BH.sellerListings(p.id)]);if(tok!==shopTok)return;
+      const [st,L,fc]=await Promise.all([BH.sellerStats([p.id]),BH.sellerListings(p.id),BH.followerCount(p.id).catch(()=>null),loadFollowing()]);if(tok!==shopTok)return;
       const games=GAMES.map(x=>x[0]).filter(g=>L.some(l=>l.game===g));
       await Promise.all(games.map(g=>loadGame(g).then(d=>ensureIdx(d)).catch(()=>null)));if(tok!==shopTok)return;
-      SHOP={name:String(name),p,x:st[p.id]||{},L,games,g:'',q:''}}
+      SHOP={name:String(name),p,x:st[p.id]||{},L,games,g:'',q:'',fc}}
     catch(e){if(tok===shopTok)box.innerHTML=`<p class="dn">${esc(e.message)}</p>`;return}}
   paintShop();shipD().then(()=>shipProfs([SHOP.p.id])).then(()=>{if(tok===shopTok)paintShopShip()}).catch(()=>{})}
 function paintShop(){const {p,x,L,games}=SHOP,mine=ME&&ME.id===p.id;
   $('#shopBody').innerHTML=`<div class="sh"><div><h1 translate="no">${esc(p.username)}</h1>
-<div class="meta">${rateChip(x)}${x.sales?`<span class="st">${x.sales} ${x.sales===1?'sale':'sales'}</span>`:''}<span class="st">${[p.country,'Member since '+new Date(p.created_at).toLocaleDateString(LOC,{month:'long',year:'numeric'})].filter(Boolean).map(esc).join(' · ')}</span></div>
-<p class="st" id="shopShip" style="margin:6px 0 0"></p>${p.bio?`<p style="margin:10px 0 0;max-width:40em">${esc(p.bio)}</p>`:''}</div>
-<div class="bar" style="margin:0"><button class="sm" data-seller="${esc(p.id)}">Ratings</button><button class="sm" id="shopShare">Share</button>${mine?'<a class="btn sm" href="#account/listings">Edit listings</a>':''}</div></div>
+<div class="meta">${rateChip(x)}${x.sales?`<span class="st">${x.sales} ${x.sales===1?'sale':'sales'}</span>`:''}${SHOP.fc?`<span class="st">${SHOP.fc} ${SHOP.fc===1?'follower':'followers'}</span>`:''}<span class="st">${[p.country,'Member since '+new Date(p.created_at).toLocaleDateString(LOC,{month:'long',year:'numeric'})].filter(Boolean).map(esc).join(' · ')}</span></div>
+<p class="st" id="shopShip" style="margin:6px 0 0"></p>${awayNow(p)?`<div class="awayb" style="margin:10px 0 0"><b>On holiday</b><span class="st">${p.away_until?`Back on <span>${dayLbl(p.away_until)}</span>`:'Cards are hidden until the seller is back'}</span></div>`:''}${p.bio?`<p style="margin:10px 0 0;max-width:40em">${esc(p.bio)}</p>`:''}</div>
+<div class="bar" style="margin:0">${mine?'':`<button class="sm${isFol(p.id)?'':' pri'}" id="shopFol" aria-pressed="${isFol(p.id)}">${isFol(p.id)?'✓ Following':'Follow'}</button>`}<button class="sm" data-seller="${esc(p.id)}">Ratings</button><button class="sm" id="shopShare">Share</button>${mine?'<a class="btn sm" href="#account/listings">Edit listings</a>':''}</div></div>
 ${L.length?`<div class="ctl2">${games.length>1?`<div class="chips" id="shopG" role="group" aria-label="Game"><button data-sg="" aria-pressed="true">All</button>${games.map(g=>`<button data-sg="${g}" aria-pressed="false">${esc(GN[g][1])}</button>`).join('')}</div>`:''}<div class="chips"><button type="button" id="shopAO" aria-pressed="${SHOP.ao?'true':'false'}">Accepts offers</button></div><input type="search" id="shopQ" placeholder="Card name" aria-label="Search this shop"></div>
-<p class="st" id="shopN"></p><div class="grid" id="shopGrid"></div><p class="note">Postage not included</p>`:'<div class="empty"><h3>No cards for sale</h3></div>'}`;
+<p class="st" id="shopN"></p><div class="grid" id="shopGrid"></div><p class="note">Postage not included</p>`:`<div class="empty"><h3>${awayNow(p)&&!mine?'This seller is on holiday':'No cards for sale'}</h3>${mine||isFol(p.id)?'':'<p class="st" style="max-width:none;margin:0 auto">Follow the shop to hear when new cards arrive.</p>'}</div>`}`;
   $('#shopShare').onclick=shareShop;
+  if($('#shopFol'))$('#shopFol').onclick=()=>{if(needAuth('Sign in to follow shops.'))toggleFollow(p)};
   if(L.length){$('#shopQ').value=SHOP.q;$('#shopAO').onclick=e=>{SHOP.ao=!SHOP.ao;e.currentTarget.setAttribute('aria-pressed',SHOP.ao);paintShopGrid()};$('#shopQ').oninput=e=>{SHOP.q=e.target.value;paintShopGrid()};
     const sg=$('#shopG');if(sg)sg.onclick=e=>{const b=e.target.closest('[data-sg]');if(!b)return;SHOP.g=b.dataset.sg;sg.querySelectorAll('[data-sg]').forEach(x=>{const on=x===b;x.setAttribute('aria-pressed',on)});paintShopGrid()};
     paintShopGrid()}
@@ -2031,6 +2072,12 @@ function paintShopGrid(){const {L,g,q}=SHOP,t=q.trim().toLowerCase();
     return i!=null?tileHTML(d,i,line).replace('<button class="tile"',`<button class="tile" data-card="${gk}"`)
       :`<div class="tile"><div class="art"><div class="fb"><strong>${esc(l.card_name)}</strong></div></div><span class="nm">${esc(l.card_name)}</span><span class="sub"><span class="ln">${line}</span></span></div>`}).join('')
     :'<div class="empty" style="grid-column:1/-1"><h3>No cards match</h3></div>'}
+async function toggleFollow(p){const b=$('#shopFol');if(b)b.disabled=true;
+  try{await loadFollowing();const on=isFol(p.id);
+    if(on){await BH.unfollow(p.id);FOLLOWING=FOLLOWING.filter(f=>f.seller_id!==p.id);toast('You no longer follow this shop',false)}
+    else{await BH.follow(p.id);FOLLOWING=[{seller_id:p.id,created_at:new Date().toISOString(),seller:{username:p.username,country:p.country,away:p.away,away_until:p.away_until}},...FOLLOWING];toast('Following. You will hear when this shop lists new cards',false)}
+    if(SHOP&&SHOP.p.id===p.id){SHOP.fc=Math.max(0,(SHOP.fc||0)+(on?-1:1));paintShop()}}
+  catch(err){toast(err.message,false);if(b)b.disabled=false}}
 async function shareShop(){const url=location.origin+location.pathname+'#seller/'+encodeURIComponent(SHOP.p.username);
   if(navigator.share){try{await navigator.share({title:SHOP.p.username,url});return}catch(e){if(e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(url);toast('Link copied',false)}catch(e){prompt('Link',url)}}
@@ -2048,9 +2095,14 @@ async function renderAccount(){
   requestAnimationFrame(()=>{const t=$('#acTabs'),on=t.querySelector('a.on');if(on&&t.scrollWidth>t.clientWidth){t.scrollLeft=on.offsetLeft-t.offsetLeft-(t.clientWidth-on.offsetWidth)/2;tabFade(t)}});
   const tok=++acTok,body=$('#acBody'),tab=acTab;
   if(!body.dataset.tab||body.dataset.tab!==tab)body.innerHTML='<p class="st">Loading…</p>';body.dataset.tab=tab;
-  const put=h=>{if(tok===acTok)body.innerHTML=h};
+  const put=h=>{if(tok===acTok)body.innerHTML=h};paintAway();
   try{
-    if(tab==='tools'){put(`<div class="tools">${[...(PROFILE&&PROFILE.username?[['seller/'+PROFILE.username,'Your shop']]:[]),['import','Import CSV'],['pricing','Repricing'],['fees','Fees'],['api','Seller API'],...(ADMIN&&ADMIN.ok?[['admin','Dashboard']]:[])].map(([h,t])=>`<a href="#${h}">${t}</a>`).join('')}</div>`);return}
+    if(tab==='tools'){const tmr=new Date(Date.now()+864e5).toISOString().slice(0,10);
+      put(`<div class="awayf"><h3>Holiday mode</h3><p class="st" style="margin:0 0 10px">While it is on, buyers cannot see or buy your cards. Orders you already have still need to be sent.</p>
+<label class="chk"><input type="checkbox" id="awayOn" ${PROFILE&&PROFILE.away?'checked':''}> I am away: hide my listings</label>
+<div class="row"><label for="awayUntil">Back on</label><input type="date" id="awayUntil" min="${tmr}" value="${esc(PROFILE&&PROFILE.away_until||'')}"><span class="st">Optional. Your listings come back that day.</span></div></div><div class="tools">${[...(PROFILE&&PROFILE.username?[['seller/'+PROFILE.username,'Your shop']]:[]),['import','Import CSV'],['pricing','Repricing'],['fees','Fees'],['api','Seller API'],...(ADMIN&&ADMIN.ok?[['admin','Dashboard']]:[])].map(([h,t])=>`<a href="#${h}">${t}</a>`).join('')}</div>`);
+      if(tok===acTok){$('#awayOn').onchange=e=>setAway(e.target.checked,$('#awayUntil').value);$('#awayUntil').onchange=e=>{if($('#awayOn').checked||e.target.value){$('#awayOn').checked=true;setAway(true,e.target.value)}}}
+      return}
     if(tab==='purchases'){
       const os=await BH.purchases();PURCH=os;
       const open=o=>o.status==='awaiting_payment'&&o.payment&&o.payment.status==='open'&&/^https:\/\//.test(o.payment.checkout_url||'')&&new Date(o.payment.expires_at)>Date.now();
@@ -2077,9 +2129,23 @@ async function renderAccount(){
       put((recv.length||made.length)?`${recv.length?`<h3 class="sec">Offers on your listings${np?` <span class="mbadge">${np}</span>`:''}</h3>${tbl(recv,'buyer',sell)}`:''}${made.length?`<h3 class="sec">Your offers</h3>${tbl(made,'seller',buy)}`:''}<p class="note">An offer waits 3 days for an answer. Once accepted, the buyer has 48 hours to buy at that price.</p>`
         :`<div class="empty"><h3>No offers yet</h3><p class="st">Use “Make offer” in a card's “For sale” list.</p></div>`);
     }else if(tab==='wishlist'){
-      const ws=await BH.wishlist();WISH=new Map(ws.map(x=>[x.game+'|'+x.card_key,x]));const low=ws.length?await BH.lowest(ws):{};await Promise.all([...new Set(ws.map(w=>w.game))].map(g=>loadGame(g).catch(()=>0)));
-      put(ws.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th class="num">Trend</th><th class="num">Lowest offer</th><th class="num">Alert under €</th><th></th></tr></thead><tbody>${ws.map(w=>{const lo=low[w.game+'|'+w.card_key];return `<tr data-wg="${esc(w.game)}" data-wk="${esc(w.card_key)}"><td>${cardCell(w)}${w.version?`<div><span class="tag v">${esc(w.version)}</span></div>`:''}</td><td class="num">${(r=>r!=null?eur(r):'<span class="st">—</span>')(refOf({g:w.game,k:w.card_key}))}</td><td class="num">${lo!=null?`<b>${eur(lo)}</b>${w.max_price&&lo<=w.max_price?'<br><span class="up">Within your price</span>':''}`:'<span class="st">No offers yet</span>'}</td><td class="num"><input class="ed" type="number" step="0.01" min="0" value="${w.max_price??''}" placeholder="—" data-wf="max_price" aria-label="Alert under this price"></td><td><button class="sm" data-wrm="1">Remove</button></td></tr>`}).join('')}</tbody></table></div>`
-        :`<div class="empty"><h3>Your wishlist is empty</h3></div>`);
+      const [ws,fl]=await Promise.all([BH.wishlist(),BH.following().catch(()=>[])]);FOLLOWING=fl;WISH=new Map(ws.map(x=>[x.game+'|'+x.card_key,x]));const low=ws.length?await BH.lowest(ws):{};await Promise.all([...new Set(ws.map(w=>w.game))].map(g=>loadGame(g).catch(()=>0)));
+      const wg=GAMES.map(x=>x[0]).filter(g=>ws.some(w=>w.game===g));if(!wg.includes(WL.g))WL.g=wg.includes(G)?G:wg[0];
+      if(tok!==acTok)return;if(DK&&DK.wish)DK=null;
+      put(`${ws.length?`<form class="wlbuy" id="wlF"><b>Buy my wishlist</b> <span class="st">The cheapest sellers, postage included</span>
+<div class="addf">${wg.length>1?`<div><label for="wlG">Game</label><select id="wlG">${wg.map(g=>`<option value="${g}" ${g===WL.g?'selected':''}>${esc(GN[g][1])}</option>`).join('')}</select></div>`:''}
+<div><label for="wlP">Printing</label><select id="wlP"><option value="exact" ${WL.p==='exact'?'selected':''}>The one on my list</option><option value="any" ${WL.p==='any'?'selected':''}>Any printing</option></select></div>
+<div><label for="wlN">Copies of each</label><select id="wlN">${[1,2,3,4].map(n=>`<option ${n===WL.n?'selected':''}>${n}</option>`).join('')}</select></div>
+<div><label for="wlC">Condition at least</label><select id="wlC">${[[6,'Any'],[4,'LP'],[2,'EX'],[1,'NM']].map(([v,t])=>`<option value="${v}" ${v===WL.c?'selected':''}>${t}</option>`).join('')}</select></div></div>
+<label class="chk"><input type="checkbox" id="wlMax" ${WL.max?'checked':''}> Only up to my alert prices</label>
+<div class="bar" style="margin-top:10px"><button class="pri" type="submit" id="wlGo">Find the cheapest</button></div></form><div id="wlOut"></div>`:''}
+${ws.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th class="num">Trend</th><th class="num">Lowest offer</th><th class="num">Alert under €</th><th></th></tr></thead><tbody>${ws.map(w=>{const lo=low[w.game+'|'+w.card_key];return `<tr data-wg="${esc(w.game)}" data-wk="${esc(w.card_key)}"><td>${cardCell(w)}${w.version?`<div><span class="tag v">${esc(w.version)}</span></div>`:''}</td><td class="num">${(r=>r!=null?eur(r):'<span class="st">—</span>')(refOf({g:w.game,k:w.card_key}))}</td><td class="num">${lo!=null?`<b>${eur(lo)}</b>${w.max_price&&lo<=w.max_price?'<br><span class="up">Within your price</span>':''}`:'<span class="st">No offers yet</span>'}</td><td class="num"><input class="ed" type="number" step="0.01" min="0" value="${w.max_price??''}" placeholder="—" data-wf="max_price" aria-label="Alert under this price"></td><td><button class="sm" data-wrm="1">Remove</button></td></tr>`}).join('')}</tbody></table></div>`
+        :`<div class="empty"><h3>Your wishlist is empty</h3></div>`}
+<h3 class="sec" style="margin-top:32px">Shops you follow</h3>${fl.length?`<ul class="flw">${fl.map(f=>`<li><span><a href="#seller/${esc(f.seller?.username||'')}" translate="no">${esc(f.seller?.username||'—')}</a>${awayNow(f.seller)?' <span class="tag">On holiday</span>':''}</span><button class="sm" data-unf="${esc(f.seller_id)}">Unfollow</button></li>`).join('')}</ul>`:'<p class="st">Follow a shop from its page to hear when it lists new cards.</p>'}`);
+      if(tok!==acTok||!$('#wlF'))return;
+      const wlRead=()=>{WL={g:$('#wlG')?$('#wlG').value:WL.g,p:$('#wlP').value,n:+$('#wlN').value,c:+$('#wlC').value,max:$('#wlMax').checked}};
+      $('#wlF').onsubmit=e=>{e.preventDefault();wlRead();runWish()};
+      $('#wlF').onchange=e=>{wlRead();if(!(DK&&DK.wish))return;if(e.target.id==='wlC'){DK.minC=WL.c;renderDeck()}else runWish()};
     }else if(tab==='payouts'){
       const st=await BH.payoutStatus();if(PROFILE)PROFILE.payouts_enabled=st.payouts_enabled;
       put(`<div style="max-width:600px"><h3>Get paid for your sales</h3>${st.payouts_enabled?`<p class="up">Payouts are on.</p><p>Buyers pay by card at checkout. Binderhub holds the money until the buyer confirms the cards arrived, or 14 days after you mark the order shipped. Then your share goes to your bank through Stripe.</p><div class="bar"><button id="payGo">Change bank or details</button></div>`
@@ -2106,7 +2172,7 @@ async function renderAccount(){
         $('#mailBox').innerHTML=`<h3 style="margin-top:28px">Emails</h3><label class="chk"><input type="checkbox" data-mp="email_alerts" ${mp.email_alerts?'checked':''}> Price alerts and wishlist</label><label class="chk"><input type="checkbox" data-mp="email_orders" ${mp.email_orders?'checked':''}> Orders, offers and messages</label>${BH.mode==='demo'?'<p class="note">Demo mode: no emails are sent.</p>':''}`}).catch(()=>{});
       $('#pf').onsubmit=async e=>{e.preventDefault();const m=$('#pMsg');try{const cc=D?$('#pCountry').value||null:undefined;PROFILE=await BH.saveProfile({username:$('#pUser').value.trim(),...(D?{country_code:cc,country:cc?cname(cc):null}:{}),bio:$('#pBio').value.trim()||null});if(ME)delete SHIPP[ME.id];m.className='msg okm';m.textContent='Saved';$('#acct').textContent=PROFILE.username;$('#acName').textContent=PROFILE.username;setMeta()}catch(err){m.className='msg';m.textContent=err.message}};
       $('#pwf').onsubmit=async e=>{e.preventDefault();const m=$('#pwMsg');try{await BH.setPassword($('#pPass').value);$('#pPass').value='';m.className='msg okm';m.textContent='Password changed'}catch(err){m.className='msg';m.textContent=err.message}};
-      $('#signOut').onclick=async()=>{await BH.signOut().catch(()=>{});ME=null;PROFILE=null;WISH=new Map();SALES=[];renderMe();toast('Signed out',false)};
+      $('#signOut').onclick=async()=>{await BH.signOut().catch(()=>{});ME=null;PROFILE=null;WISH=new Map();SALES=[];FOLLOWING=null;renderMe();toast('Signed out',false)};
     }
   }catch(e){put(`<p class="dn">${esc(e.message)}</p>`)}
 }
@@ -2123,6 +2189,7 @@ $('#acBody').addEventListener('click',async e=>{
   const pb=e.target.closest('[data-pay]');if(pb){const o=PURCH.find(x=>x.id===+pb.dataset.pay);if(o&&/^https:\/\//.test(o.payment?.checkout_url||''))location.href=o.payment.checkout_url;return}
   const pe=e.target.closest('[data-phe]');if(pe){const l=MYL.get(+pe.dataset.phe);if(l)openPhotoEditor(l);return}
   const rm=e.target.closest('[data-rm]');if(rm){const l=MYL.get(+rm.dataset.rm);try{await BH.removeListing(+rm.dataset.rm);if(l&&l.photos&&l.photos.length)BH.deletePhotos(l.photos);toast('Listing removed',false)}catch(err){toast(err.message,false)}renderAccount();return}
+  const uf=e.target.closest('[data-unf]');if(uf){uf.disabled=true;try{await BH.unfollow(uf.dataset.unf);if(FOLLOWING)FOLLOWING=FOLLOWING.filter(f=>f.seller_id!==uf.dataset.unf);toast('You no longer follow this shop',false)}catch(err){toast(err.message,false)}renderAccount();return}
   const wr=e.target.closest('[data-wrm]');if(wr){const tr=wr.closest('[data-wk]');try{await BH.removeWish(tr.dataset.wg,tr.dataset.wk);WISH.delete(tr.dataset.wg+'|'+tr.dataset.wk);toast('Removed from wishlist',false)}catch(err){toast(err.message,false)}renderAccount()}
 });
 
@@ -2265,7 +2332,7 @@ function route(){const mm=location.hash.match(/^#msg\/(\d+)$/);if(mm){history.re
   if(BULK&&(v!=='cards'||CATG))endBulk();
   if(v==='sell')renderSell();
   if(v==='info')renderInfo(sub);
-  if(v==='seller'){let n=sub||'';try{n=decodeURIComponent(n)}catch(e){}renderShop(n)}
+  if(v==='seller'){let n=sub||'';try{n=decodeURIComponent(n)}catch(e){}SHOP=null;renderShop(n)}
   if(['sell','info','seller'].includes(v))scrollTo(0,0);
   $$('#bnav a').forEach(a=>a.classList.toggle('on',a.dataset.v===(TOOLV.includes(v)?'account':v)));$('#nav a.sellb').classList.toggle('on',v==='sell');
   requestAnimationFrame(()=>$$('.tabs').forEach(tabFade));

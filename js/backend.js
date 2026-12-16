@@ -22,7 +22,14 @@
   };
   // shipping settings are checked by the same rules as the database (js/shipping.js)
   const cleanShipping = v => v == null ? null : window.BHShip.clean(v);
-  const PROFILE_FIELDS = ['username', 'country', 'bio', 'country_code', 'shipping'];
+  const PROFILE_FIELDS = ['username', 'country', 'bio', 'country_code', 'shipping', 'away', 'away_until'];
+  const PUBLIC_PROFILE_OLD = 'id,username,country,bio,created_at', PUBLIC_PROFILE = PUBLIC_PROFILE_OLD + ',away,away_until';
+  const checkAway = p => {
+    if (p.away !== undefined && typeof p.away !== 'boolean') fail('Holiday mode is on or off');
+    if (p.away_until != null && !(/^\d{4}-\d{2}-\d{2}$/.test(p.away_until) && !isNaN(Date.parse(p.away_until)))) fail('Choose a date to come back, or none');
+  };
+  // the same rule as public.seller_away in schema.sql: away, and the return date (if any) is still ahead
+  const isAway = p => !!(p && p.away && (!p.away_until || p.away_until > new Date().toISOString().slice(0, 10)));
   const checkCountry = c => { if (c != null && !/^[A-Z]{2}$/.test(c)) fail('Choose a country from the list') };
   let shipFile = null;
   const shipFromFile = () => shipFile || (shipFile = fetch('data/shipping.json').then(r => { if (!r.ok) throw 0; return r.json() })
@@ -108,7 +115,7 @@
       async profile() { return q(sb.from('profiles').select('*').eq('id', uid()).single()) },
       async saveProfile(p) {
         if (p.username !== undefined && !USER_RE.test(p.username)) fail('Username: 3 to 20 letters, numbers or _');
-        checkCountry(p.country_code);
+        checkCountry(p.country_code); checkAway(p);
         const row = pick(p, PROFILE_FIELDS); if ('shipping' in row) row.shipping = cleanShipping(row.shipping);
         try { return await q(sb.from('profiles').update(row).eq('id', uid()).select().single()) }
         catch (e) { if (/duplicate|unique/i.test(e.message)) fail('That username is taken'); throw e }
@@ -237,6 +244,16 @@
         for (let i = 0; i < ids.length; i += 100) out.push(...await q(sb.from('listings').select('*, seller:profiles(username,country)').in('id', ids.slice(i, i + 100)).eq('status', 'active')));
         return out;
       },
+      async offersForKeys(game, keys) {
+        keys = [...new Set(keys)].slice(0, 1000); const out = [];
+        for (let i = 0; i < keys.length; i += 100) out.push(...await q(sb.from('listings').select('*, seller:profiles(username,country)').eq('game', game).in('card_key', keys.slice(i, i + 100)).eq('status', 'active').gt('quantity', 0).order('price').limit(5000)));
+        return out.map(l => ({ ...l, price: +l.price }));
+      },
+      /* following shops */
+      async following() { const me_ = uid(); return q(sb.from('follows').select('seller_id, created_at, seller:profiles!follows_seller_id_fkey(username,country,away,away_until)').eq('user_id', me_).order('created_at', { ascending: false })) },
+      async follow(sellerId) { const me_ = uid(); if (sellerId === me_) fail('That is your own shop'); try { await q(sb.from('follows').insert({ seller_id: sellerId })) } catch (e) { if (!/duplicate|unique/i.test(e.message)) throw e } },
+      async unfollow(sellerId) { const me_ = uid(); await q(sb.from('follows').delete().eq('user_id', me_).eq('seller_id', sellerId)) },
+      async followerCount(sellerId) { return q(sb.rpc('follower_count', { p_seller: sellerId })) },
       async offersForNames(game, names) {
         names = [...new Set(names)]; const out = [];
         for (let i = 0; i < names.length; i += 300) {
@@ -253,8 +270,12 @@
         return out;
       },
       async sellerReviews(id) { return q(sb.from('reviews').select('stars,comment,created_at,card_name,buyer:profiles!reviews_buyer_id_fkey(username)').eq('seller_id', id).order('created_at', { ascending: false }).limit(50)) },
-      async sellerProfile(id) { return q(sb.from('profiles').select('id,username,country,bio,created_at').eq('id', id).single()) },
-      async sellerByName(name) { if (!USER_RE.test(name || '')) return null; return q(sb.from('profiles').select('id,username,country,bio,created_at').ilike('username', name.replace(/_/g, '\\_')).maybeSingle()) },
+      async sellerProfile(id) { return q(sb.from('profiles').select(PUBLIC_PROFILE).eq('id', id).single()).catch(e => { if (!/away/.test(e.message)) throw e; return q(sb.from('profiles').select(PUBLIC_PROFILE_OLD).eq('id', id).single()) }) },
+      async sellerByName(name) {
+        if (!USER_RE.test(name || '')) return null; const get = f => q(sb.from('profiles').select(f).ilike('username', name.replace(/_/g, '\\_')).maybeSingle());
+        // a database without holiday mode yet (binderhub_setup.sql not run again) has no away columns
+        return get(PUBLIC_PROFILE).catch(e => { if (!/away/.test(e.message)) throw e; return get(PUBLIC_PROFILE_OLD) });
+      },
       async sellerListings(id) { return q(sb.from('listings').select('*').eq('seller_id', id).eq('status', 'active').gt('quantity', 0).order('created_at', { ascending: false }).limit(500)) },
       async leaveReview(orderId, stars, comment) { checkReview(stars, comment); return q(sb.rpc('leave_review', { p_order: orderId, p_stars: stars, p_comment: comment || '' })) },
       /* notifications */
@@ -282,8 +303,21 @@
       db.notes.push({ id: db.seq++, user_id, kind, ref, title, body, link, created_at: now(), read_at: null });
       if (db.notes.length > 2000) db.notes = db.notes.slice(-2000);
     }
+    // the same as notify_followers in schema.sql: one open notification per follower and shop, counting up
+    function followAlerts(ls) {
+      const by = new Map(); ls.filter(l => l.status === 'active' && l.quantity > 0).forEach(l => { if (!by.has(l.seller_id)) by.set(l.seller_id, []); by.get(l.seller_id).push(l) });
+      for (const [sid, xs] of by) {
+        if (away(sid)) continue; const u = db.users.find(x => x.id === sid); if (!u) continue; const link = 'seller/' + u.username;
+        const say = (n, names) => [u.username + (n === 1 ? ' listed a new card' : ' listed ' + n + ' new cards'), names.slice(0, 3).join(', ') + (n > 3 ? ' …' : '')];
+        for (const f of (db.follows || []).filter(f => f.seller_id === sid)) {
+          const open = (db.notes || []).find(n => n.user_id === f.user_id && n.kind === 'follow' && n.link === link && !n.read_at);
+          if (open) { const since = db.listings.filter(l => l.seller_id === sid && l.status === 'active' && l.created_at >= open.created_at).sort((a, b) => b.id - a.id); [open.title, open.body] = say(since.length, since.map(l => l.card_name)) }
+          else { const r = [...xs].sort((a, b) => b.id - a.id); const [t, b] = say(r.length, r.map(l => l.card_name)); note(f.user_id, 'follow', null, t, b, link) }
+        }
+      }
+    }
     function wishAlerts(l, old) {
-      if (l.status !== 'active' || l.quantity < 1) return;
+      if (l.status !== 'active' || l.quantity < 1 || away(l.seller_id)) return;
       if (old && !(l.price < old.price || old.quantity < 1 || old.status !== 'active')) return;
       const day = Date.now() - 864e5;
       db.wishlist.filter(w => w.game === l.game && w.card_key === l.card_key && w.user_id !== l.seller_id && (w.max_price == null || l.price <= w.max_price))
@@ -307,7 +341,9 @@
       return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
     };
     const prof = id => { const u = db.users.find(x => x.id === id); return u ? { username: u.username, country: u.country || null } : null };
-    const pub = u => ({ id: u.id, username: u.username, country: u.country || null, bio: u.bio || null, created_at: u.created_at, country_code: u.country_code || null, shipping: u.shipping || null });
+    const pub = u => ({ id: u.id, username: u.username, country: u.country || null, bio: u.bio || null, created_at: u.created_at, country_code: u.country_code || null, shipping: u.shipping || null, away: !!u.away, away_until: u.away_until || null });
+    const away = id => isAway(db.users.find(x => x.id === id));
+    const vis = l => l.status === 'active' && !away(l.seller_id);
     const set = u => { const was = me && me.id; me = u ? { id: u.id, email: u.email } : null; try { u ? localStorage.setItem(SES, u.id) : localStorage.removeItem(SES) } catch (e) { } return was };
     const fresh = () => { db = read() || db };
     const api = {
@@ -343,18 +379,18 @@
           if (!USER_RE.test(p.username)) fail('Username: 3 to 20 letters, numbers or _');
           if (db.users.some(x => x !== u && x.username.toLowerCase() === p.username.toLowerCase())) fail('That username is taken');
         }
-        checkCountry(p.country_code);
+        checkCountry(p.country_code); checkAway(p);
         const row = pick(p, PROFILE_FIELDS); if ('shipping' in row) row.shipping = cleanShipping(row.shipping);
         Object.assign(u, row); save(); return pub(u);
       },
       async cardListings(game, key) {
-        fresh(); return db.listings.filter(l => l.game === game && l.card_key === key && l.status === 'active' && l.quantity > 0)
+        fresh(); return db.listings.filter(l => l.game === game && l.card_key === key && vis(l) && l.quantity > 0)
           .sort((a, b) => a.price - b.price).slice(0, 50).map(l => ({ ...l, seller: prof(l.seller_id) }));
       },
       async offerSummary(game, keys) {
         fresh(); const want = new Set(keys.slice(0, 300)), out = {};
         for (const l of db.listings) {
-          if (l.game !== game || l.status !== 'active' || !(l.quantity > 0) || !want.has(l.card_key)) continue;
+          if (l.game !== game || !vis(l) || !(l.quantity > 0) || !want.has(l.card_key)) continue;
           const r = out[l.card_key] || (out[l.card_key] = { min: l.price, offers: 0, copies: 0, ao: 0 });
           r.min = Math.min(r.min, l.price); r.offers++; r.copies += l.quantity; if (l.accepts_offers !== false) r.ao++;
         }
@@ -394,24 +430,24 @@
         const add = (key, name, field, who) => { let r = m.get(key); if (!r) m.set(key, r = { card_key: key, card_name: name, buyers: new Set(), wishers: new Set(), sellers: new Set() }); r[field].add(who) };
         db.orders.filter(o => o.game === game && o.created_at >= since && ['placed', 'shipped', 'received'].includes(o.status)).forEach(o => add(o.card_key, o.card_name, 'buyers', o.buyer_id));
         db.wishlist.filter(w => w.game === game && w.created_at >= since).forEach(w => add(w.card_key, w.card_name, 'wishers', w.user_id));
-        db.listings.filter(l => l.game === game && l.status === 'active' && l.quantity > 0 && l.created_at >= since).forEach(l => add(l.card_key, l.card_name, 'sellers', l.seller_id));
+        db.listings.filter(l => l.game === game && vis(l) && l.quantity > 0 && l.created_at >= since).forEach(l => add(l.card_key, l.card_name, 'sellers', l.seller_id));
         return [...m.values()].map(r => ({ card_key: r.card_key, card_name: r.card_name, buyers: r.buyers.size, wishers: r.wishers.size, sellers: r.sellers.size, score: 3 * r.buyers.size + 2 * r.wishers.size + r.sellers.size }))
           .sort((a, b) => b.score - a.score || a.card_name.localeCompare(b.card_name) || a.card_key.localeCompare(b.card_key)).slice(0, 48);
       },
       async recentListings(game, limit) {
-        fresh(); return db.listings.filter(l => l.game === game && l.status === 'active' && l.quantity > 0)
+        fresh(); return db.listings.filter(l => l.game === game && vis(l) && l.quantity > 0)
           .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id).slice(0, Math.min(+limit || 200, 500)).map(l => ({ ...l, seller: prof(l.seller_id) }));
       },
       async myListings() { fresh(); return db.listings.filter(l => l.seller_id === uid() && l.status !== 'removed').sort((a, b) => b.id - a.id) },
       async addListing(r) {
         const row = { ...pick(r, [...LISTING_FIELDS, 'photos']) }; checkListing(row); checkPhotos(row.photos); fresh();
         const l = { id: db.seq++, seller_id: uid(), status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, photos: [], accepts_offers: true, ...row };
-        db.listings.push(l); wishAlerts(l, null); save(); return l;
+        db.listings.push(l); wishAlerts(l, null); followAlerts([l]); save(); return l;
       },
       async addListings(rows) {
         const me_ = uid(), all = rows.map(r => { const row = pick(r, LISTING_FIELDS); checkListing(row); return row }); fresh();
-        all.forEach(row => { const l = { id: db.seq++, seller_id: me_, status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, photos: [], accepts_offers: true, ...row }; db.listings.push(l); wishAlerts(l, null) });
-        save(); return all.length;
+        const made = all.map(row => { const l = { id: db.seq++, seller_id: me_, status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, photos: [], accepts_offers: true, ...row }; db.listings.push(l); wishAlerts(l, null); return l });
+        followAlerts(made); save(); return all.length;
       },
       async updateListing(id, p) {
         const row = pick(p, ['price', 'quantity', 'photos', 'accepts_offers']); checkListing({ price: 1, quantity: 1, ...row }); checkPhotos(row.photos); fresh();
@@ -439,7 +475,7 @@
       async removeWish(game, key) { fresh(); const me_ = uid(); db.wishlist = db.wishlist.filter(w => !(w.user_id === me_ && w.game === game && w.card_key === key)); save() },
       async lowest(items) {
         fresh(); const want = new Set(items.map(w => w.game + '|' + w.card_key)), out = {};
-        db.listings.forEach(l => { const k = l.game + '|' + l.card_key; if (want.has(k) && l.status === 'active' && l.quantity > 0 && !(out[k] <= l.price)) out[k] = l.price });
+        db.listings.forEach(l => { const k = l.game + '|' + l.card_key; if (want.has(k) && vis(l) && l.quantity > 0 && !(out[k] <= l.price)) out[k] = l.price });
         return out;
       },
       async buy(id, qty) { const r = await api.buyCart([{ listing_id: id, qty }]); return db.orders.find(o => o.id === r.order_ids[0]) },
@@ -456,6 +492,7 @@
           if (!(Number.isInteger(q) && q >= 1)) fail('Quantity must be 1 or more');
           if (!l || l.status !== 'active') fail('A listing is no longer for sale');
           if (l.seller_id === me_) fail('You cannot buy your own listing');
+          if (away(l.seller_id)) fail(`The seller of ${l.card_name} is on holiday`);
           let p = l.price;
           if (it.offer_id) {
             const b = (db.bids || []).find(x => x.id === +it.offer_id);
@@ -495,6 +532,7 @@
         await wait(); fresh(); const me_ = uid(), l = db.listings.find(x => x.id === +listingId), pr = Math.round(+price * 100) / 100; qty = +qty;
         if (!l || l.status !== 'active' || l.quantity < 1) fail('This listing is no longer for sale');
         if (l.accepts_offers === false) fail('This seller does not take offers on this listing');
+        if (away(l.seller_id)) fail('This seller is on holiday');
         if (l.seller_id === me_) fail('That is your own listing');
         if (!(Number.isInteger(qty) && qty >= 1 && qty <= l.quantity)) fail(`Choose 1 to ${l.quantity} cards`);
         if (!(pr >= 0.02)) fail('Offer at least €0.02 a card');
@@ -586,12 +624,28 @@
         db.keys.push(k); save(); return { ...k, token };
       },
       async revokeKey(id) { fresh(); const k = (db.keys || []).find(x => x.id === id && x.user_id === uid()); if (k) { k.revoked_at = now(); save() } },
-      async listingsByIds(ids) { fresh(); const want = new Set(ids.map(Number)); return db.listings.filter(l => want.has(l.id) && l.status === 'active').map(l => ({ ...l, seller: prof(l.seller_id) })) },
+      async listingsByIds(ids) { fresh(); const want = new Set(ids.map(Number)); return db.listings.filter(l => want.has(l.id) && vis(l)).map(l => ({ ...l, seller: prof(l.seller_id) })) },
       async offersForNames(game, names) {
         fresh(); const want = new Set(names);
-        return db.listings.filter(l => l.game === game && want.has(l.card_name) && l.status === 'active' && l.quantity > 0)
+        return db.listings.filter(l => l.game === game && want.has(l.card_name) && vis(l) && l.quantity > 0)
           .sort((a, b) => a.price - b.price || a.id - b.id).map(l => ({ ...l, seller: prof(l.seller_id) }));
       },
+      async offersForKeys(game, keys) {
+        fresh(); const want = new Set(keys);
+        return db.listings.filter(l => l.game === game && want.has(l.card_key) && vis(l) && l.quantity > 0)
+          .sort((a, b) => a.price - b.price || a.id - b.id).map(l => ({ ...l, seller: prof(l.seller_id) }));
+      },
+      async following() {
+        fresh(); const me_ = uid();
+        return (db.follows || []).filter(f => f.user_id === me_).sort((a, b) => b.created_at.localeCompare(a.created_at))
+          .map(f => { const u = db.users.find(x => x.id === f.seller_id); return { seller_id: f.seller_id, created_at: f.created_at, seller: u ? { username: u.username, country: u.country || null, away: !!u.away, away_until: u.away_until || null } : null } });
+      },
+      async follow(sellerId) {
+        fresh(); const me_ = uid(); if (sellerId === me_) fail('That is your own shop'); if (!db.users.some(x => x.id === sellerId)) fail('Seller not found');
+        db.follows = db.follows || []; if (!db.follows.some(f => f.user_id === me_ && f.seller_id === sellerId)) db.follows.push({ user_id: me_, seller_id: sellerId, created_at: now() }); save();
+      },
+      async unfollow(sellerId) { fresh(); const me_ = uid(); db.follows = (db.follows || []).filter(f => !(f.user_id === me_ && f.seller_id === sellerId)); save() },
+      async followerCount(sellerId) { fresh(); return (db.follows || []).filter(f => f.seller_id === sellerId).length },
       async sellerStats(ids) {
         fresh(); const out = {};
         new Set(ids).forEach(id => {
@@ -606,7 +660,7 @@
       },
       async sellerProfile(id) { fresh(); const u = db.users.find(x => x.id === id) || fail('Seller not found'); return pub(u) },
       async sellerByName(name) { fresh(); if (!USER_RE.test(name || '')) return null; const u = db.users.find(x => (x.username || '').toLowerCase() === name.toLowerCase()); return u ? pub(u) : null },
-      async sellerListings(id) { fresh(); return db.listings.filter(l => l.seller_id === id && l.status === 'active' && l.quantity > 0).sort((a, b) => b.id - a.id).slice(0, 500) },
+      async sellerListings(id) { fresh(); return db.listings.filter(l => l.seller_id === id && l.status === 'active' && (vis(l) || (me && me.id === id)) && l.quantity > 0).sort((a, b) => b.id - a.id).slice(0, 500) },
       async leaveReview(orderId, stars, comment) {
         checkReview(stars, comment); await wait(); fresh(); const me_ = uid();
         const o = db.orders.find(x => x.id === orderId && x.buyer_id === me_) || fail('Order not found');

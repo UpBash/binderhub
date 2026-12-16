@@ -146,6 +146,9 @@ create table if not exists public.shipping_data (
 );
 alter table public.profiles add column if not exists country_code text check (country_code ~ '^[A-Z]{2}$');
 alter table public.profiles add column if not exists shipping jsonb;
+-- holiday mode: while away (until the date, if one is set), the seller's listings are hidden and cannot be bought
+alter table public.profiles add column if not exists away boolean not null default false;
+alter table public.profiles add column if not exists away_until date;
 alter table public.orders add column if not exists ship_group uuid;
 alter table public.orders add column if not exists shipping numeric(10, 2) not null default 0;
 alter table public.orders add column if not exists ship_method text;
@@ -204,7 +207,8 @@ create policy "edit own profile" on public.profiles for update to authenticated
 
 drop policy if exists "active listings are public" on public.listings;
 create policy "active listings are public" on public.listings for select
-  using (status = 'active' or seller_id = auth.uid());
+  using (seller_id = auth.uid() or (status = 'active' and not exists (
+    select 1 from public.profiles p where p.id = listings.seller_id and p.away and (p.away_until is null or p.away_until > current_date))));
 drop policy if exists "add own listings" on public.listings;
 create policy "add own listings" on public.listings for insert to authenticated
   with check (seller_id = auth.uid());
@@ -226,7 +230,11 @@ create policy "see own orders" on public.orders for select to authenticated
 
 -- profile id, username format and created_at cannot be changed by the owner
 revoke update on public.profiles from anon, authenticated;
-grant update (username, country, bio, country_code, shipping) on public.profiles to authenticated;
+grant update (username, country, bio, country_code, shipping, away, away_until) on public.profiles to authenticated;
+create or replace function public.seller_away(p_seller uuid) returns boolean
+language sql stable set search_path = public as $$
+  select coalesce((select away and (away_until is null or away_until > current_date) from public.profiles where id = p_seller), false);
+$$;
 revoke insert, update, delete on public.orders from anon, authenticated;
 
 -- ---------- buying: checks and takes stock in one locked step ----------
@@ -583,7 +591,7 @@ grant delete on public.notifications to authenticated;
 create or replace function public.notify_wishlist() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if new.status <> 'active' or new.quantity < 1 then return new; end if;
+  if new.status <> 'active' or new.quantity < 1 or public.seller_away(new.seller_id) then return new; end if;
   if tg_op = 'UPDATE' and not (new.price < old.price or old.quantity < 1 or old.status <> 'active') then return new; end if;
   insert into public.notifications (user_id, kind, ref, title, body, link)
   select w.user_id, 'wish', new.id, new.card_name || ' is for sale',
@@ -990,6 +998,7 @@ begin
     select * into l from public.listings where id = (it ->> 'listing_id')::bigint for update;
     if not found or l.status <> 'active' then raise exception 'A listing is no longer for sale' using errcode = 'BH409'; end if;
     if l.seller_id = p_user then raise exception 'You cannot buy your own listing' using errcode = 'BH422'; end if;
+    if public.seller_away(l.seller_id) then raise exception 'The seller of % is on holiday', l.card_name using errcode = 'BH409'; end if;
     if l.quantity < q then raise exception 'Only % left of %', l.quantity, l.card_name using errcode = 'BH409'; end if;
     if p_status = 'awaiting_payment' and not (select payouts_enabled from public.profiles where id = l.seller_id) then
       raise exception 'The seller of % has not set up payouts yet', l.card_name using errcode = 'BH409';
@@ -1079,7 +1088,7 @@ language sql stable security definer set search_path = public as $$
       where w.game = p_game and w.created_at >= since.t
     union all
     select l.card_key, l.card_name, 's', l.seller_id from public.listings l, since
-      where l.game = p_game and l.status = 'active' and l.quantity > 0 and l.created_at >= since.t
+      where l.game = p_game and l.status = 'active' and l.quantity > 0 and l.created_at >= since.t and not public.seller_away(l.seller_id)
   ), agg as (
     select ev.card_key, max(ev.card_name) as card_name,
       (count(distinct who) filter (where k = 'b'))::int as buyers,
@@ -1223,7 +1232,7 @@ begin
   where n.emailed_at is null and (n.created_at < now() - interval '1 day' or not exists (
     select 1 from auth.users u left join public.notify_prefs p on p.user_id = u.id
     where u.id = n.user_id and u.email is not null and u.email <> ''
-      and case n.kind when 'wish' then coalesce(p.email_alerts, true) when 'order' then coalesce(p.email_orders, true)
+      and case n.kind when 'wish' then coalesce(p.email_alerts, true) when 'follow' then coalesce(p.email_alerts, true) when 'order' then coalesce(p.email_orders, true)
                       when 'message' then coalesce(p.email_orders, true) when 'offer' then coalesce(p.email_orders, true) else false end));
   return query
   with picked as (
@@ -1369,6 +1378,7 @@ begin
   select * into l from public.listings where id = p_listing;
   if not found or l.status <> 'active' or l.quantity < 1 then raise exception 'This listing is no longer for sale'; end if;
   if not l.accepts_offers then raise exception 'This seller does not take offers on this listing'; end if;
+  if public.seller_away(l.seller_id) then raise exception 'This seller is on holiday'; end if;
   if l.seller_id = me then raise exception 'That is your own listing'; end if;
   if p_qty is null or p_qty < 1 or p_qty > l.quantity then raise exception 'Choose 1 to % cards', l.quantity; end if;
   if pr is null or pr < 0.02 then raise exception 'Offer at least €0.02 a card'; end if;
@@ -1431,6 +1441,69 @@ revoke all on function public.answer_offer(bigint, boolean) from public, anon;
 grant execute on function public.answer_offer(bigint, boolean) to authenticated;
 revoke all on function public.withdraw_offer(bigint) from public, anon;
 grant execute on function public.withdraw_offer(bigint) to authenticated;
+
+-- =====================================================================
+-- Following sellers: a member follows a shop and hears when it lists new cards.
+-- Who follows whom is private to the follower; a shop sees only how many follow it.
+-- =====================================================================
+create table if not exists public.follows (
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  seller_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, seller_id),
+  check (user_id <> seller_id)
+);
+create index if not exists follows_seller on public.follows (seller_id);
+alter table public.follows enable row level security;
+drop policy if exists "own follows" on public.follows;
+create policy "own follows" on public.follows for select to authenticated using (user_id = auth.uid());
+drop policy if exists "follow" on public.follows;
+create policy "follow" on public.follows for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists "unfollow" on public.follows;
+create policy "unfollow" on public.follows for delete to authenticated using (user_id = auth.uid());
+revoke update on public.follows from anon, authenticated;
+revoke all on public.follows from anon;
+
+create or replace function public.follower_count(p_seller uuid) returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from public.follows where seller_id = p_seller;
+$$;
+revoke all on function public.follower_count(uuid) from public;
+grant execute on function public.follower_count(uuid) to anon, authenticated;
+
+-- new listings: one notification per follower and shop, kept up to date until it is read or emailed
+create or replace function public.notify_followers() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare r record; n_id bigint; since timestamptz; cnt int; names text;
+begin
+  for r in select nw.seller_id, max(p.username) as username from nw join public.profiles p on p.id = nw.seller_id
+           where nw.status = 'active' and nw.quantity > 0 group by nw.seller_id loop
+    if public.seller_away(r.seller_id) then continue; end if;
+    -- followers with an open notification for this shop: refresh it
+    for n_id, since in select n.id, n.created_at from public.notifications n join public.follows f on f.user_id = n.user_id
+               where f.seller_id = r.seller_id and n.kind = 'follow' and n.link = 'seller/' || r.username
+                 and n.read_at is null and n.emailed_at is null loop
+      select count(*), string_agg(card_name, ', ' order by id desc) filter (where rn <= 3) into cnt, names
+        from (select id, card_name, row_number() over (order by id desc) as rn from public.listings
+              where seller_id = r.seller_id and status = 'active' and created_at >= since) x;
+      update public.notifications set title = r.username || case when cnt = 1 then ' listed a new card' else ' listed ' || cnt || ' new cards' end,
+        body = names || case when cnt > 3 then ' …' else '' end where id = n_id;
+    end loop;
+    -- the rest of the followers: a new one
+    select count(*), string_agg(card_name, ', ' order by id desc) filter (where rn <= 3) into cnt, names
+      from (select id, card_name, row_number() over (order by id desc) as rn from nw where seller_id = r.seller_id and status = 'active' and quantity > 0) x;
+    insert into public.notifications (user_id, kind, title, body, link)
+    select f.user_id, 'follow', r.username || case when cnt = 1 then ' listed a new card' else ' listed ' || cnt || ' new cards' end,
+           names || case when cnt > 3 then ' …' else '' end, 'seller/' || r.username
+    from public.follows f
+    where f.seller_id = r.seller_id and not exists (select 1 from public.notifications n where n.user_id = f.user_id and n.kind = 'follow'
+      and n.link = 'seller/' || r.username and n.read_at is null and n.emailed_at is null);
+  end loop;
+  return null;
+end $$;
+drop trigger if exists listings_followers on public.listings;
+create trigger listings_followers after insert on public.listings referencing new table as nw
+  for each statement execute function public.notify_followers();
 
 -- Generated by tools/build_shipping.py from data/shipping.json. Do not edit by hand.
 -- Run in the Supabase SQL editor after schema.sql, and again whenever the presets change.

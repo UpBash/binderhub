@@ -269,6 +269,15 @@ Needs the database update (`binderhub_setup.sql`): tables `messages` and `offers
 - **Price offers:** on any listing that accepts offers, “Make offer” sends a price below the asking price for 1 or more cards. The seller answers in Account → Offers (Accept / Decline); offers expire after 3 days. An accepted offer must be bought within 48 hours: “Add to cart” puts it in the cart at the offer price, and checkout checks it on the server. Sellers turn offers off per listing (“Accept offers” when listing, or the Offers column in Account → Listings). The “Accepts offers” chip filters cards, the card window and shop pages to listings that take offers.
 - **Sell several:** “Sell several” above the card grid lets a signed-in seller tick up to 500 cards, choose condition, language, quantity, foil and offers, and price them at the trend ± a percentage (with a lowest price) or at one fixed price. One confirm lists them all.
 
+## Buy my wishlist, following shops, holiday mode, price chart periods
+
+Following and holiday mode need the database update (`binderhub_setup.sql`): table `follows`, columns `profiles.away` and `profiles.away_until`.
+
+- **Buy my wishlist:** Account → Wishlist → Find the cheapest. It uses the “Buy a deck” planner on the wishlist: the exact printing on the list or any printing of the name, 1–4 copies of each, a lowest condition, and (optional) only offers within each card's alert price. It picks sellers so cards plus postage cost the least, then “Add to cart”.
+- **Following shops:** Follow on a seller's shop page. When the shop lists new cards, followers get one notification per shop (“ann listed 5 new cards”), kept up to date until it is read; by email too if price-alert emails are on. Who follows whom is private; the shop shows only how many. The list (with Unfollow) is at the bottom of Account → Wishlist.
+- **Holiday mode:** Account → Seller tools → Holiday mode, with an optional return date. While away, the seller's listings are hidden everywhere and cannot be bought or receive offers; wishlist and follower alerts are not sent. Listings come back by themselves on the return date. Orders already placed are not affected.
+- **Price chart:** the card window's chart gets 1 month / 3 months / 1 year / All buttons (only those shorter than the history so far) and the low and high of the period. Prices are recorded once a day, so the chart fills in over time.
+
 ## Payments (Stripe Connect)
 
 Buyers pay by card at checkout. Binderhub holds the money until the buyer presses “I received it” (or 14 days after
