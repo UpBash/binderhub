@@ -90,6 +90,9 @@ td input.q{width:60px}
 .tile:hover .art{transform:translateY(-2px)}
 .art .spr{position:absolute;inset:0;background-repeat:no-repeat;background-color:var(--soft)}
 .art img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1}
+.art .rb{position:absolute;top:8px;left:6px;z-index:3;font:700 10.5px/1 system-ui,sans-serif;letter-spacing:.04em;padding:4px 6px;border-radius:6px;background:rgba(20,20,24,.8);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none}
+.art .rb.lo{background:rgba(255,255,255,.92);color:#333}
+.art .rb.hi{background:linear-gradient(135deg,#a8780c,#f3d36b 55%,#c9971f);color:#2b1d00}
 .setph{display:flex;align-items:center;justify-content:center;background:light-dark(#e2e2e5,#2a2b2e);container-type:inline-size}
 .setph .wm{padding:8%;text-align:center;font-weight:800;font-size:min(22px,calc(105cqw / var(--w)));line-height:1.15;text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere;color:light-dark(rgba(0,0,0,.3),rgba(255,255,255,.3));transform:rotate(-12deg)}
 .setph.has .wm{visibility:hidden}.setph.has{background:var(--soft)}
@@ -291,7 +294,7 @@ h3.sec .rate{margin-left:6px}
 <div class="fan" aria-hidden="true"><i style="--c:#8b3fd1;transform:rotate(-16deg)"></i><i style="--c:#c99700;transform:rotate(-5deg)"></i><i style="--c:#d9480f;transform:rotate(6deg)"></i><i style="--c:#1d5fd8;transform:rotate(17deg)"></i></div>
 <button class="x" id="heroX" aria-label="Hide this introduction">×</button></div>
 <div class="search"><input type="search" id="cq" placeholder="Search any card or number" aria-label="Search cards"></div>
-<nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards/popular" data-cat="popular">Most popular</a><a href="#cards/rising" data-cat="rising">Rising this week</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/upcoming" data-cat="upcoming">Upcoming</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/listed" data-cat="listed">Just listed</a><a href="#cards" data-cat="">Full Cardlist</a></nav>
+<nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards/popular" data-cat="popular">Most popular</a><a href="#cards/rising" data-cat="rising">Rising this week</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/upcoming" data-cat="upcoming">Upcoming</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/listed" data-cat="listed">Just listed</a><a href="#cards/all" data-cat="">Full Cardlist</a></nav>
 <h1 id="cT">Loading…</h1>
 <div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="deckBtn" class="hide">Decks</button><button id="stapleBtn" class="hide" aria-pressed="false">Staples</button><button id="fBtn">Filter</button><button id="clrBtn" class="hide">Clear</button></div>
 <div class="bar hide" id="filters">
@@ -777,9 +780,17 @@ function artHTML(d,i,big){
   const img=imgOK===true&&c[5]?`<img src="${esc(IMG[d.key](String(c[5])))}" alt="" loading="lazy" onerror="this.remove()">`:'';
   return `<div class="art"><div class="fb">${big?`<strong>${esc(c[0])}</strong>`:''}<span class="no">${esc(c[2])}</span></div>${img}</div>`;
 }
+/* short rarity badge on the tile's picture: UC, SR, SCR… (low, mid and high tiers get their own colour) */
+const RAR={Common:'C',Uncommon:'UC',Rare:'R','Super Rare':'SR','Ultra Rare':'UR','Secret Rare':'SCR','Ultimate Rare':'UTR','Ghost Rare':'GR','Gold Rare':'GLR','Gold Secret Rare':'GSR','Ghost/Gold Rare':'GGR','Prismatic Secret Rare':'PSR','Platinum Secret Rare':'PLS','PLatinum Secret Rare':'PLS','Platinum Rare':'PLR','Starlight Rare':'STR',"Collector's Rare":'CR','Quarter Century Secret Rare':'QCR','Ultra Secret Rare':'USR','Extra Secret':'ESR','Extra Secret Rare':'ESR','10000 Secret Rare':'10K','Premium Gold Rare':'PGR',"Ultra Rare (Pharaoh's Rare)":'PHR','Short Print':'SP','Super Short Print':'SSP','Normal Parallel Rare':'NPR','Super Parallel Rare':'SPR','Ultra Parallel Rare':'UPR','Starfoil Rare':'SFR',Starfoil:'SFR','Shatterfoil Rare':'SHR','Mosaic Rare':'MSR','Grand Master Rare':'GMR',
+  Mythic:'MR',Special:'SP',
+  'Rare Holo':'RH',Promo:'PR','Rare Secret':'SCR','Rare Shining':'SHN','Rare Holo EX':'EX','Rare Holo Star':'★','Rare Holo LV.X':'LVX','Rare Prime':'PRM',LEGEND:'LEG','Rare Ultra':'UR','Rare ACE':'ACE','Rare BREAK':'BRK','Rare Holo GX':'GX','Rare Rainbow':'RNB','Rare Prism Star':'PS','Rare Shiny':'SHR','Rare Shiny GX':'SGX','Rare Holo V':'V','Rare Holo VMAX':'VM','Amazing Rare':'AMR','Classic Collection':'CC','Rare Holo VSTAR':'VS','Trainer Gallery Rare Holo':'TG','Radiant Rare':'RAD','Double Rare':'RR','Illustration Rare':'IR','Special Illustration Rare':'SIR','Hyper Rare':'HR','Shiny Rare':'SR','Shiny Ultra Rare':'SSR','ACE SPEC Rare':'ACE','Black White Rare':'BWR','Mega Hyper Rare':'MHR',MEGA_ATTACK_RARE:'MAR','Rare Holo ex':'EX','Holo Rare VMAX':'VM','Holo Rare VSTAR':'VS','Holo Rare V':'V'};
+const RAR_LO=new Set(['C','UC']),RAR_HI=new Set(['SCR','UTR','GR','GSR','GGR','PSR','PLS','STR','CR','QCR','USR','ESR','10K','PGR','SEC','SIR','HR','MHR','BWR','RNB','GMR','MR','SSR','TR','AMR','SHN']);
+const OPR={L:'Leader',C:'Common',UC:'Uncommon',R:'Rare',SR:'Super Rare',SEC:'Secret Rare',TR:'Treasure Rare',P:'Promo',PR:'Promo'};
+function rarBadge(g,r){if(!r)return '';const a=g==='onepiece'?(r.length<=3?r:''):RAR[r]||(r.startsWith('Duel Terminal')?'DT':'');
+  return a?`<span class="rb${RAR_LO.has(a)?' lo':RAR_HI.has(a)?' hi':''}" title="${esc(g==='onepiece'&&OPR[r]||r)}" translate="no">${esc(a)}</span>`:''}
 /* a card tile: market trend (reference price in euros) and, once loaded, the cheapest offer on Binderhub */
 function tileHTML(d,i,line){const c=d.cards[i],ref=refEUR(d,c[6]),k=d.lk?d.lk[i]:ck(d,i);
-  return `<button class="tile" data-i="${i}" data-ck="${esc(k)}">${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span>${d.currency&&ref!=null?`<span title="Market trend: ${esc(d.priceNote||'')}${d.currency==='USD'?', converted to euros':''}">Trend <b>${fmt(ref,'EUR')}</b></span>`:''}</span>${c[4]?`<span><span class="tag v">${esc(c[4])}</span></span>`:''}${line?`<span class="sub"><span class="ln">${line}</span></span>`:''}<span class="sub of">${offTxt(offerOf(d.key,k))}</span></button>`}
+  return `<button class="tile" data-i="${i}" data-ck="${esc(k)}">${artHTML(d,i).replace(/<\/div>$/,rarBadge(d.key,c[3])+'</div>')}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span>${d.currency&&ref!=null?`<span title="Market trend: ${esc(d.priceNote||'')}${d.currency==='USD'?', converted to euros':''}">Trend <b>${fmt(ref,'EUR')}</b></span>`:''}</span>${c[4]?`<span><span class="tag v">${esc(c[4])}</span></span>`:''}${line?`<span class="sub"><span class="ln">${line}</span></span>`:''}<span class="sub of">${offTxt(offerOf(d.key,k))}</span></button>`}
 /* offers per printing, fetched for the tiles on screen and kept for a minute: OFF[game] = Map(key -> {v, t}) */
 const OFF={},OFF_TTL=60e3;
 function offerOf(g,k){const e=OFF[g]&&OFF[g].get(k);return e&&Date.now()-e.t<OFF_TTL?e.v:undefined}
@@ -803,7 +814,7 @@ function renderGrid(append){
   $('#more').classList.toggle('hide',shown>=results.length);
 }
 const moreIO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&shown<results.length){shown+=PAGE;renderGrid(true)}},{rootMargin:'800px'});moreIO.observe($('#more'));
-let qt;cq.addEventListener('input',()=>{if(CATG)location.hash='cards';clearTimeout(qt);qt=setTimeout(()=>{shown=PAGE;renderSets();runQuery()},120)});
+let qt;cq.addEventListener('input',()=>{if(CATG)location.hash='cards/all';clearTimeout(qt);qt=setTimeout(()=>{shown=PAGE;renderSets();runQuery()},120)});
 ['#cRar','#cVar','#cSort'].forEach(s=>$(s).addEventListener('input',()=>{shown=PAGE;runQuery()}));
 $('#more').onclick=()=>{shown+=PAGE;renderGrid(true)};
 $('#grid').addEventListener('click',e=>{const b=e.target.closest('.tile');if(!b)return;const g=G,i=+b.dataset.i;if(CAT[g])openCard(g,i);else{b.style.opacity=.5;loadGame(g).then(()=>{b.style.opacity='';if(g===G)openCard(g,i)})}});
@@ -899,8 +910,8 @@ function renderCat(){
   }).catch(err=>out('',empty('Could not load the catalogue',esc(err.message)+'. Check your connection and try again.')));
 }
 $('#catGrid').addEventListener('click',e=>{const d=CAT[G];if(!d)return;
-  const st=e.target.closest('[data-set]');if(st){d.cur=+st.dataset.set;DECK=null;STAPLE=false;cq.value='';shown=PAGE;runQuery();location.hash='cards';scrollTo({top:0});return}
-  if(e.target.closest('[data-act=staples]')){DECK=null;STAPLE=true;cq.value='';shown=PAGE;runQuery();location.hash='cards';scrollTo({top:0});return}
+  const st=e.target.closest('[data-set]');if(st){d.cur=+st.dataset.set;DECK=null;STAPLE=false;cq.value='';shown=PAGE;runQuery();location.hash='cards/all';scrollTo({top:0});return}
+  if(e.target.closest('[data-act=staples]')){DECK=null;STAPLE=true;cq.value='';shown=PAGE;runQuery();location.hash='cards/all';scrollTo({top:0});return}
   const t=e.target.closest('.tile[data-i]');if(t)openCard(G,+t.dataset.i)});
 
 /* ---------- card dialog ---------- */
@@ -935,7 +946,7 @@ ${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD refe
 <div class="scroll" style="max-height:340px;overflow-y:auto"><table class="stack prints"><thead><tr><th>Set</th><th>Number</th><th>Rarity</th><th>Version</th><th class="num">Trend</th><th class="num">From</th></tr></thead><tbody>${prints.map(j=>{const p=d.cards[j],ps=d.sets[p[1]];return `<tr data-j="${j}" class="${j===i?'cur':''}" tabindex="0"><td>${esc(ps[1])} <span class="st">${esc(ps[2]||'')}</span></td><td>${esc(p[2])}</td><td>${esc(p[3])}</td><td>${p[4]?`<span class="tag v">${esc(p[4])}</span>`:'Regular'}</td><td class="num">${d.currency&&p[6]!=null?fmt(refEUR(d,p[6]),'EUR'):'—'}</td><td class="num" data-pk="${esc(ck(d,j))}"></td></tr>`}).join('')}</tbody></table></div>`;
   $('#dlg').classList.remove('hide');$('#dClose').focus();
   $('#dClose').onclick=closeCard;
-  $('#dSet').onclick=()=>{closeCard();location.hash='cards';if(g!==G){G=g;try{localStorage.setItem('bh-g',G)}catch(e){}renderGames();page=0;sel.clear();renderStock()}d.cur=c[1];cq.value='';shown=PAGE;renderSets();openGame()};
+  $('#dSet').onclick=()=>{closeCard();location.hash='cards/all';if(g!==G){G=g;try{localStorage.setItem('bh-g',G)}catch(e){}renderGames();page=0;sel.clear();renderStock()}d.cur=c[1];cq.value='';shown=PAGE;renderSets();openGame()};
   $('#dbox .prints').onclick=e=>{const tr=e.target.closest('tr[data-j]');if(tr)openCard(g,+tr.dataset.j)};
   $('#dbox .prints').onkeydown=e=>{if(e.key==='Enter'){const tr=e.target.closest('tr[data-j]');if(tr)openCard(g,+tr.dataset.j)}};
   $('#aAdd').onclick=()=>{
@@ -957,7 +968,7 @@ ${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD refe
   if($('#pSetup'))$('#pSetup').onclick=()=>closeCard();
   if($('#pShip'))$('#pShip').onclick=()=>closeCard();
   $('#aSellSet').onclick=()=>{$('#aQty').value=PLAY[g];$('#aSell').click()};
-  $$('#dbox [data-deck]').forEach(b=>b.onclick=()=>{const t=+b.dataset.deck;closeCard();location.hash='cards';if(g!==G){G=g;try{localStorage.setItem('bh-g',G)}catch(e){}renderGames();openGame()}setDeck(t)});
+  $$('#dbox [data-deck]').forEach(b=>b.onclick=()=>{const t=+b.dataset.deck;closeCard();location.hash='cards/all';if(g!==G){G=g;try{localStorage.setItem('bh-g',G)}catch(e){}renderGames();openGame()}setDeck(t)});
   setWishBtn();loadOffers();fillFrom(g,ck(d,i));fillPrints(g);
   drawChart();
   const hk=g+':s'+c[1];
@@ -1011,7 +1022,7 @@ function renderStock(){
   const rows=stockRows(),pages=Math.max(1,Math.ceil(rows.length/PER));page=Math.min(page,pages-1);
   const slice=rows.slice(page*PER,page*PER+PER);const d=CAT[G];
   const any=S.stock.some(x=>x.g===G);
-  $('#stockBody').innerHTML=!any?`<div class="empty"><h3>No ${esc(GN[G][1])} cards in stock yet</h3>Find a card under <a href="#cards">Cards</a> and press Add, or paste a list under <a href="#import">Import</a>.</div>`:
+  $('#stockBody').innerHTML=!any?`<div class="empty"><h3>No ${esc(GN[G][1])} cards in stock yet</h3>Find a card under <a href="#cards/all">Cards</a> and press Add, or paste a list under <a href="#import">Import</a>.</div>`:
   `<div class="scroll"><table class="stack" id="inv"><thead><tr><th><input type="checkbox" id="all" aria-label="Select all on page"></th><th>Card</th><th>Cond.</th><th class="num">Qty</th><th class="num">Price €</th><th class="num">Reference €</th><th>Status</th></tr></thead><tbody>${slice.map(x=>{
     const r=refOf(x),dd=r?(x.price-r)/r:0,cls=dd>.05?'dn':dd<-.05?'up':'';
     return `<tr data-id="${x.id}" class="${sel.has(x.id)?'sel':''}"><td><input type="checkbox" class="ck" ${sel.has(x.id)?'checked':''} aria-label="Select"></td>
@@ -1203,7 +1214,7 @@ function refreshMe(){return rP||(rP=(async()=>{
   catch(e){toast(e.message,false)}
 })().finally(()=>{rP=null;renderMe()}))}
 function renderMe(){
-  ME=BH.user();const a=$('#acct');a.textContent=ME?(PROFILE?PROFILE.username:'Account'):'Sign in';$('#bAcct').textContent=ME?'Account':'Sign in';$('#hero').classList.toggle('hide',!heroOn()||curView()!=='cards');if(curView()==='sell')renderSell();
+  ME=BH.user();const a=$('#acct');a.textContent=ME?(PROFILE?PROFILE.username:'Account'):'Sign in';$('#bAcct').textContent=ME?'Account':'Sign in';$('#hero').classList.toggle('hide',!heroOn()||curView()!=='cards'||CATG!=='popular');if(curView()==='sell')renderSell();
   $('#bellw').classList.toggle('hide',!ME);$('#payTab').classList.toggle('hide',!BH.payments);if(ME)pollNotes();else{clearTimeout(nT);NOTES=[];paintBell();closeNotes()}
   checkAdmin();renderOrders();renderKeys();if(curView()==='account')renderAccount();if(curView()==='cart'&&!location.hash.includes('/deck'))renderCart();if(dc){setWishBtn();loadOffers()}
 }
@@ -1746,7 +1757,7 @@ function renderSell(){
   $('#sellS1').innerHTML=ME?(PROFILE&&PROFILE.country_code?'<span class="up">Done: you can sell.</span> <a class="btn" href="#account/shipping">Postage</a>':'<a class="btn pri" href="#account/shipping">Set your postage</a>'):'<a class="btn pri" href="#account" id="sellUp">Sign up free</a>';
   const u=$('#sellUp');if(u)u.onclick=e=>{e.preventDefault();openAuth('signup','Make a free account to sell your cards.')};
   $('#sellMine').innerHTML=ME?'Already selling? See <a href="#stock">your stock</a> and <a href="#orders">your orders</a>.':''}
-$('#sellF').onsubmit=e=>{e.preventDefault();const v=$('#sellQ').value.trim();location.hash='cards';cq.value=v;cq.dispatchEvent(new Event('input'));setTimeout(()=>cq.focus(),50)};
+$('#sellF').onsubmit=e=>{e.preventDefault();const v=$('#sellQ').value.trim();location.hash='cards/all';cq.value=v;cq.dispatchEvent(new Event('input'));setTimeout(()=>cq.focus(),50)};
 function renderInfo(sub){const pg=['about','contact','imprint','terms','privacy'].includes(sub)?sub:'about';
   $$('#v-info article').forEach(a=>a.classList.toggle('hide',a.dataset.p!==pg));
   const mail=SITE.email?`<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`:'';
@@ -1812,9 +1823,9 @@ async function renderAdmin(){const box=$('#admBody'),t=++admTok;
 const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees','admin','sell','info'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
 function route(){const v=curView(),sub=location.hash.slice(1).split('/')[1];
-  if(v==='cards'){const c=['popular','rising','new','upcoming','deals','listed'].includes(sub)?sub:'';CATG=c;renderCat()}$('#acct').classList.toggle('on',v==='account');
+  if(v==='cards'){const c=['popular','rising','new','upcoming','deals','listed'].includes(sub)?sub:sub==='all'?'':'popular';CATG=c;renderCat()}$('#acct').classList.toggle('on',v==='account');
   if(v==='cart'){const deck=sub==='deck';$$('#cartTabs a').forEach(a=>a.classList.toggle('on',a.hash===(deck?'#cart/deck':'#cart')));$('#cartBody').classList.toggle('hide',deck);$('#deckBody').classList.toggle('hide',!deck);if(deck)fillDeckGames();else renderCart()}
-  $('#cartL').classList.toggle('on',v==='cart');$('#hero').classList.toggle('hide',!heroOn()||!!CATG&&CATG!=='popular');
+  $('#cartL').classList.toggle('on',v==='cart');$('#hero').classList.toggle('hide',!heroOn()||CATG!=='popular');
   if(v==='account'){acTab=['purchases','listings','wishlist','shipping','settings',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}
   if(v==='orders'&&ME)BH.sales().then(x=>{SALES=x;renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',['import','pricing','api','fees','admin'].includes(v)||(innerWidth<=480&&['stock','orders'].includes(v)));$('#more2').open=false;paintCartN();
   if(v==='admin')renderAdmin();
@@ -1829,7 +1840,7 @@ addEventListener('storage',e=>{if(e.key==='bh-cart'){try{CART=JSON.parse(e.newVa
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){if(!$('#notes').classList.contains('hide')){closeNotes();$('#bell').focus();return}if(!$('#rateDlg').classList.contains('hide')){closeRate();return}if(!sellerDlg.classList.contains('hide')){closeSeller();return}if(!$('#authDlg').classList.contains('hide')){closeAuth();return}if(!$('#deckDlg').classList.contains('hide')){$('#deckDlg').classList.add('hide');return}if(dc){closeCard();return}$('#setsDlg').classList.add('hide')}
   const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-  if(e.key==='/'&&!typing){e.preventDefault();const v=location.hash.slice(1);if(v==='stock')$('#q').focus();else{location.hash='cards';cq.focus()}}
+  if(e.key==='/'&&!typing){e.preventDefault();const v=location.hash.slice(1);if(v==='stock')$('#q').focus();else{location.hash='cards/all';cq.focus()}}
   if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!typing){e.preventDefault();undo()}
 });
 function renderAll(){renderGames();renderStock();renderOrders();renderKeys();renderRule();renderFees()}
