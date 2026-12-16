@@ -47,7 +47,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp -r index.html config.js js vendor data .nojekyll _site/
+          cp -r index.html config.js js i18n vendor data .nojekyll _site/
           [ -f CNAME ] && cp CNAME _site/ || true
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
