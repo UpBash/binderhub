@@ -187,7 +187,11 @@ insert into public.admins (user_id) select id from auth.users where email = 'you
 
 In demo mode every signed-in visitor sees the dashboard, with the numbers saved in their own browser.
 
-Visitor numbers (page views, countries, where people come from) come from Cloudflare Web Analytics, which needs no cookies and no cookie banner.
+Visitor numbers (page views, countries, where people come from) come from Cloudflare Web Analytics, which needs no cookies and no cookie banner. Put its token in `cfAnalyticsToken` in `config.js` to switch it on; the Privacy page then mentions it.
+
+## About, Contact, Terms, Privacy and Imprint
+
+The footer links to these pages (`#info/about` and so on). They are plain-language starting points, not legal advice: have them checked before taking real payments. The Contact and Imprint pages show what you put in `site` in `config.js` (operator name, address, email, VAT number); everything there is public.
 
 ## Seller ratings and notifications
 

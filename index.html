@@ -105,6 +105,58 @@ td input.q{width:60px}
 .kpis small{color:var(--mut);font-size:13px;display:block}
 .kpis strong{font:700 22px var(--f)}
 .kpis em{display:none}
+/* hero for first-time visitors */
+.hero{position:relative;display:flex;gap:20px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:18px;padding:26px 28px;margin-bottom:22px;overflow:hidden}
+.hero h2{font-size:clamp(24px,3.4vw,34px);max-width:18em}
+.hero p{margin:8px 0 16px;color:var(--mut);max-width:36em}
+.hero .bar{margin:0}
+.hero .fan{flex:none;position:relative;width:150px;height:130px}
+.hero .fan i{position:absolute;bottom:0;left:40px;width:72px;height:100px;border-radius:8px;background:var(--c);box-shadow:0 6px 18px #0003;transform-origin:50% 120%}
+.hero .x{position:absolute;top:10px;right:10px;width:36px;min-height:36px;padding:0;border-radius:99px;background:none;color:var(--mut);font-size:20px;line-height:1}
+.hero .x:hover{background:var(--ln)}
+@media(max-width:700px){.hero{padding:20px 18px}.hero h2{padding-right:30px}.hero .fan{display:none}}
+.foot .logo span{display:inline!important}.foot a.logo{display:flex}
+a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:10px;font-weight:600;text-decoration:none;background:var(--bg);color:var(--ink);border:1px solid var(--ln)}
+a.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+a.btn:hover{filter:brightness(.95)}
+/* Sell button in the top bar */
+nav a.sellb{background:var(--ink);color:var(--bg);border-radius:99px;padding:8px 16px;margin-left:4px}
+nav a.sellb.on,nav a.sellb:hover{color:var(--bg);filter:brightness(1.15)}
+/* sell page */
+.steps{list-style:none;padding:0;margin:22px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px}
+.steps li{background:var(--soft);border-radius:14px;padding:18px;counter-increment:st;display:flex;flex-direction:column;gap:6px}
+.steps li::before{content:counter(st);display:grid;place-items:center;width:30px;height:30px;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:700}
+.steps li p{margin:0;color:var(--mut);font-size:15px}
+.steps li .bar{margin:auto 0 0;padding-top:6px}
+.sellq{display:flex;gap:8px;max-width:560px}.sellq input{flex:1}
+/* info pages */
+.doc{max-width:720px}.doc h2{font-size:19px;margin:26px 0 6px}.doc p,.doc li{color:var(--ink)}.doc ul{padding-left:20px}
+.doc .note{margin-top:28px}
+/* footer */
+.foot{border-top:1px solid var(--ln);padding:28px 0 36px;color:var(--mut);font-size:14px}
+.foot .in{max-width:1200px;margin:auto;padding:0 max(4vw,16px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:18px 32px}
+.foot h3{font-size:14px;color:var(--ink);margin-bottom:8px}
+.foot a{display:block;color:var(--mut);text-decoration:none;padding:3px 0}.foot a:hover{color:var(--ink);text-decoration:underline}
+.foot .fine{grid-column:1/-1;font-size:12px;margin:8px 0 0}
+/* bottom bar on phones */
+.bnav{display:none}
+@media(max-width:600px){
+  .bnav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:1px solid var(--ln);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .bnav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;color:var(--mut);text-decoration:none;font-size:12px;font-weight:600;position:relative;min-height:48px}
+  .bnav a.on{color:var(--ink)}
+  .bnav svg{width:22px;height:22px}
+  .bnav b{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center}
+  #nav>a[href="#cards"],#nav>a.sellb,#cartL,#acct{display:none!important}
+  main{padding-bottom:40px}.foot{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(72px + env(safe-area-inset-bottom))}
+}
+/* scrolling tabs show that there is more */
+.tabs.fr{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 56px),transparent)}
+.tabs.fl{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 56px),transparent)}
+.tabs.fl.fr{-webkit-mask-image:linear-gradient(to right,transparent,#000 56px,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to right,transparent,#000 56px,#000 calc(100% - 56px),transparent)}
+/* card pictures pulse gently while they load */
+@keyframes skel{50%{background-color:light-dark(#e3e3e7,#27282b)}}
+@media(prefers-reduced-motion:no-preference){.art,.art .spr{animation:skel 1.3s ease-in-out 5}}
 .adm{--series-1:light-dark(#257de0,#338ced)}
 .adm .kpis strong{display:block}
 .adm .per{display:flex;gap:4px;margin:14px 0 4px;flex-wrap:wrap}.adm .per button{min-height:36px;border-radius:99px;background:none;color:var(--mut);padding:0 14px;border:1px solid var(--ln)}.adm .per button.on{background:var(--soft);color:var(--ink);border-color:var(--ink)}
@@ -224,11 +276,14 @@ h3.sec .rate{margin-left:6px}
 <header class="top"><div class="row">
 <a class="logo" href="#cards" aria-label="Binderhub"><i></i><span>Binderhub</span></a>
 <div id="games" class="seg" role="group" aria-label="Card game"></div>
-<nav id="nav"><a href="#cards">Cards</a><a href="#stock" class="wide">Stock</a><a href="#orders" class="wide">Orders</a>
+<nav id="nav"><a href="#cards">Cards</a><a href="#sell" class="sellb">Sell</a><a href="#stock" class="wide">Stock</a><a href="#orders" class="wide">Orders</a>
 <details class="more" id="more2"><summary>More</summary><div><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><a href="#import">Import CSV</a><a href="#pricing">Repricing</a><a href="#api">Seller API</a><a href="#fees">Fees</a><a href="#admin" id="admL" class="hide">Dashboard</a></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
 </div></header>
 <main>
 <section id="v-cards">
+<div class="hero hide" id="hero"><div><h2>Buy and sell trading cards across Europe</h2><p>Yu-Gi-Oh!, Pokémon, Magic and One Piece from sellers across Europe. Every card shows its market trend and the cheapest offer, and postage is worked out before you buy.</p><div class="bar"><a class="btn pri" href="#sell">Start selling</a><a class="btn" href="#cards/popular" id="heroGo">Browse cards</a></div></div>
+<div class="fan" aria-hidden="true"><i style="--c:#8b3fd1;transform:rotate(-16deg)"></i><i style="--c:#c99700;transform:rotate(-5deg)"></i><i style="--c:#d9480f;transform:rotate(6deg)"></i><i style="--c:#1d5fd8;transform:rotate(17deg)"></i></div>
+<button class="x" id="heroX" aria-label="Hide this introduction">×</button></div>
 <div class="search"><input type="search" id="cq" placeholder="Search any card or number" aria-label="Search cards"></div>
 <nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards/popular" data-cat="popular">Most popular</a><a href="#cards/rising" data-cat="rising">Rising this week</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/upcoming" data-cat="upcoming">Upcoming</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/listed" data-cat="listed">Just listed</a><a href="#cards" data-cat="">Full Cardlist</a></nav>
 <h1 id="cT">Loading…</h1>
@@ -386,6 +441,88 @@ h3.sec .rate{margin-left:6px}
 </div>
 </section>
 
+<section id="v-sell" class="hide">
+<h1>Sell your cards</h1>
+<p class="st" style="margin-top:8px;max-width:40em">Buyers across Europe see your cards next to the market trend, with your postage added for their country. <span id="sellFee"></span></p>
+<ol class="steps">
+<li><h3>Make a free account</h3><p>Then tell buyers which country you ship from and what you charge for postage.</p><div class="bar" id="sellS1"></div></li>
+<li><h3>Find a card and list it</h3><p>Search below, open the card, pick its condition and press “List for sale”. The price starts at the market trend.</p></li>
+<li><h3>Many cards? Import them</h3><p>Paste a spreadsheet or a CSV export from another site and list hundreds of cards at once.</p><div class="bar"><a class="btn" href="#import">Import CSV</a></div></li>
+<li><h3>Ship and get paid</h3><p>You get a notification when someone buys. Pack the cards, post them and mark the order as sent.</p><div class="bar"><a class="btn" href="#fees">What you keep</a></div></li>
+</ol>
+<h2 style="font-size:19px;margin-bottom:10px">Which card do you want to sell?</h2>
+<form class="sellq" id="sellF"><input type="search" id="sellQ" placeholder="Card name or number" aria-label="Card to sell"><button class="pri">Find</button></form>
+<p class="note" id="sellMine" style="margin-top:14px"></p>
+</section>
+
+<section id="v-info" class="hide doc">
+<article data-p="about">
+<h1>About Binderhub</h1>
+<p>Binderhub is a marketplace where collectors and shops across Europe buy and sell single trading cards: Yu-Gi-Oh!, Pokémon, Magic: The Gathering and the One Piece Card Game.</p>
+<h2>How it works</h2>
+<ul><li>Sellers list cards with their condition, language and price. Buyers order from one or many sellers in one cart.</li>
+<li>Every card shows a market trend from public card data, and the cheapest offer on Binderhub.</li>
+<li>Postage comes from each seller’s own rates for the buyer’s country, so you see the full price before you buy.</li>
+<li>Buyers rate sellers after each order.</li></ul>
+<h2>Who runs it</h2>
+<p>Binderhub is a new, independent site. Ideas and problems are welcome: see <a href="#info/contact">Contact</a>.</p>
+</article>
+<article data-p="contact">
+<h1>Contact</h1>
+<p id="ctBody"></p>
+<p>For a problem with an order, first write to the seller from the order in Account → Purchases. If you cannot sort it out together, contact us with the order number.</p>
+</article>
+<article data-p="imprint">
+<h1>Imprint</h1>
+<div id="imBody"></div>
+</article>
+<article data-p="terms">
+<h1>Terms of use</h1>
+<p class="st">Last updated 15 December 2026</p>
+<h2>1. What Binderhub is</h2>
+<p>Binderhub is a platform where sellers offer trading cards and buyers buy them. The sale contract is between buyer and seller. Binderhub is not the seller of the cards listed by its members.</p>
+<h2>2. Your account</h2>
+<ul><li>You must be at least 16 years old, or have permission from a parent or guardian.</li>
+<li>Give true details, keep your password safe and keep one account per person.</li>
+<li>We may suspend accounts that break these terms, sell counterfeit cards or treat other members badly.</li></ul>
+<h2>3. Selling</h2>
+<ul><li>Only list cards you own and can ship. Describe their condition, language and version honestly.</li>
+<li>Counterfeits, proxies and reprints sold as originals are not allowed.</li>
+<li>Ship within the time you promise and with the method the buyer paid for.</li>
+<li>If you sell as a business, you must follow consumer law, including the buyer’s 14-day right of withdrawal in the EU, and show your business details to buyers.</li></ul>
+<h2>4. Buying</h2>
+<ul><li>An order is a binding offer to buy. Pay as agreed and confirm when the cards arrive.</li>
+<li>If something is wrong, write to the seller first. If you cannot agree, contact us.</li></ul>
+<h2>5. Prices and fees</h2>
+<p id="tmFees"></p>
+<h2>6. Card names and pictures</h2>
+<p>Card names, pictures and logos belong to their publishers. Binderhub is not affiliated with or endorsed by Konami, Nintendo, The Pokémon Company, Wizards of the Coast or Bandai.</p>
+<h2>7. Liability</h2>
+<p>We work to keep Binderhub running and correct, but we cannot guarantee that it is always available or that market prices are accurate. We are not responsible for the cards, payments or shipping between members, except where the law says otherwise.</p>
+<h2>8. Changes</h2>
+<p>We may change these terms. We will show the date of the last change at the top of this page, and tell members about important changes.</p>
+</article>
+<article data-p="privacy">
+<h1>Privacy</h1>
+<p class="st">Last updated 15 December 2026</p>
+<p>We collect as little as we can, use it only to run the marketplace and never sell it.</p>
+<h2>What we keep</h2>
+<ul><li><b>Your account:</b> email address, username, password (stored scrambled, never readable), and the country and postage rates you set.</li>
+<li><b>What you do on the marketplace:</b> listings, orders, wishlist, ratings and notifications. Other members see your username, country, ratings and listings; a seller sees the delivery details of orders placed with them.</li>
+<li><b>In your browser:</b> your sign-in, cart, theme and delivery country, stored on your device (local storage). We use no advertising or tracking cookies.</li></ul>
+<h2>Who helps us run it</h2>
+<ul><li>Supabase stores accounts and marketplace data.</li>
+<li>GitHub Pages serves the website.</li>
+<li>An email service sends sign-up and notification emails.</li>
+<li>If you sign in with Google or Facebook, they share your email address and name with us.</li>
+<li id="pvPay" class="hide">Stripe handles card payments and seller payouts. We never see full card numbers.</li>
+<li id="pvCf" class="hide">Cloudflare Web Analytics counts visits without cookies and without following you across sites.</li>
+<li>Card pictures load from the card data sites (Scryfall, YGOPRODeck, the Pokémon TCG API and the One Piece Card Game site), which see your IP address like any website.</li></ul>
+<h2>Your rights</h2>
+<p>Under the GDPR you can ask to see, correct, export or delete your data, and complain to your data protection authority. You can change most details yourself in Account → Settings. For anything else, see <a href="#info/contact">Contact</a>. We keep order records as long as tax and consumer law require, and delete the rest when you close your account.</p>
+</article>
+</section>
+
 <section id="v-admin" class="hide adm">
 <h1>Dashboard</h1>
 <p class="note" id="admNote">How the marketplace is doing. Only you can see this page.</p>
@@ -394,6 +531,19 @@ h3.sec .rate{margin-left:6px}
 </section>
 
 </main>
+<footer class="foot"><div class="in">
+<div><a class="logo" href="#cards" style="color:var(--ink);padding:0"><i></i><span>Binderhub</span></a><p style="margin:8px 0 0">Trading cards from sellers across Europe.</p></div>
+<div><h3>Marketplace</h3><a href="#cards/popular">Browse cards</a><a href="#cards/new">New releases</a><a href="#cart/deck">Buy a deck</a><a href="#cart">Cart</a></div>
+<div><h3>Selling</h3><a href="#sell">Start selling</a><a href="#import">Import CSV</a><a href="#fees">Fees</a><a href="#api">Seller API</a></div>
+<div><h3>Binderhub</h3><a href="#info/about">About</a><a href="#info/contact">Contact</a><a href="#info/terms">Terms</a><a href="#info/privacy">Privacy</a><a href="#info/imprint">Imprint</a></div>
+<p class="fine">Card names and pictures belong to their publishers. Binderhub is not affiliated with Konami, Nintendo, The Pokémon Company, Wizards of the Coast or Bandai.</p>
+</div></footer>
+<nav class="bnav" id="bnav" aria-label="Main">
+<a href="#cards" data-v="cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>Browse</a>
+<a href="#sell" data-v="sell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/></svg>Sell</a>
+<a href="#cart" data-v="cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg>Cart<b id="bCartN" class="hide"></b></a>
+<a href="#account" data-v="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span id="bAcct">Sign in</span></a>
+</nav>
 
 <div class="dlg hide" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dName"><div class="dbox" id="dbox"></div></div>
 <div class="dlg hide" id="sellerDlg" style="z-index:45" role="dialog" aria-modal="true" aria-labelledby="sellerT"><div class="dbox sheet"><div class="dh"><h2 id="sellerT">Seller</h2><button class="sm" id="sellerClose">Close</button></div><div id="sellerBody"></div></div></div>
@@ -623,7 +773,7 @@ function artHTML(d,i,big){
 }
 /* a card tile: market trend (reference price in euros) and, once loaded, the cheapest offer on Binderhub */
 function tileHTML(d,i,line){const c=d.cards[i],ref=refEUR(d,c[6]),k=d.lk?d.lk[i]:ck(d,i);
-  return `<button class="tile" data-i="${i}" data-ck="${esc(k)}">${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span>${d.currency?`<span title="${ref!=null?`Market trend: ${esc(d.priceNote||'')}${d.currency==='USD'?', converted to euros':''}`:'No market price for this printing yet'}">Trend <b>${ref!=null?fmt(ref,'EUR'):'—'}</b></span>`:''}</span>${c[4]?`<span><span class="tag v">${esc(c[4])}</span></span>`:''}${line?`<span class="sub"><span class="ln">${line}</span></span>`:''}<span class="sub of">${offTxt(offerOf(d.key,k))}</span></button>`}
+  return `<button class="tile" data-i="${i}" data-ck="${esc(k)}">${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span>${d.currency&&ref!=null?`<span title="Market trend: ${esc(d.priceNote||'')}${d.currency==='USD'?', converted to euros':''}">Trend <b>${fmt(ref,'EUR')}</b></span>`:''}</span>${c[4]?`<span><span class="tag v">${esc(c[4])}</span></span>`:''}${line?`<span class="sub"><span class="ln">${line}</span></span>`:''}<span class="sub of">${offTxt(offerOf(d.key,k))}</span></button>`}
 /* offers per printing, fetched for the tiles on screen and kept for a minute: OFF[game] = Map(key -> {v, t}) */
 const OFF={},OFF_TTL=60e3;
 function offerOf(g,k){const e=OFF[g]&&OFF[g].get(k);return e&&Date.now()-e.t<OFF_TTL?e.v:undefined}
@@ -682,7 +832,7 @@ function annTile(a){return `<a class="tile setc" href="${esc(a.url)}" target="_b
 function renderCat(){
   const cat=CATG,g=G,tok=++catTok,sec=$('#v-cards');
   $$('#cats a').forEach(a=>{const on=a.dataset.cat===cat;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  {const bar=$('#cats'),on=$('#cats a.on');if(on&&bar.scrollWidth>bar.clientWidth){const r=on.getBoundingClientRect(),br=bar.getBoundingClientRect();if(r.left<br.left||r.right>br.right)bar.scrollLeft+=r.left-br.left-24}}
+  {const bar=$('#cats'),on=$('#cats a.on');if(on&&bar.scrollWidth>bar.clientWidth){const r=on.getBoundingClientRect(),br=bar.getBoundingClientRect();if(r.left<br.left||r.right>br.right)bar.scrollLeft+=r.left-br.left-24}}tabFade($('#cats'));
   sec.classList.toggle('catmode',!!cat);if(!cat)return;
   const T={popular:'Most popular',rising:'Rising this week',new:'New releases',upcoming:'Upcoming sets',deals:'Best deals',listed:'Just listed'}[cat];
   $('#catT').textContent=`${T} · ${GN[g][1]}`;$('#catN').textContent=CAT[g]?'Loading…':`Loading the ${GN[g][1]} catalogue…`;$('#catGrid').innerHTML='';$('#catNote').textContent='';
@@ -1047,7 +1197,7 @@ function refreshMe(){return rP||(rP=(async()=>{
   catch(e){toast(e.message,false)}
 })().finally(()=>{rP=null;renderMe()}))}
 function renderMe(){
-  ME=BH.user();const a=$('#acct');a.textContent=ME?(PROFILE?PROFILE.username:'Account'):'Sign in';
+  ME=BH.user();const a=$('#acct');a.textContent=ME?(PROFILE?PROFILE.username:'Account'):'Sign in';$('#bAcct').textContent=ME?'Account':'Sign in';$('#hero').classList.toggle('hide',!heroOn()||curView()!=='cards');if(curView()==='sell')renderSell();
   $('#bellw').classList.toggle('hide',!ME);$('#payTab').classList.toggle('hide',!BH.payments);if(ME)pollNotes();else{clearTimeout(nT);NOTES=[];paintBell();closeNotes()}
   checkAdmin();renderOrders();renderKeys();if(curView()==='account')renderAccount();if(curView()==='cart'&&!location.hash.includes('/deck'))renderCart();if(dc){setWishBtn();loadOffers()}
 }
@@ -1140,6 +1290,7 @@ $('#authF').addEventListener('submit',async e=>{
 });
 document.addEventListener('click',e=>{const a=e.target.closest('[data-auth]');if(a){e.preventDefault();openAuth(a.dataset.auth)}});
 $('#acct').addEventListener('click',e=>{if(!ME){e.preventDefault();openAuth('signin')}});
+$('#bnav a[data-v=account]').addEventListener('click',e=>{if(!ME){e.preventDefault();openAuth('signin')}});
 
 /* wishlist and offers in the card window */
 function setWishBtn(){const b=$('#dWish');if(!b||!dc)return;const on=WISH.has(dc.g+'|'+ck(CAT[dc.g],dc.i));b.textContent=on?'♥ On wishlist':'♡ Wishlist';b.setAttribute('aria-pressed',on)}
@@ -1172,7 +1323,7 @@ async function loadOffers(){
     PLAN=need?null:plan;
     const setBar=PLAN?`<div class="bar" style="margin:0 0 10px"><button class="pri" id="buySet" data-total="${tot.toFixed(2)}">Buy a playset · ${N}× for ${eur(tot)}</button><button id="cartSet">Add playset to cart</button><span class="st">${PLAN.length===1?'from one seller':`cheapest copies from ${PLAN.length} sellers`}</span></div>`:'';
     box.innerHTML=ls.length?setBar+(D?shipBar('offTo','Postage to',D,''):'')+`<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Condition</th><th class="num">Available</th><th class="num">Price</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr data-l="${l.id}"><td><button class="lk" data-seller="${esc(l.seller_id)}"><b>${esc(l.seller?.username||'—')}</b></button>${shipCell(l,D)}<div>${rateChip(st[l.seller_id])}</div></td><td>${vers(l)}</td><td class="num">${l.quantity}</td><td class="num"><b>${eur(l.price)}</b></td><td>${ME&&l.seller_id===ME.id?'<span class="st">Your listing</span>':`<span class="buy">${l.quantity>1?`<input class="ed q" type="number" min="1" max="${l.quantity}" value="1" aria-label="Quantity to buy">`:''}<button class="sm pri" data-buy="${l.id}" data-p="${l.price}">Buy</button><button class="sm" data-cart="${l.id}">Add to cart</button></span>`}</td></tr>`).join('')}</tbody></table></div>`
-      :`<p class="st">Nobody is selling this printing yet. Add it to your wishlist to find it later.</p>`;
+      :`<div class="empty" style="padding:20px 12px"><h3>Nobody is selling this printing yet</h3><p style="margin:0 0 12px">Be the first: buyers who look for it will find your offer. Or add it to your wishlist to hear when it is listed.</p><button class="pri" id="sellThis">Sell yours</button></div>`;
   }catch(e){box.innerHTML=`<p class="dn">${esc(e.message)}</p>`}
 }
 $('#dbox').addEventListener('click',async e=>{
@@ -1238,6 +1389,7 @@ document.addEventListener('change',async e=>{const t=e.target.closest('[data-shi
 /* ---------- cart: listings from any sellers, bought together ---------- */
 let CART=[];try{CART=JSON.parse(localStorage.getItem('bh-cart'))||[]}catch(e){}
 function paintCartN(){const n=CART.reduce((a,x)=>a+(x.gone?0:x.qty),0);$('#cartN').textContent=n>99?'99+':n;$('#cartN').classList.toggle('hide',!n);
+  $('#bCartN').textContent=n>99?'99+':n;$('#bCartN').classList.toggle('hide',!n);
   $('#cartL').classList.toggle('hide',!CART.length&&curView()!=='cart');$('#cartL').setAttribute('aria-label',n?`Cart, ${n} card${n===1?'':'s'}`:'Cart')}
 const saveCart=()=>{try{localStorage.setItem('bh-cart',JSON.stringify(CART))}catch(e){}paintCartN()};
 function addToCart(l,qty){
@@ -1575,6 +1727,33 @@ function wireShip(D){const f=$('#shipF');if(!f)return;
     catch(err){m.className='msg';m.textContent=err.message}};
   shipPreview(D)}
 
+/* ---------- introduction, sell page, info pages ---------- */
+const heroOn=()=>!ME&&localStorage.getItem('bh-hero-off')!=='1';
+$('#heroX').onclick=()=>{localStorage.setItem('bh-hero-off','1');$('#hero').classList.add('hide')};
+$('#heroGo').onclick=e=>{e.preventDefault();if(location.hash!=='#cards/popular')location.hash='cards/popular';$('#cats').scrollIntoView({behavior:'smooth',block:'start'})};
+const SITE=window.BH_CONFIG&&BH_CONFIG.site||{};
+const feeTxt=()=>BH.payments?`Listing is free; Binderhub keeps ${+(window.BH_CONFIG||{}).feePercent||0}% of each sale.`:'Listing and selling are free.';
+function renderSell(){
+  $('#sellFee').textContent=feeTxt();
+  $('#sellS1').innerHTML=ME?(PROFILE&&PROFILE.country_code?'<span class="up">Done: you can sell.</span> <a class="btn" href="#account/shipping">Postage</a>':'<a class="btn pri" href="#account/shipping">Set your postage</a>'):'<a class="btn pri" href="#account" id="sellUp">Sign up free</a>';
+  const u=$('#sellUp');if(u)u.onclick=e=>{e.preventDefault();openAuth('signup','Make a free account to sell your cards.')};
+  $('#sellMine').innerHTML=ME?'Already selling? See <a href="#stock">your stock</a> and <a href="#orders">your orders</a>.':''}
+$('#sellF').onsubmit=e=>{e.preventDefault();const v=$('#sellQ').value.trim();location.hash='cards';cq.value=v;cq.dispatchEvent(new Event('input'));setTimeout(()=>cq.focus(),50)};
+function renderInfo(sub){const pg=['about','contact','imprint','terms','privacy'].includes(sub)?sub:'about';
+  $$('#v-info article').forEach(a=>a.classList.toggle('hide',a.dataset.p!==pg));
+  const mail=SITE.email?`<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`:'';
+  $('#ctBody').innerHTML=mail?`Write to us at ${mail}. We usually answer within two working days.`:'A contact address will be published here soon.';
+  $('#imBody').innerHTML=SITE.operator?`<p><b>${esc(SITE.operator)}</b><br>${esc(SITE.address||'').replace(/\n/g,'<br>')}</p>${mail?`<p>Email: ${mail}</p>`:''}${SITE.vat?`<p>VAT number: ${esc(SITE.vat)}</p>`:''}`:'<p>The details of the person or company running Binderhub will be published here.</p>';
+  $('#tmFees').textContent=feeTxt()+' Sellers set their own prices and postage. Prices include VAT where the seller must charge it.';
+  $('#pvPay').classList.toggle('hide',!BH.payments);$('#pvCf').classList.toggle('hide',!(window.BH_CONFIG||{}).cfAnalyticsToken)}
+/* tabs that scroll fade at the edge that has more */
+function tabFade(t){const more=t.scrollWidth-t.clientWidth>2;t.classList.toggle('fl',more&&t.scrollLeft>2);t.classList.toggle('fr',more&&t.scrollLeft<t.scrollWidth-t.clientWidth-2)}
+$$('.tabs').forEach(t=>t.addEventListener('scroll',()=>tabFade(t),{passive:true}));
+addEventListener('resize',()=>$$('.tabs').forEach(tabFade));
+/* visitor counts: Cloudflare Web Analytics, no cookies. Turned on by cfAnalyticsToken in config.js */
+(t=>{if(!t||/^(localhost|127\.)/.test(location.hostname))return;const sc=document.createElement('script');sc.defer=true;sc.src='https://static.cloudflareinsights.com/beacon.min.js';sc.dataset.cfBeacon=JSON.stringify({token:t});document.head.append(sc)})((window.BH_CONFIG||{}).cfAnalyticsToken);
+$('#dbox').addEventListener('click',e=>{if(!e.target.closest('#sellThis'))return;const f=$('#aPrice');if(f){f.closest('.addf').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>f.focus({preventScroll:true}),350)}});
+
 /* ---------- owner dashboard ---------- */
 let ADMIN=null,admTok=0,admDays=30;
 function checkAdmin(){const u=ME&&ME.id;if(!u){ADMIN=null;$('#admL').classList.add('hide');if(curView()==='admin')renderAdmin();return}
@@ -1622,15 +1801,20 @@ async function renderAdmin(){const box=$('#admBody'),t=++admTok;
   [['acRev','revenue',1],['acSales','sales'],['acUsers','signups'],['acList','listings']].forEach(([id,key,m])=>admHover($('#'+id),s.daily,key,m))}
 
 /* ---------- routing ---------- */
-const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees','admin'];
+const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees','admin','sell','info'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
 function route(){const v=curView(),sub=location.hash.slice(1).split('/')[1];
   if(v==='cards'){const c=['popular','rising','new','upcoming','deals','listed'].includes(sub)?sub:'';CATG=c;renderCat()}$('#acct').classList.toggle('on',v==='account');
   if(v==='cart'){const deck=sub==='deck';$$('#cartTabs a').forEach(a=>a.classList.toggle('on',a.hash===(deck?'#cart/deck':'#cart')));$('#cartBody').classList.toggle('hide',deck);$('#deckBody').classList.toggle('hide',!deck);if(deck)fillDeckGames();else renderCart()}
-  $('#cartL').classList.toggle('on',v==='cart');
+  $('#cartL').classList.toggle('on',v==='cart');$('#hero').classList.toggle('hide',!heroOn()||!!CATG&&CATG!=='popular');
   if(v==='account'){acTab=['purchases','listings','wishlist','shipping','settings',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}
   if(v==='orders'&&ME)BH.sales().then(x=>{SALES=x;renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',['import','pricing','api','fees','admin'].includes(v)||(innerWidth<=480&&['stock','orders'].includes(v)));$('#more2').open=false;paintCartN();
   if(v==='admin')renderAdmin();
+  if(v==='sell')renderSell();
+  if(v==='info')renderInfo(sub);
+  if(['sell','info'].includes(v))scrollTo(0,0);
+  $$('#bnav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));$('#nav a.sellb').classList.toggle('on',v==='sell');
+  requestAnimationFrame(()=>$$('.tabs').forEach(tabFade));
   if(v==='import'&&!$('#csv').value)loadGame(G).then(d=>{if(!$('#csv').value){$('#csv').value=sampleCSV(d);parseCSV()}})}
 addEventListener('hashchange',route);
 addEventListener('storage',e=>{if(e.key==='bh-cart'){try{CART=JSON.parse(e.newValue)||[]}catch(x){CART=[]}paintCartN();if(curView()==='cart')renderCart()}});

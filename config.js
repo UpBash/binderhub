@@ -15,5 +15,10 @@ window.BH_CONFIG = {
   // Shown to sellers; keep it the same as the pay function's PLATFORM_FEE_PERCENT secret
   feePercent: 3,
   // Payments service address, if you put it behind your own domain. Empty: <supabaseUrl>/functions/v1/pay
-  payUrl: ''
+  payUrl: '',
+  // Cloudflare Web Analytics token (Cloudflare dashboard -> Web Analytics -> Add a site -> the token in the snippet).
+  // Public by design. Empty: no visitor counting.
+  cfAnalyticsToken: '',
+  // Shown on the Contact and Imprint pages. All public: only fill in what you want everyone to see.
+  site: { operator: '', address: '', email: '', vat: '' }
 };
