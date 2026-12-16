@@ -1,5 +1,7 @@
 # Binderhub (prototype)
 
+The owner's to-do list (settings only the owner can make, in Greek) is in [`OWNER_TODO.md`](OWNER_TODO.md).
+
 A trading card seller hub with the full catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece.
 
 - `index.html`: the whole app (catalogue browser, stock, orders, CSV import, repricing, API keys, fee calculator).
@@ -177,7 +179,7 @@ The Cards page has tabs (`#cards/popular`, `/rising`, `/new`, `/upcoming`, `/dea
 
 ## Owner dashboard
 
-**More → Dashboard** shows how the marketplace is doing: sales and their value, new members, new listings and stock on sale, per day as bar charts (each has a "Show as table" view), with a table per game, the top sellers, the most sold cards and members by country. Pick 7 days, 30 days, 90 days or a year.
+**Account → Seller tools → Dashboard** shows how the marketplace is doing: sales and their value, new members, new listings and stock on sale, per day as bar charts (each has a "Show as table" view), with a table per game, the top sellers, the most sold cards and members by country. Pick 7 days, 30 days, 90 days or a year.
 
 Only accounts in the `admins` table see it; the database refuses everyone else. To make your account the owner, open Supabase → SQL Editor → New query, run this once with your own sign-in email, then reload the site:
 

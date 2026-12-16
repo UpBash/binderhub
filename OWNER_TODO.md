@@ -1,0 +1,46 @@
+# Λίστα ρυθμίσεων του ιδιοκτήτη
+
+Όσα πρέπει να κάνεις εσύ, με τη σειρά. Οι οδηγίες βήμα προς βήμα είναι στο `README.md` (η ενότητα σε κάθε σημείο).
+Το Claude μπορεί να σε καθοδηγήσει κλικ προς κλικ σε οποιοδήποτε από αυτά.
+
+**Ποτέ μη γράψεις σε chat, issue ή σε αυτό το αρχείο κωδικούς ή κλειδιά** (service_role key, κωδικό βάσης, Resend API key, Stripe secret).
+Μπαίνουν μόνο στα σημεία του Supabase / GitHub που λέει κάθε βήμα.
+
+## 1. Τώρα (χωρίς αυτά δεν δουλεύουν φωτογραφίες, dashboard, email ειδοποιήσεων)
+
+- [ ] **Ενημέρωση βάσης.** Supabase → SQL Editor → New query → επικόλληση όλου του `binderhub_setup.sql` → Run.
+      Τρέχει ξανά χωρίς πρόβλημα όσες φορές χρειαστεί. Φτιάχνει: πίνακα διαχειριστών, φωτογραφίες αγγελιών
+      (bucket `listing-photos`), ρυθμίσεις email.
+      - Προαιρετικά, για να γίνεται μόνο του από εδώ και πέρα: GitHub → Settings → Secrets and variables → Actions →
+        New repository secret `SUPABASE_DB_URL` (README: «Database changes apply by themselves»).
+      - Αν βγάλει προειδοποίηση για το «Listing photos», φτιάξε το bucket με το χέρι (README: «Listing photos»).
+- [ ] **Γίνε διαχειριστής** (για το Dashboard στο Λογαριασμός → Εργαλεία πωλητή). SQL Editor, με το δικό σου email:
+      ```sql
+      insert into public.admins (user_id) select id from auth.users where email = 'TO-EMAIL-SOU' on conflict do nothing;
+      ```
+
+## 2. Όταν έχεις 15 λεπτά
+
+- [ ] **Email από binderhub.eu** (επιβεβαίωση εγγραφής κλπ., όχι από τη διεύθυνση του Supabase):
+      Resend → επιβεβαίωση domain με τις εγγραφές DNS → Supabase → Authentication → Emails → SMTP Settings,
+      και τα πρότυπα από τον φάκελο `supabase/email/`. README: «Emails from binderhub.eu».
+- [ ] **Email για ειδοποιήσεις τιμής και παραγγελίες** (χρειάζεται το προηγούμενο domain στο Resend):
+      1. Resend → API key (Sending access).
+      2. Supabase → Edge Functions → Secrets: `RESEND_API_KEY`, `SITE_URL` = `https://www.binderhub.eu/`, `CRON_SECRET` (ένα μεγάλο τυχαίο κείμενο).
+      3. Deploy της function `mail` (Edge Functions → Deploy a new function → Via Editor, όνομα `mail`, χωρίς «Verify JWT»).
+      4. SQL Editor: το `cron.schedule('bh-mail', …)` από το README.
+      5. Πες στο Claude να βάλει `emails: true` στο `config.js`.
+      README: «Price alerts and emails».
+- [ ] **Μετρήσεις επισκεψιμότητας**: Cloudflare → Web Analytics → Add a site → δώσε στο Claude το token
+      (είναι δημόσιο, επιτρέπεται στο chat). Μπαίνει στο `cfAnalyticsToken`.
+- [ ] **Στοιχεία επικοινωνίας / Imprint**: δώσε στο Claude όνομα επιχείρησης, διεύθυνση, email επικοινωνίας, ΑΦΜ/VAT
+      όσα θέλεις να φαίνονται δημόσια (μπαίνουν στο `site` του `config.js`).
+- [ ] **Σύνδεση με Google / Facebook** (προαιρετικό): README: «Google and Facebook sign-in».
+
+## 3. Αργότερα (σε αναμονή, με δική σου απόφαση)
+
+- [ ] **Όνομα**: κατοχύρωση domain για το Cardstoa και μετονομασία παντού (το κάνει το Claude μόλις έχεις το domain).
+- [ ] **Πληρωμές με κάρτα (Stripe Connect)**: λογαριασμός Stripe, μετά README: «Payments (Stripe Connect)».
+      Πριν από πραγματικές πληρωμές: έλεγχος όρων/επιστροφών από νομικό, DAC7 για πωλητές με πολλές πωλήσεις.
+- [ ] **Εύρεση από Google (SEO)**: σελίδα για κάθε κάρτα και σετ + sitemap (το φτιάχνει το Claude όταν το ζητήσεις).
+- [ ] **Έλεγχος μεταφράσεων** από άτομα που μιλούν τη γλώσσα (DE, FR, IT, ES).
