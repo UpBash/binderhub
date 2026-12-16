@@ -554,6 +554,7 @@
 "Seller": "Πωλητής",
 "Seller API": "API πωλητών",
 "Seller not found": "Ο πωλητής δεν βρέθηκε",
+"Seller tools": "Εργαλεία πωλητή",
 "Sellers": "Πωλητές",
 "Sellers list cards with their condition, language and price. Buyers order from one or many sellers in one cart.": "Οι πωλητές καταχωρίζουν κάρτες με κατάσταση, γλώσσα και τιμή. Οι αγοραστές παραγγέλνουν από έναν ή πολλούς πωλητές σε ένα καλάθι.",
 "Selling": "Πωλήσεις",
@@ -853,6 +854,7 @@
 "{A}: now {B} (was {C})": "{A}: τώρα {B} (πριν {C})",
 "{A}{0}% since {B} ({C} prices: daily for the last {D} weeks, weekly before that). Prices in {E}: {F}.": "{A}{0}% από {B} ({C} τιμές: ημερήσιες τις τελευταίες {D} εβδομάδες, εβδομαδιαίες πριν). Τιμές σε {E}: {F}.",
 "· your country, set in Account → Settings": "· η χώρα σας, από Λογαριασμός → Ρυθμίσεις",
+"← Seller tools": "← Εργαλεία πωλητή",
 "♡ Wishlist": "♡ Λίστα επιθυμιών",
 "♥ On wishlist": "♥ Στη λίστα"
 }

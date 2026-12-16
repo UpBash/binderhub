@@ -554,6 +554,7 @@
 "Seller": "Venditore",
 "Seller API": "API venditori",
 "Seller not found": "Venditore non trovato",
+"Seller tools": "Strumenti venditore",
 "Sellers": "Venditori",
 "Sellers list cards with their condition, language and price. Buyers order from one or many sellers in one cart.": "I venditori mettono in vendita carte con condizione, lingua e prezzo. Gli acquirenti ordinano da uno o più venditori in un unico carrello.",
 "Selling": "Vendere",
@@ -853,6 +854,7 @@
 "{A}: now {B} (was {C})": "{A}: ora {B} (prima {C})",
 "{A}{0}% since {B} ({C} prices: daily for the last {D} weeks, weekly before that). Prices in {E}: {F}.": "{A}{0}% dal {B} ({C} prezzi: giornalieri nelle ultime {D} settimane, settimanali prima). Prezzi in {E}: {F}.",
 "· your country, set in Account → Settings": "· il tuo paese, impostato in Account → Impostazioni",
+"← Seller tools": "← Strumenti venditore",
 "♡ Wishlist": "♡ Lista desideri",
 "♥ On wishlist": "♥ Nella lista"
 }

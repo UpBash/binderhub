@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="js/i18n.js" data-v="20261216b"></script>
+<script src="js/i18n.js" data-v="20261216c"></script>
 <title>Binderhub · trading cards from sellers across Europe</title>
 <meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece. Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
 <style>
@@ -281,6 +281,12 @@ h3.sec .rate{margin-left:6px}
 .stars button.on{color:#e0a100}
 .rv{border-top:1px solid var(--ln);padding:12px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:8px}
+.tools a{display:block;padding:20px 18px;border-radius:14px;background:var(--soft);color:var(--ink);font-weight:600;text-decoration:none}
+.tools a:hover{background:var(--ln)}
+.back{display:inline-block;margin-bottom:10px;color:var(--mut);font-size:14px;text-decoration:none}
+.back:hover{color:var(--ink)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -289,7 +295,7 @@ h3.sec .rate{margin-left:6px}
 <a class="logo" href="#cards" aria-label="Binderhub"><i></i><span>Binderhub</span></a>
 <div id="games" class="seg" role="group" aria-label="Card game"></div>
 <nav id="nav"><a href="#cards">Cards</a><a href="#sell" class="sellb">Sell</a><a href="#stock" class="wide">Stock</a><a href="#orders" class="wide">Orders</a>
-<details class="more" id="more2"><summary>More</summary><div><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><a href="#import">Import CSV</a><a href="#pricing">Repricing</a><a href="#api">Seller API</a><a href="#fees">Fees</a><a href="#admin" id="admL" class="hide">Dashboard</a><label class="mlang"><span>Language</span><select id="langSel2" class="langsel" aria-label="Language"></select></label></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
+<details class="more" id="more2"><summary>More</summary><div><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><label class="mlang"><span>Language</span><select id="langSel2" class="langsel" aria-label="Language"></select></label></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
 </div></header>
 <main>
 <section id="v-cards">
@@ -368,12 +374,12 @@ h3.sec .rate{margin-left:6px}
 <div id="acIn" class="hide">
 <h1 id="acName"></h1>
 <div class="ctl" id="acMeta"></div>
-<nav class="tabs" id="acTabs" aria-label="Account"><a href="#account/purchases">Purchases</a><a href="#account/listings">Listings</a><a href="#account/wishlist">Wishlist</a><a href="#account/payouts" id="payTab" class="hide">Payouts</a><a href="#account/shipping">Shipping</a><a href="#account/settings">Settings</a></nav>
+<nav class="tabs" id="acTabs" aria-label="Account"><a href="#account/purchases">Purchases</a><a href="#account/listings">Listings</a><a href="#account/wishlist">Wishlist</a><a href="#account/payouts" id="payTab" class="hide">Payouts</a><a href="#account/shipping">Shipping</a><a href="#account/settings">Settings</a><a href="#account/tools">Seller tools</a></nav>
 <div id="acBody"></div>
 </div>
 </section>
 
-<section id="v-import" class="hide">
+<section id="v-import" class="hide"><a class="back" href="#account/tools">← Seller tools</a>
 <h1>Bulk import from CSV</h1>
 <p>Columns: set, number, name, condition, quantity, price, foil.</p>
 <div class="pn">
@@ -383,7 +389,7 @@ h3.sec .rate{margin-left:6px}
 </div>
 </section>
 
-<section id="v-pricing" class="hide">
+<section id="v-pricing" class="hide"><a class="back" href="#account/tools">← Seller tools</a>
 <h1>Repricing rules</h1>
 <div class="two" style="margin-top:16px">
 <div class="pn">
@@ -402,7 +408,7 @@ h3.sec .rate{margin-left:6px}
 </div>
 </section>
 
-<section id="v-api" class="hide">
+<section id="v-api" class="hide"><a class="back" href="#account/tools">← Seller tools</a>
 <h1>Seller API</h1>
 <p>Connect your own tools with a key.</p>
 <div class="two">
@@ -438,7 +444,7 @@ h3.sec .rate{margin-left:6px}
 <p class="note">Answers are JSON. Lists come as <code>{"data": [...], "next_cursor": 123}</code>; pass <code>cursor</code> to get the next page. Errors come as <code>{"error": {"code", "message"}}</code> with status 401, 403, 404, 409, 422 or 429. Every answer carries <code>X-RateLimit-Remaining</code>. A <code>card_key</code> names one printing as <code>set code|number|rarity|version|n</code>, where <code>n</code> is 0 unless a set prints the same number twice, for example <code>OP-13|OP13-001|L||0</code>. Open a card and its printings table shows each printing; the catalogue files under <code>data/</code> hold them all.</p>
 </section>
 
-<section id="v-fees" class="hide">
+<section id="v-fees" class="hide"><a class="back" href="#account/tools">← Seller tools</a>
 <h1>What you keep from a sale</h1>
 <div class="two" style="margin-top:16px">
 <div class="pn">
@@ -534,7 +540,7 @@ h3.sec .rate{margin-left:6px}
 </article>
 </section>
 
-<section id="v-admin" class="hide adm">
+<section id="v-admin" class="hide adm"><a class="back" href="#account/tools">← Seller tools</a>
 <h1>Dashboard</h1>
 <p class="note" id="admNote">How the marketplace is doing. Only you can see this page.</p>
 <div class="per" role="group" aria-label="Period"><button data-d="7">7 days</button><button data-d="30" class="on">30 days</button><button data-d="90">90 days</button><button data-d="365">1 year</button></div>
@@ -1637,10 +1643,12 @@ async function renderAccount(){
   $('#acName').textContent=PROFILE?PROFILE.username:'Your account';
   setMeta();
   $$('#acTabs a').forEach(a=>a.classList.toggle('on',a.hash==='#account/'+acTab));
+  requestAnimationFrame(()=>{const t=$('#acTabs'),on=t.querySelector('a.on');if(on&&t.scrollWidth>t.clientWidth){t.scrollLeft=on.offsetLeft-t.offsetLeft-(t.clientWidth-on.offsetWidth)/2;tabFade(t)}});
   const tok=++acTok,body=$('#acBody'),tab=acTab;
   if(!body.dataset.tab||body.dataset.tab!==tab)body.innerHTML='<p class="st">Loading…</p>';body.dataset.tab=tab;
   const put=h=>{if(tok===acTok)body.innerHTML=h};
   try{
+    if(tab==='tools'){put(`<div class="tools">${[['import','Import CSV'],['pricing','Repricing'],['fees','Fees'],['api','Seller API'],...(ADMIN&&ADMIN.ok?[['admin','Dashboard']]:[])].map(([h,t])=>`<a href="#${h}">${t}</a>`).join('')}</div>`);return}
     if(tab==='purchases'){
       const os=await BH.purchases();PURCH=os;
       const open=o=>o.status==='awaiting_payment'&&o.payment&&o.payment.status==='open'&&/^https:\/\//.test(o.payment.checkout_url||'')&&new Date(o.payment.expires_at)>Date.now();
@@ -1779,8 +1787,8 @@ $('#dbox').addEventListener('click',e=>{if(!e.target.closest('#sellThis'))return
 
 /* ---------- owner dashboard ---------- */
 let ADMIN=null,admTok=0,admDays=30;
-function checkAdmin(){const u=ME&&ME.id;if(!u){ADMIN=null;$('#admL').classList.add('hide');if(curView()==='admin')renderAdmin();return}
-  if(ADMIN&&ADMIN.u===u)return;const a=ADMIN={u,ok:null};BH.isAdmin().then(ok=>{if(ADMIN!==a)return;a.ok=ok;$('#admL').classList.toggle('hide',!ok);if(curView()==='admin')renderAdmin()}).catch(()=>{})}
+function checkAdmin(){const u=ME&&ME.id;if(!u){ADMIN=null;if(curView()==='admin')renderAdmin();return}
+  if(ADMIN&&ADMIN.u===u)return;const a=ADMIN={u,ok:null};BH.isAdmin().then(ok=>{if(ADMIN!==a)return;a.ok=ok;if(curView()==='admin')renderAdmin();if(curView()==='account'&&acTab==='tools')renderAccount()}).catch(()=>{})}
 $$('#v-admin .per button').forEach(b=>b.onclick=()=>{admDays=+b.dataset.d;$$('#v-admin .per button').forEach(x=>x.classList.toggle('on',x===b));renderAdmin()});
 let admW=0,admRT;addEventListener('resize',()=>{clearTimeout(admRT);admRT=setTimeout(()=>{if(curView()==='admin'&&admW&&Math.abs($('#admBody').clientWidth-admW)>40)renderAdmin()},250)});
 const admMoney=n=>fmt(+n||0,'EUR'),admNum=n=>(+n||0).toLocaleString(LOC);
@@ -1827,16 +1835,16 @@ async function renderAdmin(){const box=$('#admBody'),t=++admTok;
 const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees','admin','sell','info'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
 function route(){const v=curView(),sub=location.hash.slice(1).split('/')[1];
-  if(v==='cards'){const c=['popular','rising','new','upcoming','deals','listed'].includes(sub)?sub:sub==='all'?'':'popular';CATG=c;renderCat()}$('#acct').classList.toggle('on',v==='account');
+  if(v==='cards'){const c=['popular','rising','new','upcoming','deals','listed'].includes(sub)?sub:sub==='all'?'':'popular';CATG=c;renderCat()}const TOOLV=['import','pricing','api','fees','admin'];$('#acct').classList.toggle('on',v==='account'||TOOLV.includes(v));
   if(v==='cart'){const deck=sub==='deck';$$('#cartTabs a').forEach(a=>a.classList.toggle('on',a.hash===(deck?'#cart/deck':'#cart')));$('#cartBody').classList.toggle('hide',deck);$('#deckBody').classList.toggle('hide',!deck);if(deck)fillDeckGames();else renderCart()}
   $('#cartL').classList.toggle('on',v==='cart');$('#hero').classList.toggle('hide',!heroOn()||CATG!=='popular');
-  if(v==='account'){acTab=['purchases','listings','wishlist','shipping','settings',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}
-  if(v==='orders'&&ME)BH.sales().then(x=>{SALES=x;renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',['import','pricing','api','fees','admin'].includes(v)||(innerWidth<=480&&['stock','orders'].includes(v)));$('#more2').open=false;paintCartN();
+  if(v==='account'){acTab=['purchases','listings','wishlist','shipping','settings','tools',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}
+  if(v==='orders'&&ME)BH.sales().then(x=>{SALES=x;renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',(innerWidth<=480&&['stock','orders'].includes(v)));$('#more2').open=false;paintCartN();
   if(v==='admin')renderAdmin();
   if(v==='sell')renderSell();
   if(v==='info')renderInfo(sub);
   if(['sell','info'].includes(v))scrollTo(0,0);
-  $$('#bnav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));$('#nav a.sellb').classList.toggle('on',v==='sell');
+  $$('#bnav a').forEach(a=>a.classList.toggle('on',a.dataset.v===(TOOLV.includes(v)?'account':v)));$('#nav a.sellb').classList.toggle('on',v==='sell');
   requestAnimationFrame(()=>$$('.tabs').forEach(tabFade));
   if(v==='import'&&!$('#csv').value)loadGame(G).then(d=>{if(!$('#csv').value){$('#csv').value=sampleCSV(d);parseCSV()}})}
 addEventListener('hashchange',route);
