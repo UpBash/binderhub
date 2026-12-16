@@ -90,9 +90,12 @@ td input.q{width:60px}
 .tile:hover .art{transform:translateY(-2px)}
 .art .spr{position:absolute;inset:0;background-repeat:no-repeat;background-color:var(--soft)}
 .art img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1}
-.art .rb{position:absolute;top:8px;left:6px;z-index:3;font:700 10.5px/1 system-ui,sans-serif;letter-spacing:.04em;padding:4px 6px;border-radius:6px;background:rgba(20,20,24,.8);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none}
-.art .rb.lo{background:rgba(255,255,255,.92);color:#333}
-.art .rb.hi{background:linear-gradient(135deg,#a8780c,#f3d36b 55%,#c9971f);color:#2b1d00}
+.tile .rbw{display:flex;justify-content:flex-end;height:20px;transition:transform .15s}
+.tile:hover .rbw{transform:translateY(-2px)}
+.tile .rb{font:800 12px/20px var(--f);letter-spacing:.06em;padding:0 9px 0 17px;border-radius:7px 7px 0 0;clip-path:polygon(9px 0,100% 0,100% 100%,0 100%);background:var(--ink);color:var(--bg)}
+.tile .rb.lo{background:light-dark(#dcdce0,#3a3b3f);color:var(--ink)}
+.tile .rb.hi{background:linear-gradient(100deg,#b07d10,#f0cf63 60%,#c89520);color:#2b1d00}
+.tile .rbw:has(.rb)+.art{border-top-right-radius:0}
 .setph{display:flex;align-items:center;justify-content:center;background:light-dark(#e2e2e5,#2a2b2e);container-type:inline-size}
 .setph .wm{padding:8%;text-align:center;font-weight:800;font-size:min(22px,calc(105cqw / var(--w)));line-height:1.15;text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere;color:light-dark(rgba(0,0,0,.3),rgba(255,255,255,.3));transform:rotate(-12deg)}
 .setph.has .wm{visibility:hidden}.setph.has{background:var(--soft)}
@@ -790,7 +793,7 @@ function rarBadge(g,r){if(!r)return '';const a=g==='onepiece'?(r.length<=3?r:'')
   return a?`<span class="rb${RAR_LO.has(a)?' lo':RAR_HI.has(a)?' hi':''}" title="${esc(g==='onepiece'&&OPR[r]||r)}" translate="no">${esc(a)}</span>`:''}
 /* a card tile: market trend (reference price in euros) and, once loaded, the cheapest offer on Binderhub */
 function tileHTML(d,i,line){const c=d.cards[i],ref=refEUR(d,c[6]),k=d.lk?d.lk[i]:ck(d,i);
-  return `<button class="tile" data-i="${i}" data-ck="${esc(k)}">${artHTML(d,i).replace(/<\/div>$/,rarBadge(d.key,c[3])+'</div>')}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span>${d.currency&&ref!=null?`<span title="Market trend: ${esc(d.priceNote||'')}${d.currency==='USD'?', converted to euros':''}">Trend <b>${fmt(ref,'EUR')}</b></span>`:''}</span>${c[4]?`<span><span class="tag v">${esc(c[4])}</span></span>`:''}${line?`<span class="sub"><span class="ln">${line}</span></span>`:''}<span class="sub of">${offTxt(offerOf(d.key,k))}</span></button>`}
+  return `<button class="tile" data-i="${i}" data-ck="${esc(k)}"><span class="rbw">${rarBadge(d.key,c[3])}</span>${artHTML(d,i)}<span class="nm">${esc(c[0])}</span><span class="sub"><span>${esc(c[2])}</span>${d.currency&&ref!=null?`<span title="Market trend: ${esc(d.priceNote||'')}${d.currency==='USD'?', converted to euros':''}">Trend <b>${fmt(ref,'EUR')}</b></span>`:''}</span>${c[4]?`<span><span class="tag v">${esc(c[4])}</span></span>`:''}${line?`<span class="sub"><span class="ln">${line}</span></span>`:''}<span class="sub of">${offTxt(offerOf(d.key,k))}</span></button>`}
 /* offers per printing, fetched for the tiles on screen and kept for a minute: OFF[game] = Map(key -> {v, t}) */
 const OFF={},OFF_TTL=60e3;
 function offerOf(g,k){const e=OFF[g]&&OFF[g].get(k);return e&&Date.now()-e.t<OFF_TTL?e.v:undefined}
