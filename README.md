@@ -193,6 +193,14 @@ Visitor numbers (page views, countries, where people come from) come from Cloudf
 
 The footer links to these pages (`#info/about` and so on). They are plain-language starting points, not legal advice: have them checked before taking real payments. The Contact and Imprint pages show what you put in `site` in `config.js` (operator name, address, email, VAT number); everything there is public.
 
+## Languages
+
+The site speaks English, German, French, Italian, Spanish and Greek. It picks the visitor's browser language the first time, and the language menu in the footer (on phones: under More) changes it; the choice is kept in the browser.
+
+The page is written in English, and `js/i18n.js` swaps each English text for the visitor's language as it appears, using `i18n/<lang>.json`. Each file maps the English text to its translation. Numbers become `{0}`, `{1}`… (so `"{0} offers"` covers 3 offers and 12 offers), and `{A}`, `{B}`… stand for free text such as a card name (`"Listed {0}× {A} at {B}"`). Card names, set names, rarities and the German or Austrian postal product names stay as they are. Prices and dates use the language's own format.
+
+To change a translation, edit the JSON file. To add a text, add its English key to every file. Bump `data-v` on the `js/i18n.js` script tag in `index.html` so browsers fetch the new files.
+
 ## Seller ratings and notifications
 
 - **Ratings:** once an order is received, the buyer can rate the seller (1 to 5 stars and a comment) from Account →
