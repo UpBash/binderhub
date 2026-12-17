@@ -1,0 +1,22 @@
+{
+  "name": "binderhub-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Binderhub for Android and iPhone: the website in a native app shell",
+  "scripts": {
+    "sync": "cap sync",
+    "icons": "capacitor-assets generate --iconBackgroundColor '#e8251a' --iconBackgroundColorDark '#e8251a' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#121314'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/splash-screen": "^9.0.0",
+    "@capacitor/status-bar": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0"
+  }
+}

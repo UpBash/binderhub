@@ -1,0 +1,31 @@
+{
+  "appId": "eu.binderhub.app",
+  "appName": "Binderhub",
+  "webDir": "www",
+  "server": {
+    "url": "https://www.binderhub.eu/#cards",
+    "errorPath": "offline.html",
+    "allowNavigation": [
+      "www.binderhub.eu",
+      "binderhub.eu"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "scheme": "Binderhub"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "launchAutoHide": true,
+      "backgroundColor": "#ffffff",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "overlaysWebView": false
+    }
+  }
+}

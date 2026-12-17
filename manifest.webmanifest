@@ -1,0 +1,22 @@
+{
+  "name": "Binderhub",
+  "short_name": "Binderhub",
+  "description": "Trading cards from sellers across Europe",
+  "id": "/",
+  "start_url": "/#cards",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "categories": ["shopping"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Cart", "url": "/#cart", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Sell", "url": "/#sell", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Orders", "url": "/#orders", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -302,6 +302,25 @@ Database: `orders.tracking_carrier`, `orders.tracking_number`, `orders.shipped_a
 The rules are `TRUSTED` and `FAST` in `index.html`; `seller_stats()` returns `shipped` and `ship_days` for them.
 Orders shipped before this update have no `shipped_at`, so “Ships fast” counts only parcels shipped from now on.
 
+## Apps (Android and iPhone)
+
+There are two ways to get Binderhub on a phone, both built from this same site, so every change to the
+site reaches them without a new app release:
+
+- **Install from the browser.** The site is an installable web app (`manifest.webmanifest`, `sw.js`, `icons/`).
+  Android Chrome offers “Install the app” (also a button in the footer); on iPhone: Share → Add to Home Screen.
+  It opens full screen and shows the pages it has seen when offline.
+- **Store apps** in `app/`, made with [Capacitor](https://capacitorjs.com): native Android (`app/android`) and
+  iOS (`app/ios`) projects that open www.binderhub.eu inside the app, with a “No connection” screen
+  (`app/www/offline.html`). App id `eu.binderhub.app`. Links to other sites (carriers, payments) open in the browser.
+  Every push that changes `app/` runs `.github/workflows/app.yml`, which builds an installable Android `.apk`
+  and an iOS Simulator build, opens each once and saves a screenshot (run page → Artifacts).
+  Icons: replace the pictures in `app/assets/` and run `npm run icons` in `app/` (Node 24).
+
+Still to do before the stores: Google Play developer account ($25 once) and a signed release build;
+Apple Developer account ($99/year) and signing; the final name (Cardstoa?) before the first release;
+Google/Apple sign-in inside the app (email sign-in works) and returning from card payment to the app.
+
 ## Payments (Stripe Connect)
 
 Buyers pay by card at checkout. Binderhub holds the money until the buyer presses “I received it” (or 14 days after

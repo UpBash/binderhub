@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Binderhub</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:light-dark(#fff,#121314);color:light-dark(#111,#f2f2f2);text-align:center;padding:24px;box-sizing:border-box}
+i{display:block;width:32px;height:44px;margin:0 auto 18px;border-radius:5px;background:#e8251a;transform:rotate(-8deg)}
+h1{font-size:22px;margin:0 0 8px}p{margin:0 0 22px;color:light-dark(#6e6e73,#9a9aa0)}
+button{font:600 16px inherit;padding:12px 22px;border:0;border-radius:10px;background:light-dark(#111,#f2f2f2);color:light-dark(#fff,#111)}
+</style></head><body><div><i></i><h1 id="t">No connection</h1><p id="p">Binderhub needs the internet. Check your connection and try again.</p>
+<button id="b" onclick="location.replace('https://www.binderhub.eu/#cards')">Try again</button></div>
+<script>
+var L={de:['Keine Verbindung','Binderhub braucht Internet. Prüfe deine Verbindung und versuche es erneut.','Erneut versuchen'],
+fr:['Pas de connexion','Binderhub a besoin d’internet. Vérifiez votre connexion et réessayez.','Réessayer'],
+it:['Nessuna connessione','Binderhub ha bisogno di internet. Controlla la connessione e riprova.','Riprova'],
+es:['Sin conexión','Binderhub necesita internet. Comprueba tu conexión y vuelve a intentarlo.','Reintentar'],
+el:['Δεν υπάρχει σύνδεση','Το Binderhub χρειάζεται ίντερνετ. Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.','Δοκίμασε ξανά']}[(navigator.language||'').slice(0,2)];
+if(L){document.getElementById('t').textContent=L[0];document.getElementById('p').textContent=L[1];document.getElementById('b').textContent=L[2]}
+addEventListener('online',function(){location.replace('https://www.binderhub.eu/#cards')});
+</script></body></html>

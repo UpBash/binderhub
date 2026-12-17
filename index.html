@@ -2,7 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121314" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Binderhub">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>try{var t=localStorage.getItem('bh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <script src="js/i18n.js" data-v="20261217c"></script>
 <title>Binderhub · trading cards from sellers across Europe</title>
@@ -25,7 +34,7 @@ button.sm{min-height:36px;padding:0 12px;font-size:14px}
 button:disabled{opacity:.4;cursor:default}
 input,select,textarea{min-height:44px;padding:8px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);font-size:16px}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--ln);padding:10px max(4vw,16px)}
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--ln);padding:calc(10px + env(safe-area-inset-top)) max(4vw,16px) 10px}
 .top .row{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;max-width:1200px;margin:auto}
 .logo{font:700 19px var(--f);display:flex;gap:8px;align-items:center;text-decoration:none}
 .logo i{width:16px;height:22px;border-radius:3px;background:var(--red);transform:rotate(-8deg)}
@@ -667,7 +676,7 @@ h3.sec .rate{margin-left:6px}
 
 </main>
 <footer class="foot"><div class="in">
-<div><a class="logo" href="#cards" style="color:var(--ink);padding:0"><i></i><span>Binderhub</span></a><p style="margin:8px 0 0">Trading cards from sellers across Europe.</p></div>
+<div><a class="logo" href="#cards" style="color:var(--ink);padding:0"><i></i><span>Binderhub</span></a><p style="margin:8px 0 0">Trading cards from sellers across Europe.</p><button type="button" class="sm hide" id="getApp" style="margin-top:12px">Install the app</button><p class="st hide" id="getAppIos" style="margin:8px 0 0;max-width:260px">On iPhone: tap Share, then “Add to Home Screen”.</p></div>
 <div><h3>Marketplace</h3><a href="#cards/popular">Browse cards</a><a href="#cards/new">New releases</a><a href="#cart/deck">Buy a deck</a><a href="#cart">Cart</a></div>
 <div><h3>Selling</h3><a href="#sell">Start selling</a><a href="#import">Import CSV</a><a href="#fees">Fees</a><a href="#api">Seller API</a></div>
 <div><h3>Binderhub</h3><a href="#info/about">About</a><a href="#info/contact">Contact</a><a href="#info/terms">Terms</a><a href="#info/privacy">Privacy</a><a href="#info/imprint">Imprint</a></div>
@@ -2482,6 +2491,15 @@ function route(){const lm=location.hash.match(/^#list\/([a-z]+)\/([zt][A-Za-z0-9
   if(v==='import'&&!$('#csv').value)loadGame(G).then(d=>{if(!$('#csv').value){$('#csv').value=sampleCSV(d);parseCSV()}})}
 addEventListener('hashchange',route);
 addEventListener('storage',e=>{if(e.key==='bh-cart'){try{CART=JSON.parse(e.newValue)||[]}catch(x){CART=[]}paintCartN();if(curView()==='cart')renderCart()}});
+/* installable app: offline copy and an "Install the app" button where the browser allows it */
+const APP=!!window.Capacitor||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.Capacitor)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+let installEv=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;$('#getApp').classList.remove('hide')});
+addEventListener('appinstalled',()=>{installEv=null;$('#getApp').classList.add('hide');toast('Binderhub is on your home screen',false)});
+if(!APP&&/iPhone|iPad|iPod/.test(navigator.userAgent))$('#getApp').classList.remove('hide');
+$('#getApp').onclick=async()=>{if(installEv){installEv.prompt();await installEv.userChoice.catch(()=>{});installEv=null;$('#getApp').classList.add('hide')}else $('#getAppIos').classList.toggle('hide')};
+if(APP)document.documentElement.classList.add('app');
 document.addEventListener('keydown',e=>{
   if(PV&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){stepViewer(e.key==='ArrowLeft'?-1:1);return}
   if(e.key==='Escape'&&!$('#supDlg').classList.contains('hide')){closeSup();return}
