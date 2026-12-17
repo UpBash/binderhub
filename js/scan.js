@@ -12,7 +12,8 @@
   function worker() {
     if (!wp) {
       wp = (window.Tesseract ? Promise.resolve() : loadScript(V + 'tesseract.min.js'))
-        .then(() => Tesseract.createWorker('eng', 1, { workerPath: V + 'worker.min.js', corePath: V, langPath: V, gzip: true, workerBlobURL: false }));
+        .then(() => Tesseract.createWorker('eng', 1, { workerPath: V + 'worker.min.js', corePath: V, langPath: V, gzip: true, workerBlobURL: false }))
+        .then(async w => { await w.setParameters({ debug_file: '/dev/null' }).catch(() => {}); return w });   /* no engine chatter in the console */
       wp.catch(() => { wp = null });
     }
     return wp;

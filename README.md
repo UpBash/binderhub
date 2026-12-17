@@ -317,6 +317,12 @@ then opens that printing, or lists the likely printings when unsure. “Choose a
 - Tested on catalogue images and blurred, tilted copies: Magic and Pokémon found exactly; One Piece exactly when sharp,
   otherwise the right card among a short list; Yu-Gi-Oh! found by name with its printings listed when the small set code
   can't be read. Real cards in good light read better than that.
+- **Scan a stack** (Sell page): the camera stays on and each recognised card is added to a stack with a beep
+  (the same card is not added again while it stays in view; “+1” adds another copy, “Undo” takes the last one off).
+  The stack is kept on the device (`localStorage` `bh-stack`) until listed. “Review” shows one row per card with
+  condition, quantity and a price filled in from the trend (“Trend ±%” sets them all), then lists them in one go.
+  Cards the scanner is unsure about appear as a short list to tap. Phones should give the camera's 1080p picture or
+  better; at 720p the small print on cards is too small to read.
 - The phone apps ask for camera permission (`app/android/.../AndroidManifest.xml`, `app/ios/App/App/Info.plist`).
 
 ## Apps (Android and iPhone)

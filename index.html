@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Binderhub">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>try{var t=localStorage.getItem('bh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="js/i18n.js" data-v="20261217d"></script>
+<script src="js/i18n.js" data-v="20261217e"></script>
 <title>Binderhub · trading cards from sellers across Europe</title>
 <meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece. Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
 <style>
@@ -63,6 +63,11 @@ main{max-width:1200px;margin:auto;padding:24px max(4vw,16px) 60px}
 .scanv video{width:100%;height:100%;object-fit:cover;display:block}
 .scanf{position:absolute;left:50%;top:50%;height:86%;aspect-ratio:63/88;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 100vmax #0007;pointer-events:none}
 .scanv.busy .scanf{border-color:#ffd24a}.scanv.nocam{display:none}
+.stackbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:12px;padding:8px 10px;margin:0 0 10px}.stackbar .st{margin:0}
+.stk td{vertical-align:middle}.stk select,.stk input{min-height:36px}.stk input[type=number]{width:84px}.stk .nm b{display:block}.stk .x{min-width:36px;padding:0}
+.mlab{display:none}.stkall label.chk{display:flex;align-items:center;gap:6px;font-size:14px;align-self:center}
+.stkall{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end;margin:0 0 12px}.stkall label{display:grid;gap:3px;font-size:13px}.stkall input[type=number]{width:80px}
+@media(max-width:640px){.stk thead{display:none}.stk tr{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)}.stk td{border:0;padding:0}.stk td.num{display:flex;align-items:center;gap:5px}.mlab{display:inline;font-size:12px;color:var(--mut)}.stk td.nm{grid-column:1/-1}.stk input[type=number]{width:72px}}
 #scanRes .lk{display:block;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--ln);text-decoration:none}#scanRes .lk b{display:block}
 .scanl svg{width:18px;height:18px;margin-right:6px;vertical-align:-3px}
 .ctl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:var(--mut);font-size:14px;margin:8px 0 20px}
@@ -582,11 +587,11 @@ h3.sec .rate{margin-left:6px}
 <p class="st" style="margin-top:8px;max-width:40em"><span id="sellFee"></span></p>
 <ol class="steps">
 <li><h3>Make a free account</h3><div class="bar" id="sellS1"></div></li>
-<li><h3>Find a card and list it</h3><form class="sellq" id="sellF"><input type="search" id="sellQ" placeholder="Card name" aria-label="Card to sell"><button class="pri">Find</button></form><div class="bar" style="margin-top:10px"><button type="button" id="sellScan" class="scanl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Scan a card</button></div></li>
+<li><h3>Find a card and list it</h3><form class="sellq" id="sellF"><input type="search" id="sellQ" placeholder="Card name" aria-label="Card to sell"><button class="pri">Find</button></form><div class="bar" style="margin-top:10px"><button type="button" id="sellStack" class="scanl pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Scan a stack</button><button type="button" id="sellScan" class="scanl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Scan a card</button></div></li>
 <li><h3>Many cards? Import them</h3><div class="bar"><a class="btn" href="#import">Import CSV</a></div></li>
 <li><h3>Ship and get paid</h3><div class="bar"><a class="btn" href="#fees">What you keep</a></div></li>
 </ol>
-<p class="note" id="sellMine" style="margin-top:0"></p>
+<p class="note" id="sellMine" style="margin-top:0"></p><p class="note hide" id="stackNote"></p>
 </section>
 
 <div class="bulkbar hide" id="bulkBar" role="region" aria-label="Sell several"><div class="in">
@@ -710,9 +715,12 @@ h3.sec .rate{margin-left:6px}
 <p class="msg" id="supMsg" role="status"></p><div class="bar" style="margin-top:10px"><button class="pri" type="submit" id="supGo">Send</button></div></form></div>
 <div class="dlg hide" id="scanDlg" style="z-index:47" role="dialog" aria-modal="true" aria-labelledby="scanT"><div class="dbox sheet"><div class="dh"><h2 id="scanT">Scan a card</h2><button class="sm" type="button" id="scanClose">Close</button></div>
 <div class="scanv" id="scanV"><video id="scanVid" playsinline muted autoplay></video><div class="scanf"></div></div>
+<div class="stackbar hide" id="scanStack"><p class="st" id="scanLast"></p><span class="bar" style="margin:0"><button class="sm hide" type="button" id="scanPlus">+1</button><button class="sm hide" type="button" id="scanUndo">Undo</button><button class="sm pri" type="button" id="scanReview">Review</button></span></div>
 <p class="st" id="scanSt" role="status" aria-live="polite">Hold the card inside the frame, with the name and number in good light.</p>
 <div class="bar"><button class="pri" type="button" id="scanGo">Scan</button><button type="button" id="scanFileB">Choose a photo</button><input type="file" id="scanFile" accept="image/*" class="hide"></div>
 <div id="scanRes"></div></div></div>
+<div class="dlg hide" id="stackDlg" style="z-index:46" role="dialog" aria-modal="true" aria-labelledby="stackT"><div class="dbox"><div class="dh"><h2 id="stackT">Your stack</h2><button class="sm" type="button" id="stackClose">Close</button></div>
+<div id="stackBody"></div></div></div>
 <div class="dlg hide" id="shipDlg" style="z-index:46" role="dialog" aria-modal="true" aria-labelledby="shipT"><form class="dbox sheet" id="shipF"><div class="dh"><h2 id="shipT">Mark as shipped</h2><button class="sm" type="button" id="shipClose">Close</button></div>
 <p class="st" id="shipWhat"></p>
 <label for="shipCar">Carrier</label><select id="shipCar" style="width:100%"></select>
@@ -2507,7 +2515,7 @@ addEventListener('storage',e=>{if(e.key==='bh-cart'){try{CART=JSON.parse(e.newVa
 let SCAN=null;
 const scanJs=()=>window.BHScan?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='js/scan.js';s.onload=res;s.onerror=()=>rej(new Error('Could not load the scanner. Check your connection.'));document.head.appendChild(s)});
 async function openScan(mode){
-  SCAN={mode,stream:null,busy:false,tries:0,run:0};$('#scanRes').innerHTML='';scanSay('Starting the camera…');$('#scanDlg').classList.remove('hide');$('#scanV').classList.remove('nocam','busy');
+  SCAN={mode,stream:null,busy:false,tries:0,run:0,last:null,hold:null};$('#scanRes').innerHTML='';$('#scanT').textContent=mode==='stack'?'Scan a stack':'Scan a card';paintScanStack();scanSay('Starting the camera…');$('#scanDlg').classList.remove('hide');$('#scanV').classList.remove('nocam','busy');
   const S=SCAN;scanJs().then(()=>BHScan.worker()).catch(e=>{if(SCAN===S)scanSay(e.message)});
   try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('no camera');
@@ -2525,8 +2533,8 @@ function scanFrame(){const v=$('#scanVid'),box=$('#scanV').getBoundingClientRect
   const sc=Math.max(box.width/vw,box.height/vh),ox=(box.width-vw*sc)/2,oy=(box.height-vh*sc)/2;
   const x=(f.left-box.left-ox)/sc,y=(f.top-box.top-oy)/sc,w=f.width/sc,h=f.height/sc,c=document.createElement('canvas');c.width=Math.round(w);c.height=Math.round(h);
   c.getContext('2d').drawImage(v,x,y,w,h,0,0,c.width,c.height);return c}
-async function autoScan(S){while(SCAN===S&&S.stream&&S.tries<8){const r=await scanOnce(S,scanFrame());if(r||SCAN!==S)return;await new Promise(z=>setTimeout(z,400))}
-  if(SCAN===S&&S.tries>=8)scanSay('Could not read the card yet. Try more light, hold it still and fill the frame, then press Scan.')}
+async function autoScan(S){const lim=()=>S.mode==='stack'?25:8;while(SCAN===S&&S.stream&&S.tries<lim()){const r=await scanOnce(S,scanFrame());if(r||SCAN!==S)return;await new Promise(z=>setTimeout(z,S.mode==='stack'?250:400))}
+  if(SCAN===S&&S.tries>=lim())scanSay('Could not read the card yet. Try more light, hold it still and fill the frame, then press Scan.')}
 async function scanOnce(S,img){
   if(!img||S.busy)return false;S.busy=true;S.tries++;$('#scanV').classList.add('busy');if(!$('#scanRes').innerHTML)scanSay('Reading…');
   try{
@@ -2536,8 +2544,12 @@ async function scanOnce(S,img){
     if(/\b(op|st|eb)\d\d-\d|character|leader|don!!/.test(txt))want.add('onepiece');if(/atk|def\/|konami|-en\d/.test(txt))want.add('yugioh');
     for(const g of want)if(GN[g]&&!CAT[g])await loadGame(g).catch(()=>{});
     const cats=[...want].filter(g=>CAT[g]).map(g=>(ensureIdx(CAT[g]),{g,d:CAT[g]})),m=BHScan.match(t,cats);if(SCAN!==S)return true;
+    if(window.__scanDebug)window.__scanDebug.push(m.slice(0,3).map(x=>[CAT[x.g].cards[x.i][0],CAT[x.g].cards[x.i][2],+x.score.toFixed(2),+x.nameFit.toFixed(2),x.codeFit]));
     const best=m[0],next=m.find(x=>x.g!==best?.g||x.i!==best?.i&&CAT[x.g].cards[x.i][2]!==CAT[best.g].cards[best.i][2]);
-    const gap=!next||best.score-next.score>=1;if(best&&gap&&(best.codeFit>=2.5&&best.score>=4.2||best.score>=5&&best.codeFit>=2)){scanPick(best.g,best.i);return true}
+    const gap=!next||best.score-next.score>=1;if(best&&gap&&(best.codeFit>=2.5&&best.score>=4.2||best.score>=5&&best.codeFit>=2)){
+      if(S.mode==='stack'){const k=ck(CAT[best.g],best.i);$('#scanRes').innerHTML='';if(S.hold===k){scanSay('Next card');return false}S.hold=k;S.tries=0;stackAdd(best.g,best.i);scanSay('Next card');await new Promise(z=>setTimeout(z,900));return false}
+      scanPick(best.g,best.i);return true}
+    if(S.mode==='stack'&&!m.length)S.hold=null;
     if(m.length){scanList(m);return false}
     scanSay(S.stream?'Hold the card inside the frame, with the name and number in good light.':'Could not read this photo. Try one with the whole card, sharp and well lit.');return false;
   }catch(e){scanSay(e.message);return true}
@@ -2546,7 +2558,57 @@ async function scanOnce(S,img){
 function scanList(m){const seen=new Set(),rows=[];for(const x of m){const d=CAT[x.g],c=d.cards[x.i],k=x.g+c[1]+'|'+c[2]+'|'+c[3];if(seen.has(k))continue;seen.add(k);rows.push(x);if(rows.length>=8)break}
   scanSay('Is it one of these?');
   $('#scanRes').innerHTML=rows.map(x=>{const d=CAT[x.g],c=d.cards[x.i],s=d.sets[c[1]];return `<button class="lk" data-scanpick="${x.g}|${x.i}"><b>${esc(c[0])}</b><span class="st">${esc(GN[x.g][1])} · ${esc(s[1])} · ${esc(c[2])}${c[3]?' · '+esc(c[3]):''}</span></button>`}).join('')}
-function scanPick(g,i){const mode=SCAN&&SCAN.mode;closeScan();openCard(g,i);if(mode==='sell')setTimeout(()=>{const p=$('#aPrice');if(p){p.scrollIntoView({block:'center'});p.focus()}},300)}
+/* ---------- scan a stack: many cards in a row, then list them together ---------- */
+let STACK=[];try{STACK=JSON.parse(localStorage.getItem('bh-stack')||'[]').filter(x=>x&&x.g&&x.k)}catch(e){STACK=[]}
+const saveStack=()=>{try{localStorage.setItem('bh-stack',JSON.stringify(STACK))}catch(e){}paintStackNote()};
+const stackN=()=>STACK.reduce((a,x)=>a+x.q,0);
+function beep(){try{const A=window.AudioContext||window.webkitAudioContext;if(A){const a=beep.ctx||(beep.ctx=new A()),o=a.createOscillator(),v=a.createGain();o.frequency.value=880;v.gain.setValueAtTime(.12,a.currentTime);v.gain.exponentialRampToValueAtTime(.001,a.currentTime+.15);o.connect(v);v.connect(a.destination);o.start();o.stop(a.currentTime+.16)}}catch(e){}try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
+function stackAdd(g,i,silent){const d=CAT[g],k=ck(d,i);let x=STACK.find(y=>y.g===g&&y.k===k);
+  if(x)x.q++;else{if(STACK.length>=300){scanSay('Up to 300 different cards in one stack');return}const t=refEUR(d,d.cards[i][6]);x={g,k,q:1,c:STACK.length?STACK[STACK.length-1].c:'NM',p:t==null?null:Math.max(.1,Math.round(t*100)/100)};STACK.push(x)}
+  saveStack();if(!silent)beep();if(SCAN)SCAN.last=x;paintScanStack(`Added ${d.cards[i][0]}`)}
+function paintScanStack(msg){const on=SCAN&&SCAN.mode==='stack';$('#scanStack').classList.toggle('hide',!on);if(!on)return;const n=stackN(),L=SCAN.last;
+  $('#scanLast').textContent=(msg||(n?'Next card':'Scan your first card'))+(n?' · '+n+' '+(n===1?'card':'cards')+' in your stack':'');
+  $('#scanPlus').classList.toggle('hide',!L);$('#scanUndo').classList.toggle('hide',!L);$('#scanReview').disabled=!n}
+$('#scanPlus').onclick=()=>{const L=SCAN&&SCAN.last;if(!L)return;L.q++;saveStack();beep();paintScanStack('One more '+stackName(L))};
+$('#scanUndo').onclick=()=>{const L=SCAN&&SCAN.last;if(!L)return;L.q--;if(L.q<=0)STACK=STACK.filter(y=>y!==L);SCAN.last=null;SCAN.hold=null;saveStack();paintScanStack('Removed '+stackName(L))};
+$('#scanReview').onclick=()=>{closeScan();openStack()};
+function stackName(x){const d=CAT[x.g];if(!d)return '';ensureIdx(d);const i=d.byKey.get(x.k);return i==null?'':d.cards[i][0]}
+function paintStackNote(){const n=stackN(),e=$('#stackNote');if(!e)return;e.classList.toggle('hide',!n);if(n)e.innerHTML=`${n} scanned ${n===1?'card':'cards'} waiting. <a href="#sell" id="stackOpen">Review and list</a>`}
+async function openStack(){$('#stackDlg').classList.remove('hide');$('#stackBody').innerHTML='<p class="st">Loading…</p>';
+  for(const g of new Set(STACK.map(x=>x.g)))if(!CAT[g])await loadGame(g).catch(()=>{});
+  STACK=STACK.filter(x=>CAT[x.g]&&(ensureIdx(CAT[x.g]),CAT[x.g].byKey.has(x.k)));saveStack();paintStack();$('#stackClose').focus()}
+const closeStack=()=>$('#stackDlg').classList.add('hide');
+function paintStack(){const n=stackN(),box=$('#stackBody');
+  if(!STACK.length){box.innerHTML=`<div class="empty"><h3>Your stack is empty</h3><button class="pri" type="button" data-stk="scan">Scan a stack</button></div>`;return}
+  const bad=STACK.some(x=>!(x.p>=.02)),tot=STACK.reduce((a,x)=>a+(x.p||0)*x.q,0),opt=(v,a)=>a.map(o=>`<option${o===v?' selected':''}>${o}</option>`).join('');
+  box.innerHTML=`<div class="stkall"><label>Condition for all<select id="stkC"><option value="">—</option>${opt('',CONDS)}</select></label><label>Language<select id="stkL">${opt(localStorage.getItem('bh-stack-lang')||BH.LANGS[0],BH.LANGS)}</select></label>
+<label>Trend ±%<input type="number" id="stkPct" step="1" value="0"></label><button type="button" class="sm" data-stk="pct">Set all prices</button><label class="chk"><input type="checkbox" id="stkAO" checked> Accept offers</label></div>
+<div class="scroll"><table class="stk"><thead><tr><th>Card</th><th>Condition</th><th class="num">Qty</th><th class="num">Price €</th><th></th></tr></thead><tbody>${STACK.map((x,j)=>{const d=CAT[x.g],i=d.byKey.get(x.k),c=d.cards[i],st=d.sets[c[1]],t=refEUR(d,c[6]);
+    return `<tr data-j="${j}"><td class="nm"><b>${esc(c[0])}</b><span class="st">${esc(GN[x.g][1])} · ${esc(st[0])} ${esc(c[2])}${c[3]?' · '+esc(c[3]):''}${t!=null?' · trend '+eur(t):''}</span></td><td><select data-f="c" aria-label="Condition">${opt(x.c,CONDS)}</select></td><td class="num"><span class="mlab">Qty</span><input type="number" data-f="q" min="1" max="9999" value="${x.q}" aria-label="Quantity"></td><td class="num"><span class="mlab">€</span><input type="number" data-f="p" min="0.02" step="0.01" value="${x.p==null?'':x.p}" aria-label="Price in euros"></td><td><button type="button" class="sm x" data-stk="del" aria-label="Remove">×</button></td></tr>`}).join('')}</tbody></table></div>
+<p class="st" id="stkSum">${n} ${n===1?'card':'cards'} · ${eur(tot)}${bad?' · Set a price of at least €0.02':''}</p>
+<div class="bar"><button type="button" data-stk="scan">Scan more</button><button type="button" data-stk="clear">Clear stack</button><button type="button" class="pri" id="stkGo" ${bad?'disabled':''}>List ${n} ${n===1?'card':'cards'}</button></div>`}
+function stackSum(){const n=stackN(),bad=STACK.some(x=>!(x.p>=.02)),tot=STACK.reduce((a,x)=>a+(x.p||0)*x.q,0);$('#stkSum').textContent=`${n} ${n===1?'card':'cards'} · ${eur(tot)}${bad?' · Set a price of at least €0.02':''}`;const go=$('#stkGo');go.disabled=bad;delete go.dataset.c;go.textContent=`List ${n} ${n===1?'card':'cards'}`}
+$('#stackBody').addEventListener('input',e=>{const f=e.target.dataset.f,tr=e.target.closest('tr[data-j]');if(f&&tr){const x=STACK[+tr.dataset.j];if(f==='c')x.c=e.target.value;else if(f==='q')x.q=Math.max(1,Math.min(9999,Math.round(+e.target.value||1)));else x.p=e.target.value===''?null:Math.round(+e.target.value*100)/100;saveStack();stackSum();return}
+  if(e.target.id==='stkC'&&e.target.value){STACK.forEach(x=>x.c=e.target.value);saveStack();paintStack()}
+  if(e.target.id==='stkL')try{localStorage.setItem('bh-stack-lang',e.target.value)}catch(_){}});
+$('#stackBody').addEventListener('click',async e=>{const b=e.target.closest('[data-stk]'),go=e.target.closest('#stkGo');
+  if(b){const a=b.dataset.stk;
+    if(a==='del'){STACK.splice(+b.closest('tr').dataset.j,1);saveStack();paintStack()}
+    else if(a==='scan'){closeStack();openScan('stack')}
+    else if(a==='clear'){if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirm clear';return}STACK=[];saveStack();paintStack()}
+    else if(a==='pct'){const v=+$('#stkPct').value||0;let none=0;STACK.forEach(x=>{const d=CAT[x.g],t=refEUR(d,d.cards[d.byKey.get(x.k)][6]);if(t==null)none++;else x.p=Math.max(.1,Math.round(t*(1+v/100)*100)/100)});saveStack();paintStack();if(none)toast(`${none} without a trend price keep their price`,false)}
+    return}
+  if(!go||!needAuth('Sign in to sell cards.',openStack))return;
+  if(!go.dataset.c){go.dataset.c=1;go.textContent=`Confirm: list ${stackN()} ${stackN()===1?'card':'cards'}`;return}
+  go.disabled=true;go.textContent='Listing…';const lang=$('#stkL').value,ao=$('#stkAO').checked;
+  try{const rows=STACK.map(x=>{const d=CAT[x.g],i=d.byKey.get(x.k);return {...cardRow(x.g,d,i),condition:x.c,language:lang,foil:false,accepts_offers:ao,quantity:x.q,price:x.p}});
+    await BH.addListings(rows);const n=stackN();STACK.forEach(x=>{const m=OFF[x.g];if(m)m.delete(x.k)});STACK=[];saveStack();closeStack();toast(`Listed ${n} ${n===1?'card':'cards'}. See Account → Listings`,false);fillOffers()}
+  catch(err){toast(err.message,false);go.disabled=false;delete go.dataset.c;stackSum()}});
+$('#stackClose').onclick=closeStack;$('#stackDlg').addEventListener('click',e=>{if(e.target.id==='stackDlg')closeStack()});
+$('#sellStack').onclick=()=>openScan('stack');
+document.addEventListener('click',e=>{if(e.target.closest('#stackOpen')){e.preventDefault();openStack()}});
+paintStackNote();
+function scanPick(g,i){if(SCAN&&SCAN.mode==='stack'){stackAdd(g,i);$('#scanRes').innerHTML='';SCAN.hold=ck(CAT[g],i);return}const mode=SCAN&&SCAN.mode;closeScan();openCard(g,i);if(mode==='sell')setTimeout(()=>{const p=$('#aPrice');if(p){p.scrollIntoView({block:'center'});p.focus()}},300)}
 $('#scanBtn').onclick=()=>openScan('find');$('#sellScan').onclick=()=>openScan('sell');
 $('#scanClose').onclick=closeScan;$('#scanFileB').onclick=()=>$('#scanFile').click();$('#scanDlg').addEventListener('click',e=>{if(e.target.id==='scanDlg')closeScan()});
 $('#scanGo').onclick=()=>{if(!SCAN)return;SCAN.tries=0;$('#scanRes').innerHTML='';const S=SCAN;scanOnce(S,scanFrame()).then(r=>{if(!r&&SCAN===S)autoScan(S)})};
@@ -2567,6 +2629,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('#supDlg').classList.contains('hide')){closeSup();return}
   if(e.key==='Escape'&&SHIP){closeShip();return}
   if(e.key==='Escape'&&SCAN){closeScan();return}
+  if(e.key==='Escape'&&!$('#stackDlg').classList.contains('hide')){closeStack();return}
   if(e.key==='Escape'&&!$('#bidDlg').classList.contains('hide')){closeBid();return}
   if(e.key==='Escape'&&MSG){closeMsg();return}
   if(e.key==='Escape'&&$('#more2').open){$('#more2').open=false;$('#more2 summary').focus();return}
