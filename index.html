@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>try{var t=localStorage.getItem('bh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="js/i18n.js" data-v="20261217b"></script>
+<script src="js/i18n.js" data-v="20261217c"></script>
 <title>Binderhub · trading cards from sellers across Europe</title>
 <meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece. Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
 <style>
@@ -318,6 +318,10 @@ textarea.plain{min-height:80px;font:inherit}
 .notes .ni.new b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:99px;background:var(--red);margin-right:6px;vertical-align:1px}
 @media(max-width:700px){.top .row{position:relative}.bellw{position:static}.notes{left:8px;right:8px;width:auto;top:calc(100% - 4px)}}
 .rate{font-size:12px;font-weight:600;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;margin-left:5px;white-space:nowrap;vertical-align:1px;background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.badge.fast{background:color-mix(in srgb,light-dark(#1f5fbf,#8ab4ff) 14%,transparent);color:light-dark(#1f5fbf,#8ab4ff)}
+.badges{display:flex;flex-direction:column;gap:6px;margin:0 0 14px}.badges .badge{margin-left:0;margin-right:6px}
+.trk{font-size:12px;margin-top:4px;overflow-wrap:anywhere}
 .more div a.narrow{display:none}@media(max-width:480px){nav a.wide{display:none}.more div a.narrow{display:block}}
 nav a.cartl{position:relative;display:grid;place-items:center;width:40px;min-height:40px;padding:0;border-radius:99px;color:var(--mut)}
 nav a.cartl:hover,nav a.cartl.on{background:var(--soft);color:var(--ink)}
@@ -688,6 +692,12 @@ h3.sec .rate{margin-left:6px}
 <label for="supBody">What happened?</label><textarea id="supBody" class="plain" rows="5" maxlength="2000" style="width:100%" placeholder="Tell us what happened and what you would like us to do"></textarea>
 <p class="note">We answer by email, usually within two working days. Never send passwords or card details.</p>
 <p class="msg" id="supMsg" role="status"></p><div class="bar" style="margin-top:10px"><button class="pri" type="submit" id="supGo">Send</button></div></form></div>
+<div class="dlg hide" id="shipDlg" style="z-index:46" role="dialog" aria-modal="true" aria-labelledby="shipT"><form class="dbox sheet" id="shipF"><div class="dh"><h2 id="shipT">Mark as shipped</h2><button class="sm" type="button" id="shipClose">Close</button></div>
+<p class="st" id="shipWhat"></p>
+<label for="shipCar">Carrier</label><select id="shipCar" style="width:100%"></select>
+<label for="shipNo">Tracking number <span class="st">(optional)</span></label><input id="shipNo" style="width:100%" maxlength="60" autocomplete="off" spellcheck="false" placeholder="e.g. 00340434161094042557">
+<p class="note">The buyer gets a link to follow the parcel. Parcels with tracking help you earn the “Ships fast” badge with fewer questions.</p>
+<p class="msg" id="shipMsg" role="status"></p><div class="bar" style="margin-top:10px"><button class="pri" type="submit" id="shipGo">Mark as shipped</button></div></form></div>
 <div class="dlg hide" id="sellerDlg" style="z-index:45" role="dialog" aria-modal="true" aria-labelledby="sellerT"><div class="dbox sheet"><div class="dh"><h2 id="sellerT">Seller</h2><button class="sm" id="sellerClose">Close</button></div><div id="sellerBody"></div></div></div>
 <div class="dlg hide" id="rateDlg" style="z-index:45" role="dialog" aria-modal="true" aria-labelledby="rateT"><form class="dbox sheet" id="rateF"><div class="dh"><h2 id="rateT">Rate the seller</h2><button class="sm" type="button" id="rateClose">Close</button></div>
 <p class="st" id="rateWhat"></p><div class="stars" id="rateStars" role="radiogroup" aria-label="Stars"><button type="button" role="radio" aria-checked="false" data-star="1" aria-label="1 star">★</button><button type="button" role="radio" aria-checked="false" data-star="2" aria-label="2 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="3" aria-label="3 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="4" aria-label="4 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="5" aria-label="5 stars">★</button></div>
@@ -1295,7 +1305,7 @@ function renderOrders(){
   if(!ME){$('#pick').classList.add('hide');$('#board').innerHTML=`<div class="empty" style="grid-column:1/-1"><h3>Sign in to see your orders</h3><button class="pri" data-auth="signin">Sign in</button></div>`;kpis();return}
   if(!SALES.length){$('#board').innerHTML=`<div class="empty" style="grid-column:1/-1"><h3>No orders yet</h3></div>`;kpis();return}
   $('#board').innerHTML=COLS.map(([k,t])=>{const os=SALES.filter(o=>o.status===k);
-    return `<div><div class="colh"><h3>${t}</h3><span>${os.length}</span></div>${os.slice(0,100).map(o=>`<div class="ocard" data-o="${o.id}"><div class="dh"><b>${o.quantity}× <button class="lk" data-card="${esc(o.game)}|${esc(o.card_key)}">${esc(o.card_name)}</button></b><b>${eur(o.total)}</b></div>${+o.shipping?`<div class="st">+ ${eur(o.shipping)} postage · ${esc(o.ship_method||'')}</div>`:''}<div class="st">${cardLine(o)}</div><div style="margin-top:4px">${vers(o)}</div><div class="st" style="margin-top:4px">#${o.id} · ${when(o.created_at)} · buyer ${esc(o.buyer?.username||'—')}${o.ship_to?' · ship to '+esc(cname(o.ship_to)):o.buyer?.country?' ('+esc(o.buyer.country)+')':''}</div>${PAYOUT[o.payout]?`<div class="st">${PAYOUT[o.payout]}</div>`:''}${`<div class="bar">${k==='placed'?'<button class="sm pri" data-os="shipped">Mark shipped</button><button class="sm" data-os="cancelled">Cancel</button>':''}${msgBtn(o,SALES)}<button class="sm" data-sup="${o.id}">Contact support</button></div>`}</div>`).join('')}</div>`}).join('');
+    return `<div><div class="colh"><h3>${t}</h3><span>${os.length}</span></div>${os.slice(0,100).map(o=>`<div class="ocard" data-o="${o.id}"><div class="dh"><b>${o.quantity}× <button class="lk" data-card="${esc(o.game)}|${esc(o.card_key)}">${esc(o.card_name)}</button></b><b>${eur(o.total)}</b></div>${+o.shipping?`<div class="st">+ ${eur(o.shipping)} postage · ${esc(o.ship_method||'')}</div>`:''}<div class="st">${cardLine(o)}</div><div style="margin-top:4px">${vers(o)}</div><div class="st" style="margin-top:4px">#${o.id} · ${when(o.created_at)} · buyer ${esc(o.buyer?.username||'—')}${o.ship_to?' · ship to '+esc(cname(o.ship_to)):o.buyer?.country?' ('+esc(o.buyer.country)+')':''}</div>${PAYOUT[o.payout]?`<div class="st">${PAYOUT[o.payout]}</div>`:''}${trkLine(o)}${`<div class="bar">${k==='placed'?'<button class="sm pri" data-os="shipped">Mark shipped</button><button class="sm" data-os="cancelled">Cancel</button>':''}${k==='shipped'?`<button class="sm" data-trk="${o.id}">${o.tracking_number?'Edit tracking':'Add tracking'}</button>`:''}${msgBtn(o,SALES)}<button class="sm" data-sup="${o.id}">Contact support</button></div>`}</div>`).join('')}</div>`}).join('');
   kpis();
 }
 $('#pickBtn').onclick=()=>{const m={};SALES.filter(o=>o.status==='placed').forEach(o=>{const k=o.game+o.set_code+' '+o.number+o.condition+o.foil;m[k]=m[k]||{...o,q:0};m[k].q+=o.quantity});
@@ -1473,14 +1483,47 @@ $('#notes').addEventListener('click',async e=>{e.stopPropagation();
 document.addEventListener('click',e=>{if(!e.target.closest('#bellw'))closeNotes()});
 
 /* seller ratings */
-const rateChip=x=>x&&x.ratings?`<span class="rate">★ ${x.rating.toFixed(1)} <span class="st">(${x.ratings})</span></span>`:`<span class="rate st">${x&&x.sales?x.sales+' sale'+(x.sales>1?'s':''):'New seller'}</span>`;
+/* seller badges: earned from completed sales, ratings and how fast parcels leave */
+const TRUSTED=x=>!!x&&x.sales>=20&&x.ratings>=5&&x.rating>=4.8,FAST=x=>!!x&&x.shipped>=5&&x.ship_days!=null&&x.ship_days<=2;
+const badges=x=>(TRUSTED(x)?'<span class="badge" title="20+ completed sales, rated 4.8 or higher">✓ Trusted seller</span>':'')+(FAST(x)?'<span class="badge fast" title="Usually ships within 2 days">⚡ Ships fast</span>':'');
+const rateChip=x=>(x&&x.ratings?`<span class="rate">★ ${x.rating.toFixed(1)} <span class="st">(${x.ratings})</span></span>`:`<span class="rate st">${x&&x.sales?x.sales+' sale'+(x.sales>1?'s':''):'New seller'}</span>`)+badges(x);
+/* parcel tracking: carriers buyers can follow online */
+const CARRIERS=[['dhl','DHL / Deutsche Post','https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode={n}'],['laposte','La Poste / Colissimo','https://www.laposte.fr/outils/suivre-vos-envois?code={n}'],['posteit','Poste Italiane','https://www.poste.it/cerca/index.html#/risultati-spedizioni/{n}'],['correos','Correos','https://www.correos.es/es/es/herramientas/localizador/envios/detalle?tracking-number={n}'],['postnl','PostNL','https://postnl.nl/tracktrace/?B={n}'],['bpost','bpost','https://track.bpost.cloud/btr/web/#/search?itemCode={n}&lang=en'],['postat','Österreichische Post','https://www.post.at/s/sendungsdetails?snr={n}'],['pocztapolska','Poczta Polska','https://emonitoring.poczta-polska.pl/?numer={n}'],['ctt','CTT','https://appserver.ctt.pt/CustomerArea/PublicArea_Detail?ObjectCodeInput={n}&SearchInput={n}'],['elta','ΕΛΤΑ','https://itemsearch.elta.gr/en-GB/Query/Direct/{n}'],['dpd','DPD','https://tracking.dpd.de/status/en_US/parcel/{n}'],['gls','GLS','https://gls-group.com/EU/en/parcel-tracking?match={n}'],['ups','UPS','https://www.ups.com/track?tracknum={n}'],['other','Other carrier','']];
+const CAR_BY_CC={DE:'dhl',FR:'laposte',IT:'posteit',ES:'correos',NL:'postnl',BE:'bpost',AT:'postat',PL:'pocztapolska',PT:'ctt',GR:'elta'};
+function trkUrl(o){const c=CARRIERS.find(x=>x[0]===o.tracking_carrier);return c&&c[2]&&o.tracking_number?c[2].replaceAll('{n}',encodeURIComponent(o.tracking_number)):''}
+function trkLine(o){if(!o.tracking_number)return '';const c=CARRIERS.find(x=>x[0]===o.tracking_carrier),u=trkUrl(o);
+  return `<div class="trk">${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">Track parcel ↗</a> <span class="st">${esc(c[1])} · ${esc(o.tracking_number)}</span>`:`<span class="st">Tracking:</span> ${esc(o.tracking_number)}${c&&c[0]!=='other'?' <span class="st">· '+esc(c[1])+'</span>':''}`}</div>`}
+let SHIP=null;
+const parcelOf=o=>SALES.filter(x=>x.id===o.id||(o.ship_group&&x.ship_group===o.ship_group&&x.status===o.status));
+function openShip(id,edit){const o=SALES.find(x=>x.id===id);if(!o)return;const ps=parcelOf(o),n=ps.reduce((a,x)=>a+x.quantity,0);SHIP={id,edit,ids:ps.map(x=>x.id)};
+  let last='';try{last=localStorage.getItem('bh-carrier')||''}catch(e){}
+  const def=o.tracking_carrier||last||CAR_BY_CC[PROFILE&&PROFILE.country_code]||'dhl';
+  $('#shipCar').innerHTML=CARRIERS.map(([k,nm])=>`<option value="${k}"${k===def?' selected':''}>${esc(nm)}</option>`).join('');
+  $('#shipNo').value=o.tracking_number||'';$('#shipMsg').textContent='';
+  $('#shipT').textContent=edit?'Parcel tracking':'Mark as shipped';
+  $('#shipWhat').textContent=(n===1?'1 card':n+' cards')+' · buyer '+(o.buyer?.username||'—')+(ps.length>1?' · #'+ps.map(x=>x.id).join(', #'):' · #'+o.id);
+  $('#shipGo').textContent=edit?'Save tracking':'Mark as shipped';$('#shipGo').disabled=false;
+  $('#shipDlg').classList.remove('hide');$('#shipNo').focus()}
+const closeShip=()=>{$('#shipDlg').classList.add('hide');SHIP=null};
+$('#shipClose').onclick=closeShip;$('#shipDlg').addEventListener('click',e=>{if(e.target.id==='shipDlg')closeShip()});
+$('#shipF').addEventListener('submit',async e=>{e.preventDefault();if(!SHIP)return;const S=SHIP,car=$('#shipCar').value,no=$('#shipNo').value.trim(),o=SALES.find(x=>x.id===S.id);
+  $('#shipGo').disabled=true;$('#shipMsg').textContent='';
+  try{
+    let late='';if(no||o&&o.tracking_number)try{await BH.setTracking(S.id,car,no)}catch(err){if(S.edit||!/set_tracking|schema cache|function/i.test(err.message))throw err;late='Tracking can be added after the next site update'}
+    if(no)try{localStorage.setItem('bh-carrier',car)}catch(_){}
+    if(!S.edit)for(const id of S.ids)await BH.setStatus(id,'shipped');
+    closeShip();toast(late?'Marked as shipped · '+late:(S.edit?(no?'Tracking saved':'Tracking removed'):'Marked as shipped'),false);
+  }catch(err){$('#shipMsg').textContent=err.message;$('#shipGo').disabled=false;return}
+  SALES=await BH.sales().catch(()=>SALES);renderOrders();if(curView()==='account')renderAccount()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-trk]');if(b)openShip(+b.dataset.trk,true)});
 const sellerDlg=$('#sellerDlg'),closeSeller=()=>sellerDlg.classList.add('hide');
 async function openSeller(id){const box=$('#sellerBody');$('#sellerT').textContent='Seller';box.innerHTML='<p class="st">Loading…</p>';sellerDlg.classList.remove('hide');$('#sellerClose').focus();
   try{const [p,st,rv]=await Promise.all([BH.sellerProfile(id),BH.sellerStats([id]),BH.sellerReviews(id)]),x=st[id]||{};
     $('#sellerT').textContent=p.username;
     box.innerHTML=`<p class="st">${[p.country,'Member since '+new Date(p.created_at).toLocaleDateString(LOC,{month:'long',year:'numeric'})].filter(Boolean).map(esc).join(' · ')}</p>${p.bio?`<p>${esc(p.bio)}</p>`:''}
 <div class="bar" style="margin:4px 0 14px"><a class="btn" href="#seller/${esc(p.username)}" data-shoplink>Open shop</a></div>
-<div class="kpis"><div><small>Rating</small><strong>${x.ratings?'★ '+x.rating.toFixed(1):'—'}</strong></div><div><small>Ratings</small><strong>${x.ratings||0}</strong></div><div><small>Completed sales</small><strong>${x.sales||0}</strong></div></div>
+<div class="kpis"><div><small>Rating</small><strong>${x.ratings?'★ '+x.rating.toFixed(1):'—'}</strong></div><div><small>Ratings</small><strong>${x.ratings||0}</strong></div><div><small>Completed sales</small><strong>${x.sales||0}</strong></div>${x.shipped?`<div><small>Usually ships in</small><strong>${Math.max(1,Math.round(x.ship_days))===1?'1 day':Math.round(x.ship_days)+' days'}</strong></div>`:''}</div>
+${TRUSTED(x)||FAST(x)?`<div class="badges">${TRUSTED(x)?'<div><span class="badge">✓ Trusted seller</span><span class="st">20+ completed sales, rated 4.8 or higher</span></div>':''}${FAST(x)?'<div><span class="badge fast">⚡ Ships fast</span><span class="st">Usually ships within 2 days</span></div>':''}</div>`:''}
 ${rv.length?rv.map(r=>`<div class="rv"><div><b>${'★'.repeat(r.stars)}</b><span class="st">${'★'.repeat(5-r.stars)}</span> <span class="st">${esc(r.buyer?.username||'—')} · ${when(r.created_at)}${r.card_name?' · '+esc(r.card_name):''}</span></div>${r.comment?`<div style="margin-top:4px">${esc(r.comment)}</div>`:''}</div>`).join(''):'<p class="st">No ratings yet. Buyers rate a seller once their cards arrive.</p>'}`}
   catch(e){box.innerHTML=`<p class="dn">${esc(e.message)}</p>`}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-seller]');if(b){e.preventDefault();openSeller(b.dataset.seller)}});
@@ -1942,6 +1985,7 @@ $('#dkOut').addEventListener('click',dkClick);$('#acBody').addEventListener('cli
 /* order status changes: from the orders board and from purchases */
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-os]');if(!b)return;const id=+b.closest('[data-o]').dataset.o,st=b.dataset.os;
+  if(st==='shipped'){openShip(id,false);return}
   if(st==='cancelled'&&!b.dataset.c){b.dataset.c=1;b.textContent='Confirm cancel';return}
   b.disabled=true;
   try{const o=await BH.setStatus(id,st);toast({shipped:'Marked as shipped',received:'Marked as received',cancelled:o&&o.payout==='refunding'?'Order cancelled. The buyer is refunded':'Order cancelled'}[st],false);if(BH.payments&&st!=='shipped')BH.runJobs()}catch(err){toast(err.message,false)}
@@ -2141,7 +2185,7 @@ async function renderAccount(){
         :open(o)?`<button class="sm pri" data-pay="${o.id}">Finish payment</button>`:'';
       if(os.some(open)&&acRefresh<24)setTimeout(()=>{if(curView()==='account'&&acTab==='purchases'){acRefresh++;renderAccount()}},5000);
       await loadUnread();if(tok!==acTok)return;
-      put(os.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th>Seller</th><th class="num">Qty</th><th class="num">Total</th><th>Status</th><th></th></tr></thead><tbody>${os.map(o=>`<tr data-o="${o.id}"><td>${cardCell(o)}<div class="st">#${o.id} · ${when(o.created_at)}</div></td><td>${vers(o)}</td><td><button class="lk" data-seller="${esc(o.seller_id)}">${esc(o.seller?.username||'—')}</button></td><td class="num">${o.quantity}</td><td class="num"><b>${eur(o.total)}</b>${+o.shipping?`<div class="st">+ ${eur(o.shipping)} postage</div>`:''}</td><td><span class="${OST[o.status][1]}">${OST[o.status][0]}</span>${o.payout==='refunding'||o.payout==='refunded'?`<div class="st">${PAYOUT[o.payout]}</div>`:''}</td><td><div class="bar" style="margin:0">${act(o)}${msgBtn(o,os)}<button class="sm" data-sup="${o.id}">Contact support</button></div></td></tr>`).join('')}</tbody></table></div><p class="note">${BH.payments?'You pay by card at checkout. The seller is paid when you press “I received it”, or 14 days after shipping. A cancelled paid order is refunded.':BH.mode==='demo'?'Demo mode: no money changes hands. Card payments start with the live site.':'Payment is arranged with the seller.'}</p>`
+      put(os.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th>Seller</th><th class="num">Qty</th><th class="num">Total</th><th>Status</th><th></th></tr></thead><tbody>${os.map(o=>`<tr data-o="${o.id}"><td>${cardCell(o)}<div class="st">#${o.id} · ${when(o.created_at)}</div></td><td>${vers(o)}</td><td><button class="lk" data-seller="${esc(o.seller_id)}">${esc(o.seller?.username||'—')}</button></td><td class="num">${o.quantity}</td><td class="num"><b>${eur(o.total)}</b>${+o.shipping?`<div class="st">+ ${eur(o.shipping)} postage</div>`:''}</td><td><span class="${OST[o.status][1]}">${OST[o.status][0]}</span>${o.payout==='refunding'||o.payout==='refunded'?`<div class="st">${PAYOUT[o.payout]}</div>`:''}${o.status==='shipped'||o.status==='received'?trkLine(o):''}</td><td><div class="bar" style="margin:0">${act(o)}${msgBtn(o,os)}<button class="sm" data-sup="${o.id}">Contact support</button></div></td></tr>`).join('')}</tbody></table></div><p class="note">${BH.payments?'You pay by card at checkout. The seller is paid when you press “I received it”, or 14 days after shipping. A cancelled paid order is refunded.':BH.mode==='demo'?'Demo mode: no money changes hands. Card payments start with the live site.':'Payment is arranged with the seller.'}</p>`
         :`<div class="empty"><h3>No purchases yet</h3></div>`);
     }else if(tab==='listings'){
       const [ls,pok]=await Promise.all([BH.myListings(),phReady()]),act=ls.filter(l=>l.quantity>0);MYL=new Map(ls.map(l=>[l.id,l]));
@@ -2441,6 +2485,7 @@ addEventListener('storage',e=>{if(e.key==='bh-cart'){try{CART=JSON.parse(e.newVa
 document.addEventListener('keydown',e=>{
   if(PV&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){stepViewer(e.key==='ArrowLeft'?-1:1);return}
   if(e.key==='Escape'&&!$('#supDlg').classList.contains('hide')){closeSup();return}
+  if(e.key==='Escape'&&SHIP){closeShip();return}
   if(e.key==='Escape'&&!$('#bidDlg').classList.contains('hide')){closeBid();return}
   if(e.key==='Escape'&&MSG){closeMsg();return}
   if(e.key==='Escape'&&$('#more2').open){$('#more2').open=false;$('#more2 summary').focus();return}

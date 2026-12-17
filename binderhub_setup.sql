@@ -150,6 +150,10 @@ alter table public.profiles add column if not exists shipping jsonb;
 alter table public.profiles add column if not exists away boolean not null default false;
 alter table public.profiles add column if not exists away_until date;
 alter table public.orders add column if not exists ship_group uuid;
+-- tracking: the parcel's carrier and tracking number (the same on every order of a parcel), and when it was shipped
+alter table public.orders add column if not exists tracking_carrier text check (tracking_carrier is null or tracking_carrier ~ '^[a-z0-9]{2,20}$');
+alter table public.orders add column if not exists tracking_number text check (tracking_number is null or tracking_number ~ '^[A-Za-z0-9][A-Za-z0-9 -]{3,39}$');
+alter table public.orders add column if not exists shipped_at timestamptz;
 alter table public.orders add column if not exists shipping numeric(10, 2) not null default 0;
 alter table public.orders add column if not exists ship_method text;
 alter table public.orders add column if not exists ship_to text;
@@ -285,7 +289,8 @@ begin
     insert into public.payment_jobs (kind, order_id) values ('transfer', o.id);
     update public.orders set payout = 'transferring' where id = o.id;
   end if;
-  update public.orders set status = p_status where id = o.id returning * into o;
+  update public.orders set status = p_status, shipped_at = case when p_status = 'shipped' then now() else shipped_at end
+  where id = o.id returning * into o;
   return o;
 end $$;
 revoke all on function public._order_status(uuid, bigint, text) from public, anon, authenticated;
@@ -548,14 +553,24 @@ begin
 end $$;
 
 -- average stars, number of ratings and completed sales for a list of sellers (public)
+-- and, for the "Ships fast" badge, parcels shipped in the last 180 days and the median days from order to shipping
+drop function if exists public.seller_stats(uuid[]);
 create or replace function public.seller_stats(p_ids uuid[])
-returns table (seller_id uuid, rating numeric, ratings int, sales int)
+returns table (seller_id uuid, rating numeric, ratings int, sales int, shipped int, ship_days numeric)
 language sql stable security definer set search_path = public as $$
   select p.id,
          (select round(avg(stars), 1) from public.reviews r where r.seller_id = p.id),
          (select count(*)::int from public.reviews r where r.seller_id = p.id),
-         (select count(*)::int from public.orders o where o.seller_id = p.id and o.status = 'received')
-  from public.profiles p where p.id = any (p_ids[1:200]);
+         (select count(*)::int from public.orders o where o.seller_id = p.id and o.status = 'received'),
+         s.n, s.days
+  from public.profiles p
+  left join lateral (
+    select count(*)::int as n, round((percentile_cont(0.5) within group (order by d))::numeric, 1) as days
+    from (select min(extract(epoch from (o.shipped_at - o.created_at)) / 86400) as d
+          from public.orders o where o.seller_id = p.id and o.shipped_at is not null and o.created_at > now() - interval '180 days'
+          group by coalesce(o.ship_group::text, o.id::text)) x
+  ) s on true
+  where p.id = any (p_ids[1:200]);
 $$;
 revoke all on function public.leave_review(bigint, int, text) from public, anon;
 grant execute on function public.leave_review(bigint, int, text) to authenticated;
@@ -629,7 +644,8 @@ begin
   else return new;
   end if;
   insert into public.notifications (user_id, kind, ref, title, body, link)
-  values (who, 'order', new.id, t, format('Order #%s · €%s', new.id, to_char(new.total, 'FM999990.00')), l);
+  values (who, 'order', new.id, t, format('Order #%s · €%s', new.id, to_char(new.total, 'FM999990.00'))
+    || case when new.status = 'shipped' and new.tracking_number is not null then ' · Tracking ' || new.tracking_number else '' end, l);
   return new;
 end $$;
 drop trigger if exists orders_notify on public.orders;
@@ -1584,6 +1600,35 @@ begin
 end $$;
 revoke all on function public.admin_set_support(bigint, text) from public, anon;
 grant execute on function public.admin_set_support(bigint, text) to authenticated;
+
+-- =====================================================================
+-- Tracking numbers: the seller adds the parcel's carrier and number, before or after marking it shipped.
+-- It goes on every order of the parcel; a number added after shipping is announced to the buyer.
+-- =====================================================================
+create or replace function public.set_tracking(p_order bigint, p_carrier text, p_number text) returns int
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); o public.orders; n int; was text;
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  select * into o from public.orders where id = p_order and seller_id = me;
+  if not found then raise exception 'Order not found'; end if;
+  if o.status not in ('placed', 'shipped') then raise exception 'This order is already closed'; end if;
+  p_number := nullif(upper(regexp_replace(coalesce(p_number, ''), '\s+', '', 'g')), '');
+  if p_number is not null and p_number !~ '^[A-Z0-9][A-Z0-9-]{3,39}$' then raise exception 'A tracking number has 4 to 40 letters and digits'; end if;
+  p_carrier := case when p_number is null then null else nullif(btrim(coalesce(p_carrier, '')), '') end;
+  if p_carrier is not null and p_carrier !~ '^[a-z0-9]{2,20}$' then raise exception 'Choose the carrier from the list'; end if;
+  was := o.tracking_number;
+  update public.orders set tracking_carrier = p_carrier, tracking_number = p_number
+  where seller_id = me and status in ('placed', 'shipped') and (id = o.id or (o.ship_group is not null and ship_group = o.ship_group));
+  get diagnostics n = row_count;
+  if o.status = 'shipped' and p_number is not null and p_number is distinct from was then
+    insert into public.notifications (user_id, kind, ref, title, body, link)
+    values (o.buyer_id, 'order', o.id, 'Tracking added: ' || o.quantity || '× ' || o.card_name, format('Order #%s · Tracking %s', o.id, p_number), 'account/purchases');
+  end if;
+  return n;
+end $$;
+revoke all on function public.set_tracking(bigint, text, text) from public, anon;
+grant execute on function public.set_tracking(bigint, text, text) to authenticated;
 
 -- Generated by tools/build_shipping.py from data/shipping.json. Do not edit by hand.
 -- Run in the Supabase SQL editor after schema.sql, and again whenever the presets change.

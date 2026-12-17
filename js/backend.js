@@ -30,6 +30,12 @@
     body = (body || '').trim(); if (!body) fail('Write what happened first'); if (body.length > 2000) fail('Keep it under 2,000 characters'); return body;
   };
   const yearAgo = () => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 11); d.setUTCHours(0, 0, 0, 0); return d.toISOString() };
+  const cleanTracking = (carrier, number) => {
+    number = String(number || '').replace(/\s+/g, '').toUpperCase();
+    if (number && !/^[A-Z0-9][A-Z0-9-]{3,39}$/.test(number)) fail('A tracking number has 4 to 40 letters and digits');
+    if (number && carrier && !/^[a-z0-9]{2,20}$/.test(carrier)) fail('Choose the carrier from the list');
+    return [number ? carrier || null : null, number || null];
+  };
   const checkAway = p => {
     if (p.away !== undefined && typeof p.away !== 'boolean') fail('Holiday mode is on or off');
     if (p.away_until != null && !(/^\d{4}-\d{2}-\d{2}$/.test(p.away_until) && !isNaN(Date.parse(p.away_until)))) fail('Choose a date to come back, or none');
@@ -254,6 +260,7 @@
       async purchases() { return q(sb.from('orders').select('*, seller:profiles!orders_seller_id_fkey(username,country), review:reviews(stars,comment), payment:payments(checkout_url,status,expires_at)').eq('buyer_id', uid()).order('created_at', { ascending: false }).limit(500)) },
       async sales() { return q(sb.from('orders').select('*, buyer:profiles!orders_buyer_id_fkey(username,country)').eq('seller_id', uid()).order('created_at', { ascending: false }).limit(500)) },
       async setStatus(id, status) { return q(sb.rpc('set_order_status', { p_order: id, p_status: status })) },
+      async setTracking(id, carrier, number) { const [c, n] = cleanTracking(carrier, number); return q(sb.rpc('set_tracking', { p_order: +id, p_carrier: c, p_number: n })) },
       async listKeys() { uid(); return q(sb.from('api_keys').select('id,name,prefix,scopes,third_party,created_at,last_used_at').is('revoked_at', null).order('created_at', { ascending: false })) },
       async createKey(name, scopes, thirdParty) { uid(); return q(sb.rpc('create_api_key', { p_name: name, p_scopes: scopes, p_third_party: !!thirdParty })) },
       async revokeKey(id) { await q(sb.rpc('revoke_api_key', { p_id: id })) },
@@ -285,7 +292,7 @@
       async sellerStats(ids) {
         const out = {}; ids = [...new Set(ids)].filter(Boolean).slice(0, 200);
         if (!ids.length) return out;
-        (await q(sb.rpc('seller_stats', { p_ids: ids }))).forEach(r => out[r.seller_id] = { rating: r.rating === null ? null : +r.rating, ratings: r.ratings, sales: r.sales });
+        (await q(sb.rpc('seller_stats', { p_ids: ids }))).forEach(r => out[r.seller_id] = { rating: r.rating === null ? null : +r.rating, ratings: r.ratings, sales: r.sales, shipped: r.shipped || 0, ship_days: r.ship_days == null ? null : +r.ship_days });
         return out;
       },
       async sellerReviews(id) { return q(sb.from('reviews').select('stars,comment,created_at,card_name,buyer:profiles!reviews_buyer_id_fkey(username)').eq('seller_id', id).order('created_at', { ascending: false }).limit(50)) },
@@ -346,7 +353,7 @@
     function orderNote(o, actor) {
       const what = o.quantity + '× ' + o.card_name, body = `Order #${o.id} · ${eur(o.total)}`;
       if (o.status === 'placed') note(o.seller_id, 'order', o.id, 'New order: ' + what, body, 'orders');
-      else if (o.status === 'shipped') note(o.buyer_id, 'order', o.id, 'On its way: ' + what, body, 'account/purchases');
+      else if (o.status === 'shipped') note(o.buyer_id, 'order', o.id, 'On its way: ' + what, body + (o.tracking_number ? ' · Tracking ' + o.tracking_number : ''), 'account/purchases');
       else if (o.status === 'received') note(o.seller_id, 'order', o.id, 'Delivered: ' + what, body, 'orders');
       else if (o.status === 'cancelled') { const to = actor === o.seller_id ? o.buyer_id : o.seller_id; note(to, 'order', o.id, 'Cancelled: ' + what, body, to === o.buyer_id ? 'account/purchases' : 'orders') }
     }
@@ -651,7 +658,15 @@
           const t = o.shipping > 0 && db.orders.filter(x => x.ship_group && x.ship_group === o.ship_group && x.id !== o.id && ['placed', 'shipped'].includes(x.status)).sort((a, b) => a.id - b.id)[0];
           if (t) { t.shipping = +(t.shipping + o.shipping).toFixed(2); t.ship_method = t.ship_method || o.ship_method; o.shipping = 0 }
         }
-        o.status = status; o.updated_at = now(); orderNote(o, me_); save(); return o;
+        o.status = status; o.updated_at = now(); if (status === 'shipped') o.shipped_at = now(); orderNote(o, me_); save(); return o;
+      },
+      async setTracking(id, carrier, number) {
+        fresh(); const me_ = uid(), [c, n] = cleanTracking(carrier, number), o = db.orders.find(x => x.id === +id && x.seller_id === me_) || fail('Order not found');
+        if (!['placed', 'shipped'].includes(o.status)) fail('This order is already closed');
+        const was = o.tracking_number, all = db.orders.filter(x => x.seller_id === me_ && ['placed', 'shipped'].includes(x.status) && (x.id === o.id || (o.ship_group && x.ship_group === o.ship_group)));
+        all.forEach(x => { x.tracking_carrier = c; x.tracking_number = n });
+        if (o.status === 'shipped' && n && n !== was) note(o.buyer_id, 'order', o.id, `Tracking added: ${o.quantity}× ${o.card_name}`, `Order #${o.id} · Tracking ${n}`, 'account/purchases');
+        save(); return all.length;
       },
       async listKeys() { fresh(); const me_ = uid(); return (db.keys || []).filter(k => k.user_id === me_ && !k.revoked_at).sort((a, b) => b.id - a.id) },
       async createKey(name, scopes, thirdParty) {
@@ -689,7 +704,10 @@
         fresh(); const out = {};
         new Set(ids).forEach(id => {
           const rs = (db.reviews || []).filter(r => r.seller_id === id);
-          out[id] = { rating: rs.length ? Math.round(rs.reduce((a, r) => a + r.stars, 0) / rs.length * 10) / 10 : null, ratings: rs.length, sales: db.orders.filter(o => o.seller_id === id && o.status === 'received').length };
+          const since = new Date(Date.now() - 180 * 864e5).toISOString(), par = new Map();
+          db.orders.filter(o => o.seller_id === id && o.shipped_at && o.created_at > since).forEach(o => { const k = o.ship_group || o.id, d = (Date.parse(o.shipped_at) - Date.parse(o.created_at)) / 864e5; par.set(k, Math.min(par.get(k) ?? d, d)) });
+          const ds = [...par.values()].sort((a, b) => a - b), med = ds.length ? (ds.length % 2 ? ds[(ds.length - 1) / 2] : (ds[ds.length / 2 - 1] + ds[ds.length / 2]) / 2) : null;
+          out[id] = { rating: rs.length ? Math.round(rs.reduce((a, r) => a + r.stars, 0) / rs.length * 10) / 10 : null, ratings: rs.length, sales: db.orders.filter(o => o.seller_id === id && o.status === 'received').length, shipped: ds.length, ship_days: med == null ? null : Math.round(med * 10) / 10 };
         });
         return out;
       },

@@ -284,6 +284,24 @@ Following and holiday mode need the database update (`binderhub_setup.sql`): tab
 - **Sales stats:** Account → Seller tools → Sales stats. From the seller's own orders of the last 12 months: sales value, cards sold, average card price, buyers (and how many came back), monthly charts, best sellers, buyers by country, and “Not selling”: listings older than 60 days whose card has not sold in 60 days. No database change.
 - **Share a list:** “Share this list” under Buy a deck, and “Share my wishlist” in Account → Wishlist. The list travels inside the link (`#list/<game>/<packed text>`, compressed), so nothing is stored. Opening the link fills in Buy a deck and finds the cheapest sellers. No database change.
 
+## Tracking numbers and trusted seller badges
+
+**Tracking.** “Mark shipped” on the Orders board opens a small window: pick the carrier (it defaults to the
+national post of the seller's country, or the last one used) and, optionally, type the tracking number.
+The whole parcel (every card bought together) is marked shipped at once. Spaces are removed and letters
+upper-cased; a number has 4 to 40 letters, digits or hyphens. Shipped orders have “Add tracking / Edit tracking”.
+The buyer sees “Track parcel ↗” in Account → Purchases, opening the carrier's own tracking page, and the
+notification and email say the number. Carriers: DHL / Deutsche Post, La Poste, Poste Italiane, Correos,
+PostNL, bpost, Österreichische Post, Poczta Polska, CTT, ΕΛΤΑ, DPD, GLS, UPS, or “Other carrier” (no link).
+The links are in `CARRIERS` in `index.html`; if a carrier changes its tracking address, edit it there.
+Database: `orders.tracking_carrier`, `orders.tracking_number`, `orders.shipped_at` and `set_tracking()`.
+
+**Badges**, shown next to the seller's rating in offers, the cart, the shop page and the seller window:
+- **✓ Trusted seller**: 20 or more completed sales, at least 5 ratings, average 4.8★ or higher.
+- **⚡ Ships fast**: at least 5 parcels shipped in the last 180 days, median time from order to “shipped” 2 days or less.
+The rules are `TRUSTED` and `FAST` in `index.html`; `seller_stats()` returns `shipped` and `ship_days` for them.
+Orders shipped before this update have no `shipped_at`, so “Ships fast” counts only parcels shipped from now on.
+
 ## Payments (Stripe Connect)
 
 Buyers pay by card at checkout. Binderhub holds the money until the buyer presses “I received it” (or 14 days after
