@@ -23,9 +23,7 @@
       "launchAutoHide": true,
       "backgroundColor": "#ffffff",
       "showSpinner": false
-    },
-    "StatusBar": {
-      "overlaysWebView": false
     }
-  }
+  },
+  "backgroundColor": "#ffffff"
 }

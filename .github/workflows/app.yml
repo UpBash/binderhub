@@ -40,15 +40,19 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
+          profile: pixel_6
           disable-animations: true
           script: |
             adb install -r Binderhub-android.apk
+            for i in $(seq 1 30); do adb shell ping -c1 -W2 8.8.8.8 >/dev/null 2>&1 && break; sleep 3; done; adb shell ping -c1 -W2 8.8.8.8 > android-log.txt 2>&1 || true
+            adb logcat -c
             adb shell am start -n eu.binderhub.app/.MainActivity
-            sleep 40
+            sleep 45
             adb exec-out screencap -p > android-screenshot.png
+            adb logcat -d | grep -iE "capacitor|chromium|webview|net::|ssl|cert" | tail -n 200 >> android-log.txt || true
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: android-screenshot, path: android-screenshot.png, if-no-files-found: ignore }
+        with: { name: android-screenshot, path: "android-screenshot.png\nandroid-log.txt", if-no-files-found: ignore }
 
   ios:
     runs-on: macos-latest
@@ -99,7 +103,7 @@ jobs:
             out/*.apk $(ls out/*.zip 2>/dev/null)
       - name: Save the screenshots on the app-shots branch
         run: |
-          mkdir shots && cp out/*-screenshot.png shots/ 2>/dev/null || true
+          mkdir shots && cp out/*-screenshot.png out/*-log.txt shots/ 2>/dev/null || true
           cd shots && git init -q -b app-shots && git add -A
           git -c user.name="Binderhub app build" -c user.email="noreply@github.com" commit -q -m "Screenshots of ${GITHUB_SHA::7}" || exit 0
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" app-shots
