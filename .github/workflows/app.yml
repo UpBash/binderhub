@@ -1,14 +1,15 @@
 name: Build the apps
 # Builds the Android app (an installable .apk) and the iPhone app (for the iOS Simulator; a phone build
 # needs an Apple Developer account). Each job also opens the app once and saves a screenshot.
-# Download the results from the run page, under "Artifacts".
+# The latest builds are on the repository's Releases page as "Latest app build"; the screenshots are on
+# the app-shots branch.
 on:
   push:
     branches: [main]
     paths: ["app/**", ".github/workflows/app.yml"]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write          # to publish the builds as a release and the screenshots on the app-shots branch
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -78,3 +79,27 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ios-screenshot, path: ios-screenshot.png, if-no-files-found: ignore }
+
+  publish:
+    needs: [android, ios]
+    if: always() && needs.android.result == 'success'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { path: out, merge-multiple: true }
+      - name: Publish the builds as the "Latest app build" release
+        run: |
+          ls -la out
+          gh release delete app-latest -R "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create app-latest -R "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+            --title "Latest app build" \
+            --notes "Built from ${GITHUB_SHA::7} on $(date -u '+%F %H:%M') UTC. Android: download Binderhub-android.apk on the phone and open it (allow installing from your browser when asked). iPhone: Binderhub-ios-simulator.zip runs in the iOS Simulator on a Mac only; a phone build needs an Apple Developer account." \
+            out/*.apk $(ls out/*.zip 2>/dev/null)
+      - name: Save the screenshots on the app-shots branch
+        run: |
+          mkdir shots && cp out/*-screenshot.png shots/ 2>/dev/null || true
+          cd shots && git init -q -b app-shots && git add -A
+          git -c user.name="Binderhub app build" -c user.email="noreply@github.com" commit -q -m "Screenshots of ${GITHUB_SHA::7}" || exit 0
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" app-shots
