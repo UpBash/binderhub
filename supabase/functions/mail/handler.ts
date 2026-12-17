@@ -14,6 +14,7 @@ type Lang = typeof LANGS[number];
 // the same words the site uses (i18n/*.json), so an email reads like the bell
 const T: Record<Lang, Record<string, string>> = {
   en: {
+    Support: 'Support', not_arrived: 'Not arrived', wrong_card: 'Wrong card', condition: 'Condition', payment: 'Payment', other: 'Other',
     fol1: '{A} listed a new card', foln: '{A} listed {0} new cards',
     msg: 'Message from {A}', Offer: 'Offer', 'Offer accepted': 'Offer accepted', 'Offer declined': 'Offer declined', each: '{0} each', asking: 'asking {0}', within: 'buy within 48 hours',
     sale: '{A} is for sale', 'New order': 'New order', 'On its way': 'On its way', Delivered: 'Delivered', Cancelled: 'Cancelled',
@@ -22,6 +23,7 @@ const T: Record<Lang, Record<string, string>> = {
     settings: 'Email settings',
   },
   de: {
+    Support: 'Support', not_arrived: 'Nicht angekommen', wrong_card: 'Falsche Karte', condition: 'Zustand', payment: 'Zahlung', other: 'Sonstiges',
     fol1: '{A} hat eine neue Karte eingestellt', foln: '{A} hat {0} neue Karten eingestellt',
     msg: 'Nachricht von {A}', Offer: 'Angebot', 'Offer accepted': 'Angebot angenommen', 'Offer declined': 'Angebot abgelehnt', each: '{0} pro Stück', asking: 'verlangt {0}', within: 'innerhalb von 48 Stunden kaufen',
     sale: '{A} ist zu verkaufen', 'New order': 'Neue Bestellung', 'On its way': 'Unterwegs', Delivered: 'Zugestellt', Cancelled: 'Storniert',
@@ -30,6 +32,7 @@ const T: Record<Lang, Record<string, string>> = {
     settings: 'E-Mail-Einstellungen',
   },
   fr: {
+    Support: 'Assistance', not_arrived: 'Non reçu', wrong_card: 'Mauvaise carte', condition: 'État', payment: 'Paiement', other: 'Autre',
     fol1: '{A} a mis en vente une nouvelle carte', foln: '{A} a mis en vente {0} nouvelles cartes',
     msg: 'Message de {A}', Offer: 'Offre', 'Offer accepted': 'Offre acceptée', 'Offer declined': 'Offre refusée', each: '{0} l’unité', asking: 'demandé {0}', within: 'à acheter sous 48 heures',
     sale: '{A} est en vente', 'New order': 'Nouvelle commande', 'On its way': 'En route', Delivered: 'Livrée', Cancelled: 'Annulée',
@@ -38,6 +41,7 @@ const T: Record<Lang, Record<string, string>> = {
     settings: 'Paramètres e-mail',
   },
   it: {
+    Support: 'Assistenza', not_arrived: 'Non arrivato', wrong_card: 'Carta sbagliata', condition: 'Condizione', payment: 'Pagamento', other: 'Altro',
     fol1: '{A} ha messo in vendita una nuova carta', foln: '{A} ha messo in vendita {0} nuove carte',
     msg: 'Messaggio da {A}', Offer: 'Offerta', 'Offer accepted': 'Offerta accettata', 'Offer declined': 'Offerta rifiutata', each: '{0} l’una', asking: 'richiesti {0}', within: 'acquista entro 48 ore',
     sale: '{A} è in vendita', 'New order': 'Nuovo ordine', 'On its way': 'In viaggio', Delivered: 'Consegnato', Cancelled: 'Annullato',
@@ -46,6 +50,7 @@ const T: Record<Lang, Record<string, string>> = {
     settings: 'Impostazioni e-mail',
   },
   es: {
+    Support: 'Soporte', not_arrived: 'No ha llegado', wrong_card: 'Carta equivocada', condition: 'Estado', payment: 'Pago', other: 'Otro',
     fol1: '{A} ha puesto a la venta una carta nueva', foln: '{A} ha puesto a la venta {0} cartas nuevas',
     msg: 'Mensaje de {A}', Offer: 'Oferta', 'Offer accepted': 'Oferta aceptada', 'Offer declined': 'Oferta rechazada', each: '{0} cada una', asking: 'pide {0}', within: 'compra en 48 horas',
     sale: '{A} está a la venta', 'New order': 'Nuevo pedido', 'On its way': 'En camino', Delivered: 'Entregado', Cancelled: 'Cancelado',
@@ -54,6 +59,7 @@ const T: Record<Lang, Record<string, string>> = {
     settings: 'Ajustes de correo',
   },
   el: {
+    Support: 'Υποστήριξη', not_arrived: 'Δεν έφτασε', wrong_card: 'Λάθος κάρτα', condition: 'Κατάσταση', payment: 'Πληρωμή', other: 'Άλλο',
     fol1: 'Νέα κάρτα από {A}', foln: '{0} νέες κάρτες από {A}',
     msg: 'Μήνυμα από {A}', Offer: 'Προσφορά', 'Offer accepted': 'Η προσφορά έγινε δεκτή', 'Offer declined': 'Η προσφορά απορρίφθηκε', each: '{0} το τεμάχιο', asking: 'ζητά {0}', within: 'αγόρασε μέσα σε 48 ώρες',
     sale: 'Το {A} πωλείται', 'New order': 'Νέα παραγγελία', 'On its way': 'Καθ’ οδόν', Delivered: 'Παραδόθηκε', Cancelled: 'Ακυρώθηκε',
@@ -80,6 +86,11 @@ export function line(it: Item, lang: Lang, site: string): { title: string; body:
   } else if (it.kind === 'message') {
     const m = /^Message from (.*)$/.exec(title);
     if (m) title = fill(t.msg, { A: m[1] });
+  } else if (it.kind === 'support') {
+    const keys: Record<string, string> = { 'Not arrived': 'not_arrived', 'Wrong card': 'wrong_card', Condition: 'condition', Payment: 'payment', Other: 'other' };
+    const m = /^Support: (.*)$/.exec(title);
+    if (m) title = t.Support + ': ' + (keys[m[1]] ? t[keys[m[1]]] : m[1]);
+    body = body.replace(/ · Order #(\d+)/, (_, n) => ' · ' + fill(t.Order, { 0: n }));
   } else if (it.kind === 'follow') {
     const m = /^(.*) listed (a|\d+) new cards?$/.exec(title);
     if (m) title = m[2] === 'a' ? fill(t.fol1, { A: m[1] }) : fill(t.foln, { A: m[1], 0: m[2] });

@@ -1231,7 +1231,7 @@ begin
   where n.emailed_at is null and (n.created_at < now() - interval '1 day' or not exists (
     select 1 from auth.users u left join public.notify_prefs p on p.user_id = u.id
     where u.id = n.user_id and u.email is not null and u.email <> ''
-      and case n.kind when 'wish' then coalesce(p.email_alerts, true) when 'follow' then coalesce(p.email_alerts, true) when 'order' then coalesce(p.email_orders, true)
+      and case n.kind when 'wish' then coalesce(p.email_alerts, true) when 'follow' then coalesce(p.email_alerts, true) when 'support' then true when 'order' then coalesce(p.email_orders, true)
                       when 'message' then coalesce(p.email_orders, true) when 'offer' then coalesce(p.email_orders, true) else false end));
   return query
   with picked as (
@@ -1503,3 +1503,83 @@ end $$;
 drop trigger if exists listings_followers on public.listings;
 create trigger listings_followers after insert on public.listings referencing new table as nw
   for each statement execute function public.notify_followers();
+
+-- =====================================================================
+-- Contact support: a member writes to the site owner, about an order or in general.
+-- The member sees their own requests; admins see all of them (with the member's email, to answer by email).
+-- =====================================================================
+create table if not exists public.support_requests (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  order_id bigint references public.orders (id) on delete set null,
+  topic text not null check (topic in ('not_arrived', 'wrong_card', 'condition', 'payment', 'other')),
+  body text not null check (length(body) between 1 and 2000),
+  status text not null default 'open' check (status in ('open', 'closed')),
+  created_at timestamptz not null default now(),
+  closed_at timestamptz
+);
+create index if not exists support_user on public.support_requests (user_id, created_at desc);
+create index if not exists support_open on public.support_requests (created_at desc) where status = 'open';
+alter table public.support_requests enable row level security;
+drop policy if exists "own support requests" on public.support_requests;
+create policy "own support requests" on public.support_requests for select to authenticated using (user_id = auth.uid());
+revoke insert, update, delete on public.support_requests from anon, authenticated;
+
+create or replace function public.contact_support(p_order bigint, p_topic text, p_body text)
+returns public.support_requests
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); o public.orders; r public.support_requests; who text; t text;
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  p_body := btrim(coalesce(p_body, ''));
+  if p_body = '' then raise exception 'Write what happened first'; end if;
+  if length(p_body) > 2000 then raise exception 'Keep it under 2,000 characters'; end if;
+  if p_topic is null or p_topic not in ('not_arrived', 'wrong_card', 'condition', 'payment', 'other') then raise exception 'Choose what it is about'; end if;
+  if p_order is not null then
+    select * into o from public.orders where id = p_order and (buyer_id = me or seller_id = me);
+    if not found then raise exception 'Order not found'; end if;
+  end if;
+  if (select count(*) from public.support_requests where user_id = me and created_at > now() - interval '1 day') >= 10 then
+    raise exception 'You have sent 10 requests today. We will answer those first';
+  end if;
+  insert into public.support_requests (user_id, order_id, topic, body) values (me, p_order, p_topic, p_body) returning * into r;
+  select username into who from public.profiles where id = me;
+  t := case p_topic when 'not_arrived' then 'Not arrived' when 'wrong_card' then 'Wrong card' when 'condition' then 'Condition' when 'payment' then 'Payment' else 'Other' end;
+  insert into public.notifications (user_id, kind, ref, title, body, link)
+  select a.user_id, 'support', r.id, 'Support: ' || t, who || coalesce(' · Order #' || p_order, '') || ' · ' || left(p_body, 140), 'admin'
+  from public.admins a where a.user_id <> me;
+  return r;
+end $$;
+revoke all on function public.contact_support(bigint, text, text) from public, anon;
+grant execute on function public.contact_support(bigint, text, text) to authenticated;
+
+-- the owner's list, newest first, with the member's email and the order
+create or replace function public.admin_support(p_status text default 'open')
+returns table (id bigint, created_at timestamptz, status text, topic text, body text, order_id bigint, username text, email text,
+  order_role text, card_name text, order_total numeric, order_status text, other_username text)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Only the site owner can see this'; end if;
+  return query
+  select s.id, s.created_at, s.status, s.topic, s.body, s.order_id, p.username, u.email::text,
+         case when o.id is null then null when o.buyer_id = s.user_id then 'buyer' else 'seller' end,
+         o.card_name, o.total, o.status, op.username
+  from public.support_requests s join public.profiles p on p.id = s.user_id join auth.users u on u.id = s.user_id
+  left join public.orders o on o.id = s.order_id
+  left join public.profiles op on op.id = case when o.buyer_id = s.user_id then o.seller_id else o.buyer_id end
+  where p_status is null or s.status = p_status
+  order by s.created_at desc limit 300;
+end $$;
+revoke all on function public.admin_support(text) from public, anon;
+grant execute on function public.admin_support(text) to authenticated;
+
+create or replace function public.admin_set_support(p_id bigint, p_status text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Only the site owner can do this'; end if;
+  if p_status not in ('open', 'closed') then raise exception 'Unknown status'; end if;
+  update public.support_requests set status = p_status, closed_at = case when p_status = 'closed' then now() end where id = p_id;
+  if not found then raise exception 'Request not found'; end if;
+end $$;
+revoke all on function public.admin_set_support(bigint, text) from public, anon;
+grant execute on function public.admin_set_support(bigint, text) to authenticated;

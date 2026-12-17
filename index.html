@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>try{var t=localStorage.getItem('bh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="js/i18n.js" data-v="20261217a"></script>
+<script src="js/i18n.js" data-v="20261217b"></script>
 <title>Binderhub · trading cards from sellers across Europe</title>
 <meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece. Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
 <style>
@@ -336,6 +336,8 @@ h3.sec .rate{margin-left:6px}
 .rv{border-top:1px solid var(--ln);padding:12px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
+.supq{max-height:9em;overflow:auto;white-space:pre-wrap;margin:0;font-size:14px}
+#admSup .chips{margin:6px 0 10px}#admSup:not(:empty){margin-bottom:28px}
 .awayb{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--soft);margin:0 0 14px}
 .awayf{max-width:600px;padding:16px 18px;border-radius:14px;background:var(--soft);margin:0 0 18px}
 .awayf h3{margin:0 0 4px}.awayf .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px}
@@ -459,7 +461,7 @@ h3.sec .rate{margin-left:6px}
 <div class="addf" style="max-width:420px"><div><label for="dkG">Game</label><select id="dkG"></select></div><div><label for="dkC">Condition at least</label><select id="dkC"><option value="6">Any</option><option value="4">LP</option><option value="2">EX</option><option value="1">NM</option></select></div></div>
 <label for="dkT">Decklist</label><textarea id="dkT" class="plain" spellcheck="false" style="width:100%;min-height:220px" placeholder="3 Ash Blossom &amp; Joyous Spring&#10;3 Maxx &quot;C&quot;&#10;2 Called by the Grave"></textarea>
 <p class="msg" id="dkMsg" role="status"></p>
-<div class="bar" style="margin-top:10px"><button class="pri" type="submit" id="dkGo">Find the cards</button></div>
+<div class="bar" style="margin-top:10px"><button class="pri" type="submit" id="dkGo">Find the cards</button><button type="button" id="dkShare">Share this list</button></div>
 </form>
 <div id="dkOut"></div>
 </div>
@@ -591,7 +593,8 @@ h3.sec .rate{margin-left:6px}
 <article data-p="contact">
 <h1>Contact</h1>
 <p id="ctBody"></p>
-<p>For a problem with an order, first write to the seller from the order in Account → Purchases. If you cannot sort it out together, contact us with the order number.</p>
+<p>For a problem with an order, first write to the seller with Message on the order. If you cannot sort it out together, press Contact support on the order.</p>
+<div class="bar"><button class="pri" data-sup="">Contact support</button></div>
 </article>
 <article data-p="imprint">
 <h1>Imprint</h1>
@@ -644,10 +647,17 @@ h3.sec .rate{margin-left:6px}
 </article>
 </section>
 
+<section id="v-stats" class="hide adm"><a class="back" href="#account/tools">← Seller tools</a>
+<h1>Sales stats</h1>
+<p class="note">Your sales in the last 12 months. Values are card prices without postage.</p>
+<div id="stBody"><p class="note">Loading…</p></div>
+</section>
+
 <section id="v-admin" class="hide adm"><a class="back" href="#account/tools">← Seller tools</a>
 <h1>Dashboard</h1>
 <p class="note" id="admNote">How the marketplace is doing. Only you can see this page.</p>
 <div class="per" role="group" aria-label="Period"><button data-d="7">7 days</button><button data-d="30" class="on">30 days</button><button data-d="90">90 days</button><button data-d="365">1 year</button></div>
+<div id="admSup"></div>
 <div id="admBody"><p class="note">Loading…</p></div>
 </section>
 
@@ -672,6 +682,12 @@ h3.sec .rate{margin-left:6px}
 <div class="dlg hide" id="phDlg" style="z-index:45" role="dialog" aria-modal="true" aria-labelledby="phT"><div class="dbox sheet"><div class="dh"><h2 id="phT">Photos</h2><button class="sm" id="phClose">Close</button></div><div id="phBody"></div></div></div>
 <div class="dlg hide" id="msgDlg" style="z-index:46" role="dialog" aria-modal="true" aria-labelledby="msgT"><div class="dbox sheet msgbox"><div class="dh"><div><h2 id="msgT" translate="no">Messages</h2><div class="st" id="msgSub"></div></div><button class="sm" id="msgClose">Close</button></div><div class="msgs" id="msgList" aria-live="polite"></div><form id="msgF" class="msgf"><textarea id="msgIn" class="plain" rows="2" maxlength="1000" placeholder="Write a message" aria-label="Message"></textarea><button class="pri" id="msgSend">Send</button></form><p class="note" style="margin-bottom:0">Never send passwords or card details in a message.</p></div></div>
 <div class="dlg hide" id="bidDlg" style="z-index:46" role="dialog" aria-modal="true" aria-labelledby="bidT"><form class="dbox sheet" id="bidF"><div class="dh"><h2 id="bidT">Make an offer</h2><button class="sm" type="button" id="bidClose">Close</button></div><div id="bidBody"></div></form></div>
+<div class="dlg hide" id="supDlg" style="z-index:46" role="dialog" aria-modal="true" aria-labelledby="supT"><form class="dbox sheet" id="supF"><div class="dh"><h2 id="supT">Contact support</h2><button class="sm" type="button" id="supClose">Close</button></div>
+<p class="st" id="supWhat"></p>
+<label for="supTopic">What is it about?</label><select id="supTopic" style="width:100%"></select>
+<label for="supBody">What happened?</label><textarea id="supBody" class="plain" rows="5" maxlength="2000" style="width:100%" placeholder="Tell us what happened and what you would like us to do"></textarea>
+<p class="note">We answer by email, usually within two working days. Never send passwords or card details.</p>
+<p class="msg" id="supMsg" role="status"></p><div class="bar" style="margin-top:10px"><button class="pri" type="submit" id="supGo">Send</button></div></form></div>
 <div class="dlg hide" id="sellerDlg" style="z-index:45" role="dialog" aria-modal="true" aria-labelledby="sellerT"><div class="dbox sheet"><div class="dh"><h2 id="sellerT">Seller</h2><button class="sm" id="sellerClose">Close</button></div><div id="sellerBody"></div></div></div>
 <div class="dlg hide" id="rateDlg" style="z-index:45" role="dialog" aria-modal="true" aria-labelledby="rateT"><form class="dbox sheet" id="rateF"><div class="dh"><h2 id="rateT">Rate the seller</h2><button class="sm" type="button" id="rateClose">Close</button></div>
 <p class="st" id="rateWhat"></p><div class="stars" id="rateStars" role="radiogroup" aria-label="Stars"><button type="button" role="radio" aria-checked="false" data-star="1" aria-label="1 star">★</button><button type="button" role="radio" aria-checked="false" data-star="2" aria-label="2 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="3" aria-label="3 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="4" aria-label="4 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="5" aria-label="5 stars">★</button></div>
@@ -1279,7 +1295,7 @@ function renderOrders(){
   if(!ME){$('#pick').classList.add('hide');$('#board').innerHTML=`<div class="empty" style="grid-column:1/-1"><h3>Sign in to see your orders</h3><button class="pri" data-auth="signin">Sign in</button></div>`;kpis();return}
   if(!SALES.length){$('#board').innerHTML=`<div class="empty" style="grid-column:1/-1"><h3>No orders yet</h3></div>`;kpis();return}
   $('#board').innerHTML=COLS.map(([k,t])=>{const os=SALES.filter(o=>o.status===k);
-    return `<div><div class="colh"><h3>${t}</h3><span>${os.length}</span></div>${os.slice(0,100).map(o=>`<div class="ocard" data-o="${o.id}"><div class="dh"><b>${o.quantity}× <button class="lk" data-card="${esc(o.game)}|${esc(o.card_key)}">${esc(o.card_name)}</button></b><b>${eur(o.total)}</b></div>${+o.shipping?`<div class="st">+ ${eur(o.shipping)} postage · ${esc(o.ship_method||'')}</div>`:''}<div class="st">${cardLine(o)}</div><div style="margin-top:4px">${vers(o)}</div><div class="st" style="margin-top:4px">#${o.id} · ${when(o.created_at)} · buyer ${esc(o.buyer?.username||'—')}${o.ship_to?' · ship to '+esc(cname(o.ship_to)):o.buyer?.country?' ('+esc(o.buyer.country)+')':''}</div>${PAYOUT[o.payout]?`<div class="st">${PAYOUT[o.payout]}</div>`:''}${`<div class="bar">${k==='placed'?'<button class="sm pri" data-os="shipped">Mark shipped</button><button class="sm" data-os="cancelled">Cancel</button>':''}${msgBtn(o,SALES)}</div>`}</div>`).join('')}</div>`}).join('');
+    return `<div><div class="colh"><h3>${t}</h3><span>${os.length}</span></div>${os.slice(0,100).map(o=>`<div class="ocard" data-o="${o.id}"><div class="dh"><b>${o.quantity}× <button class="lk" data-card="${esc(o.game)}|${esc(o.card_key)}">${esc(o.card_name)}</button></b><b>${eur(o.total)}</b></div>${+o.shipping?`<div class="st">+ ${eur(o.shipping)} postage · ${esc(o.ship_method||'')}</div>`:''}<div class="st">${cardLine(o)}</div><div style="margin-top:4px">${vers(o)}</div><div class="st" style="margin-top:4px">#${o.id} · ${when(o.created_at)} · buyer ${esc(o.buyer?.username||'—')}${o.ship_to?' · ship to '+esc(cname(o.ship_to)):o.buyer?.country?' ('+esc(o.buyer.country)+')':''}</div>${PAYOUT[o.payout]?`<div class="st">${PAYOUT[o.payout]}</div>`:''}${`<div class="bar">${k==='placed'?'<button class="sm pri" data-os="shipped">Mark shipped</button><button class="sm" data-os="cancelled">Cancel</button>':''}${msgBtn(o,SALES)}<button class="sm" data-sup="${o.id}">Contact support</button></div>`}</div>`).join('')}</div>`}).join('');
   kpis();
 }
 $('#pickBtn').onclick=()=>{const m={};SALES.filter(o=>o.status==='placed').forEach(o=>{const k=o.game+o.set_code+' '+o.number+o.condition+o.foil;m[k]=m[k]||{...o,q:0};m[k].q+=o.quantity});
@@ -1871,7 +1887,8 @@ $('#dkF').addEventListener('submit',async e=>{
     DK={g,lines,offers,mode:'cheap'};renderDeck();
   }catch(err){m.textContent=err.message}finally{b.disabled=false;b.textContent='Find the cards'}
 });
-$('#dkC').addEventListener('change',()=>{if(DK)renderDeck()});
+$('#dkC').addEventListener('change',()=>{if(DK&&!DK.wish)renderDeck()});
+$('#dkShare').onclick=()=>shareList($('#dkG').value,$('#dkT').value,'Decklist');
 // Buy my wishlist: the same planner, one line per wishlist card (that printing, or any printing of the name)
 let WL={g:'',p:'exact',n:1,c:6,max:true};
 async function runWish(){const b=$('#wlGo'),out=$('#wlOut');if(!b||!out)return;b.disabled=true;b.textContent='Finding the cards…';
@@ -1980,6 +1997,19 @@ function openBid(l){if(!needAuth('Sign in to make an offer.',()=>{if(dc)loadOffe
   const tot=()=>{const q=Math.max(1,Math.round(+$('#bidQ').value||1)),p=+$('#bidP').value||0;$('#bidTot').textContent=p>0?`Total ${eur(q*p)} for ${q} · you save ${eur(Math.max(0,(l.price-p)*q))}`:''};
   $('#bidQ').oninput=$('#bidP').oninput=tot;tot();
   $('#bidDlg').classList.remove('hide');$('#bidP').focus();$('#bidP').select()}
+/* ---------- contact support: about an order, or in general ---------- */
+let SUPO=null;
+const SUPT=[['not_arrived','The cards did not arrive'],['wrong_card','Wrong card sent'],['condition','Condition not as described'],['payment','Payment or refund'],['other','Something else']];
+function openSup(id){const o=id?[...PURCH||[],...SALES].find(x=>x.id===+id):null;SUPO=o?o.id:null;
+  $('#supWhat').innerHTML=o?`<span>Order #</span>${o.id} · ${o.quantity}× ${esc(o.card_name)} · ${eur(o.total)}`:'';$('#supWhat').classList.toggle('hide',!o);
+  $('#supTopic').innerHTML=SUPT.filter(([k])=>o||k==='payment'||k==='other').map(([k,t])=>`<option value="${k}">${t}</option>`).join('');if(!o)$('#supTopic').value='other';
+  $('#supBody').value='';$('#supMsg').textContent='';$('#supDlg').classList.remove('hide');$('#supTopic').focus()}
+function closeSup(){$('#supDlg').classList.add('hide');SUPO=null}
+$('#supClose').onclick=closeSup;$('#supDlg').addEventListener('click',e=>{if(e.target.id==='supDlg')closeSup()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sup]');if(!b)return;e.preventDefault();const id=b.dataset.sup;if(needAuth('Sign in to contact support.',()=>openSup(id)))openSup(id)});
+$('#supF').addEventListener('submit',async e=>{e.preventDefault();const b=$('#supGo');b.disabled=true;
+  try{await BH.contactSupport(SUPO,$('#supTopic').value,$('#supBody').value);closeSup();toast('Sent. We answer by email, usually within two working days',false)}
+  catch(err){$('#supMsg').textContent=err.message}finally{b.disabled=false}});
 function closeBid(){$('#bidDlg').classList.add('hide');BIDL0=null}
 $('#bidClose').onclick=closeBid;$('#bidDlg').addEventListener('click',e=>{if(e.target.id==='bidDlg')closeBid()});
 $('#bidF').onsubmit=async e=>{e.preventDefault();const l=BIDL0;if(!l)return;const b=$('#bidGo'),m=$('#bidMsg');
@@ -2100,7 +2130,7 @@ async function renderAccount(){
     if(tab==='tools'){const tmr=new Date(Date.now()+864e5).toISOString().slice(0,10);
       put(`<div class="awayf"><h3>Holiday mode</h3><p class="st" style="margin:0 0 10px">While it is on, buyers cannot see or buy your cards. Orders you already have still need to be sent.</p>
 <label class="chk"><input type="checkbox" id="awayOn" ${PROFILE&&PROFILE.away?'checked':''}> I am away: hide my listings</label>
-<div class="row"><label for="awayUntil">Back on</label><input type="date" id="awayUntil" min="${tmr}" value="${esc(PROFILE&&PROFILE.away_until||'')}"><span class="st">Optional. Your listings come back that day.</span></div></div><div class="tools">${[...(PROFILE&&PROFILE.username?[['seller/'+PROFILE.username,'Your shop']]:[]),['import','Import CSV'],['pricing','Repricing'],['fees','Fees'],['api','Seller API'],...(ADMIN&&ADMIN.ok?[['admin','Dashboard']]:[])].map(([h,t])=>`<a href="#${h}">${t}</a>`).join('')}</div>`);
+<div class="row"><label for="awayUntil">Back on</label><input type="date" id="awayUntil" min="${tmr}" value="${esc(PROFILE&&PROFILE.away_until||'')}"><span class="st">Optional. Your listings come back that day.</span></div></div><div class="tools">${[...(PROFILE&&PROFILE.username?[['seller/'+PROFILE.username,'Your shop']]:[]),['stats','Sales stats'],['import','Import CSV'],['pricing','Repricing'],['fees','Fees'],['api','Seller API'],...(ADMIN&&ADMIN.ok?[['admin','Dashboard']]:[])].map(([h,t])=>`<a href="#${h}">${t}</a>`).join('')}</div>`);
       if(tok===acTok){$('#awayOn').onchange=e=>setAway(e.target.checked,$('#awayUntil').value);$('#awayUntil').onchange=e=>{if($('#awayOn').checked||e.target.value){$('#awayOn').checked=true;setAway(true,e.target.value)}}}
       return}
     if(tab==='purchases'){
@@ -2111,7 +2141,7 @@ async function renderAccount(){
         :open(o)?`<button class="sm pri" data-pay="${o.id}">Finish payment</button>`:'';
       if(os.some(open)&&acRefresh<24)setTimeout(()=>{if(curView()==='account'&&acTab==='purchases'){acRefresh++;renderAccount()}},5000);
       await loadUnread();if(tok!==acTok)return;
-      put(os.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th>Seller</th><th class="num">Qty</th><th class="num">Total</th><th>Status</th><th></th></tr></thead><tbody>${os.map(o=>`<tr data-o="${o.id}"><td>${cardCell(o)}<div class="st">#${o.id} · ${when(o.created_at)}</div></td><td>${vers(o)}</td><td><button class="lk" data-seller="${esc(o.seller_id)}">${esc(o.seller?.username||'—')}</button></td><td class="num">${o.quantity}</td><td class="num"><b>${eur(o.total)}</b>${+o.shipping?`<div class="st">+ ${eur(o.shipping)} postage</div>`:''}</td><td><span class="${OST[o.status][1]}">${OST[o.status][0]}</span>${o.payout==='refunding'||o.payout==='refunded'?`<div class="st">${PAYOUT[o.payout]}</div>`:''}</td><td><div class="bar" style="margin:0">${act(o)}${msgBtn(o,os)}</div></td></tr>`).join('')}</tbody></table></div><p class="note">${BH.payments?'You pay by card at checkout. The seller is paid when you press “I received it”, or 14 days after shipping. A cancelled paid order is refunded.':BH.mode==='demo'?'Demo mode: no money changes hands. Card payments start with the live site.':'Payment is arranged with the seller.'}</p>`
+      put(os.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th>Seller</th><th class="num">Qty</th><th class="num">Total</th><th>Status</th><th></th></tr></thead><tbody>${os.map(o=>`<tr data-o="${o.id}"><td>${cardCell(o)}<div class="st">#${o.id} · ${when(o.created_at)}</div></td><td>${vers(o)}</td><td><button class="lk" data-seller="${esc(o.seller_id)}">${esc(o.seller?.username||'—')}</button></td><td class="num">${o.quantity}</td><td class="num"><b>${eur(o.total)}</b>${+o.shipping?`<div class="st">+ ${eur(o.shipping)} postage</div>`:''}</td><td><span class="${OST[o.status][1]}">${OST[o.status][0]}</span>${o.payout==='refunding'||o.payout==='refunded'?`<div class="st">${PAYOUT[o.payout]}</div>`:''}</td><td><div class="bar" style="margin:0">${act(o)}${msgBtn(o,os)}<button class="sm" data-sup="${o.id}">Contact support</button></div></td></tr>`).join('')}</tbody></table></div><p class="note">${BH.payments?'You pay by card at checkout. The seller is paid when you press “I received it”, or 14 days after shipping. A cancelled paid order is refunded.':BH.mode==='demo'?'Demo mode: no money changes hands. Card payments start with the live site.':'Payment is arranged with the seller.'}</p>`
         :`<div class="empty"><h3>No purchases yet</h3></div>`);
     }else if(tab==='listings'){
       const [ls,pok]=await Promise.all([BH.myListings(),phReady()]),act=ls.filter(l=>l.quantity>0);MYL=new Map(ls.map(l=>[l.id,l]));
@@ -2138,13 +2168,14 @@ async function renderAccount(){
 <div><label for="wlN">Copies of each</label><select id="wlN">${[1,2,3,4].map(n=>`<option ${n===WL.n?'selected':''}>${n}</option>`).join('')}</select></div>
 <div><label for="wlC">Condition at least</label><select id="wlC">${[[6,'Any'],[4,'LP'],[2,'EX'],[1,'NM']].map(([v,t])=>`<option value="${v}" ${v===WL.c?'selected':''}>${t}</option>`).join('')}</select></div></div>
 <label class="chk"><input type="checkbox" id="wlMax" ${WL.max?'checked':''}> Only up to my alert prices</label>
-<div class="bar" style="margin-top:10px"><button class="pri" type="submit" id="wlGo">Find the cheapest</button></div></form><div id="wlOut"></div>`:''}
+<div class="bar" style="margin-top:10px"><button class="pri" type="submit" id="wlGo">Find the cheapest</button><button type="button" id="wlShare">Share my wishlist</button></div></form><div id="wlOut"></div>`:''}
 ${ws.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th class="num">Trend</th><th class="num">Lowest offer</th><th class="num">Alert under €</th><th></th></tr></thead><tbody>${ws.map(w=>{const lo=low[w.game+'|'+w.card_key];return `<tr data-wg="${esc(w.game)}" data-wk="${esc(w.card_key)}"><td>${cardCell(w)}${w.version?`<div><span class="tag v">${esc(w.version)}</span></div>`:''}</td><td class="num">${(r=>r!=null?eur(r):'<span class="st">—</span>')(refOf({g:w.game,k:w.card_key}))}</td><td class="num">${lo!=null?`<b>${eur(lo)}</b>${w.max_price&&lo<=w.max_price?'<br><span class="up">Within your price</span>':''}`:'<span class="st">No offers yet</span>'}</td><td class="num"><input class="ed" type="number" step="0.01" min="0" value="${w.max_price??''}" placeholder="—" data-wf="max_price" aria-label="Alert under this price"></td><td><button class="sm" data-wrm="1">Remove</button></td></tr>`}).join('')}</tbody></table></div>`
         :`<div class="empty"><h3>Your wishlist is empty</h3></div>`}
 <h3 class="sec" style="margin-top:32px">Shops you follow</h3>${fl.length?`<ul class="flw">${fl.map(f=>`<li><span><a href="#seller/${esc(f.seller?.username||'')}" translate="no">${esc(f.seller?.username||'—')}</a>${awayNow(f.seller)?' <span class="tag">On holiday</span>':''}</span><button class="sm" data-unf="${esc(f.seller_id)}">Unfollow</button></li>`).join('')}</ul>`:'<p class="st">Follow a shop from its page to hear when it lists new cards.</p>'}`);
       if(tok!==acTok||!$('#wlF'))return;
       const wlRead=()=>{WL={g:$('#wlG')?$('#wlG').value:WL.g,p:$('#wlP').value,n:+$('#wlN').value,c:+$('#wlC').value,max:$('#wlMax').checked}};
       $('#wlF').onsubmit=e=>{e.preventDefault();wlRead();runWish()};
+      $('#wlShare').onclick=()=>{wlRead();shareList(WL.g,[...new Set([...WISH.values()].filter(w=>w.game===WL.g).map(w=>w.card_name))].map(n=>WL.n+' '+n).join('\n'),'Wishlist')};
       $('#wlF').onchange=e=>{wlRead();if(!(DK&&DK.wish))return;if(e.target.id==='wlC'){DK.minC=WL.c;renderDeck()}else runWish()};
     }else if(tab==='payouts'){
       const st=await BH.payoutStatus();if(PROFILE)PROFILE.payouts_enabled=st.payouts_enabled;
@@ -2279,31 +2310,46 @@ let admW=0,admRT;addEventListener('resize',()=>{clearTimeout(admRT);admRT=setTim
 const admMoney=n=>fmt(+n||0,'EUR'),admNum=n=>(+n||0).toLocaleString(LOC);
 const admDay=(k,long)=>new Date(k+'T12:00:00').toLocaleDateString(LOC,long?{weekday:'short',day:'numeric',month:'short',year:'numeric'}:{day:'numeric',month:'short'});
 function admNice(m){if(m<=0)return 1;const p=10**Math.floor(Math.log10(m)),f=m/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
-function admChart(id,title,rows,key,money,W){
+const admMon=(k,long)=>new Date(k+'T12:00:00').toLocaleDateString(LOC,long?{month:'long',year:'numeric'}:{month:'short'});
+function admChart(id,title,rows,key,money,W,mon){const lb=mon?admMon:admDay;
   const vals=rows.map(r=>+r[key]||0),tot=vals.reduce((a,b)=>a+b,0),top=money?admNice(Math.max(...vals,0)):Math.max(2,Math.ceil(admNice(Math.max(...vals,0))/2)*2),H=150,L=money?44:30,B=18,n=rows.length,step=(W-L)/n,bw=Math.max(1,step-2),f=money?admMoney:admNum;
   const y=v=>H-B-(H-B-8)*v/top,ticks=[0,top/2,top];
   const bar=(v,i)=>{if(!v)return '';const x=L+i*step+1,h=Math.max(2,H-B-y(v)),r=Math.min(4,bw/2,h);
     return `<path class="bar" d="M${x},${H-B}V${H-B-h+r}q0,${-r} ${r},${-r}H${x+bw-r}q${r},0 ${r},${r}V${H-B}Z"/>`};
   const lab=[0,Math.floor((n-1)/2),n-1].filter((v,i,a)=>a.indexOf(v)===i);
   return `<div class="chart" id="${id}"><h3>${title}</h3><p class="big">${f(tot)}</p><div class="plot">
-<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} per day, ${f(tot)} in total">
+<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} ${mon?'per month':'per day'}, ${f(tot)} in total">
 ${ticks.map(t=>`<line class="gl" x1="${L}" x2="${W}" y1="${y(t)}" y2="${y(t)}"/><text class="ax" x="${L-6}" y="${y(t)+4}" text-anchor="end">${money?'€'+admNum(t):admNum(t)}</text>`).join('')}
 ${vals.map((v,i)=>`<g data-i="${i}"><rect class="hit" x="${L+i*step}" y="0" width="${step}" height="${H-B}"/>${bar(v,i)}</g>`).join('')}
-${lab.map(i=>`<text class="ax" x="${L+i*step+step/2}" y="${H-3}" text-anchor="${n>1&&i===0?'start':n>1&&i===n-1?'end':'middle'}">${admDay(rows[i].day)}</text>`).join('')}
+${lab.map(i=>`<text class="ax" x="${L+i*step+step/2}" y="${H-3}" text-anchor="${n>1&&i===0?'start':n>1&&i===n-1?'end':'middle'}">${lb(rows[i].day)}</text>`).join('')}
 </svg><div class="tip hide"></div></div>
-<details><summary>Show as table</summary><div class="scroll" style="max-height:260px;overflow-y:auto"><table><thead><tr><th>Day</th><th class="num">${title}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${admDay(r.day,1)}</td><td class="num">${f(r[key])}</td></tr>`).join('')}</tbody></table></div></details></div>`}
-function admHover(el,rows,key,money){const svg=el.querySelector('svg'),tip=el.querySelector('.tip'),f=money?admMoney:admNum,off=()=>{tip.classList.add('hide');el.querySelectorAll('.bar.hv').forEach(b=>b.classList.remove('hv'))};
+<details><summary>Show as table</summary><div class="scroll" style="max-height:260px;overflow-y:auto"><table><thead><tr><th>${mon?'Month':'Day'}</th><th class="num">${title}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${lb(r.day,1)}</td><td class="num">${f(r[key])}</td></tr>`).join('')}</tbody></table></div></details></div>`}
+function admHover(el,rows,key,money,mon){const lb=mon?admMon:admDay;const svg=el.querySelector('svg'),tip=el.querySelector('.tip'),f=money?admMoney:admNum,off=()=>{tip.classList.add('hide');el.querySelectorAll('.bar.hv').forEach(b=>b.classList.remove('hv'))};
   svg.addEventListener('mousemove',e=>{const g=e.target.closest('g[data-i]');off();if(!g)return;
     const i=+g.dataset.i,b=g.querySelector('.bar');if(b)b.classList.add('hv');const r=svg.getBoundingClientRect(),hr=g.querySelector('.hit').getBoundingClientRect();
-    tip.innerHTML=`<b>${f(rows[i][key])}</b>${admDay(rows[i].day,1)}`;tip.style.left=Math.min(Math.max(hr.left-r.left+hr.width/2,70),r.width-70)+'px';tip.style.top=(b?b.getBoundingClientRect().top-r.top-6:r.height-24)+'px';tip.classList.remove('hide')});
+    tip.innerHTML=`<b>${f(rows[i][key])}</b>${lb(rows[i].day,1)}`;tip.style.left=Math.min(Math.max(hr.left-r.left+hr.width/2,70),r.width-70)+'px';tip.style.top=(b?b.getBoundingClientRect().top-r.top-6:r.height-24)+'px';tip.classList.remove('hide')});
   svg.addEventListener('mouseleave',off)}
 const admTable=(head,rows)=>rows.length?`<div class="scroll"><table class="stack"><thead><tr>${head.map(h=>`<th${h[1]?' class="num"':''}>${h[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,j)=>`<td${head[j][1]?' class="num"':''} data-l="${head[j][0]}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="note">Nothing yet.</p>';
-async function renderAdmin(){const box=$('#admBody'),t=++admTok;
+let SUPST='open';
+const TOPIC=Object.fromEntries([['not_arrived','Not arrived'],['wrong_card','Wrong card'],['condition','Condition'],['payment','Payment'],['other','Other']]);
+async function paintSupport(){const el=$('#admSup');if(!el)return;
+  let rs;try{rs=await BH.adminSupport(SUPST==='all'?null:'open')}catch(e){el.innerHTML='';return}
+  el.innerHTML=`<h2>Support requests</h2><div class="chips" role="group" aria-label="Show"><button type="button" data-supst="open" aria-pressed="${SUPST==='open'}">Open</button><button type="button" data-supst="all" aria-pressed="${SUPST==='all'}">All</button></div>`+
+  (rs.length?`<div class="scroll"><table class="stack"><thead><tr><th>Received</th><th>From</th><th>About</th><th>Message</th><th></th></tr></thead><tbody>${rs.map(r=>{
+    const subj=encodeURIComponent('Binderhub'+(r.order_id?' · Order #'+r.order_id:'')),bodyq=encodeURIComponent('\n\n> '+String(r.body).split('\n').join('\n> '));
+    return `<tr><td data-l="Received">${when(r.created_at)}${r.status==='closed'?' <span class="tag">Closed</span>':''}</td><td data-l="From"><b translate="no">${esc(r.username||'—')}</b>${r.order_role?` <span class="st">${r.order_role==='buyer'?'Buyer':'Seller'}</span>`:''}<div class="st" translate="no">${esc(r.email||'')}</div></td>
+<td data-l="About"><b>${TOPIC[r.topic]||esc(r.topic)}</b>${r.order_id?`<div class="st"><span>Order #</span>${r.order_id}${r.card_name?' · '+esc(r.card_name):''}${r.order_total!=null?' · '+eur(r.order_total):''}</div>${r.other_username?`<div class="st">${r.order_role==='buyer'?'Seller':'Buyer'}: <span translate="no">${esc(r.other_username)}</span></div>`:''}`:''}</td>
+<td data-l="Message"><p class="supq">${esc(r.body)}</p></td>
+<td><div class="bar" style="margin:0">${r.email?`<a class="btn sm" href="mailto:${esc(r.email)}?subject=${subj}&body=${bodyq}">Reply by email</a>`:''}<button class="sm" data-supset="${r.id}" data-to="${r.status==='open'?'closed':'open'}">${r.status==='open'?'Close':'Reopen'}</button></div></td></tr>`}).join('')}</tbody></table></div>`
+  :`<p class="note">${SUPST==='open'?'No open requests.':'No requests yet.'}</p>`)}
+document.addEventListener('click',async e=>{const f=e.target.closest('[data-supst]');if(f){SUPST=f.dataset.supst;paintSupport();return}
+  const b=e.target.closest('[data-supset]');if(!b)return;b.disabled=true;try{await BH.adminSetSupport(b.dataset.supset,b.dataset.to);toast(b.dataset.to==='closed'?'Request closed':'Request reopened',false)}catch(err){toast(err.message,false)}paintSupport()});
+async function renderAdmin(){const box=$('#admBody'),t=++admTok;$('#admSup').innerHTML='';
   if(!ME){box.innerHTML='<p>Sign in with the owner account to see the dashboard.</p><p><button id="admIn">Sign in</button></p>';$('#admIn').onclick=()=>openAuth('signin');return}
   if(ADMIN&&ADMIN.u===ME.id&&ADMIN.ok===false){box.innerHTML='<p>Only the site owner can see this page.</p>';return}
   box.innerHTML='<p class="note">Loading…</p>';
   let s;try{s=await BH.adminStats(admDays)}catch(e){if(t===admTok)box.innerHTML=`<p>${esc(e.message)}</p>`;return}
-  if(t!==admTok)return;const T=s.totals,gn=g=>(GAMES.find(x=>x[0]===g)||[0,g])[1];
+  if(t!==admTok)return;paintSupport();const T=s.totals,gn=g=>(GAMES.find(x=>x[0]===g)||[0,g])[1];
   $('#admNote').textContent=(BH.mode==='demo'?'Demo mode: these numbers come from the listings and orders saved in this browser. ':'')+`Since ${admDay(s.since,1)}. Only you can see this page.`;
   const pl=(n,w)=>`${admNum(n)} ${w}${+n===1?'':'s'}`,cw=admW=box.clientWidth,W=Math.round(cw>=872?(cw-32)/2:cw);
   const k=(l,v,sub)=>`<div><small>${l}</small><strong>${v}</strong>${sub?`<small>${sub}</small>`:''}</div>`;
@@ -2316,18 +2362,71 @@ async function renderAdmin(){const box=$('#admBody'),t=++admTok;
 <div><h2>Most sold cards</h2>${admTable([['Card'],['Copies',1],['Value',1]],s.top_cards.map(x=>[`${esc(x.card_name)} <span class="st">${esc(gn(x.game))} ${esc(x.set_code||'')}</span>`,admNum(x.cards),admMoney(x.revenue)]))}</div></div>`;
   [['acRev','revenue',1],['acSales','sales'],['acUsers','signups'],['acList','listings']].forEach(([id,key,m])=>admHover($('#'+id),s.daily,key,m))}
 
+/* ---------- sales stats for sellers: the last 12 months, from their own orders ---------- */
+let stTok=0,stW=0;
+async function renderStats(){const box=$('#stBody'),t=++stTok;
+  if(!ME){box.innerHTML='<div class="empty"><h3>Sign in to see your sales</h3><button class="pri" data-auth="signin">Sign in</button></div>';return}
+  box.innerHTML='<p class="note">Loading…</p>';
+  let hist,mine;try{[hist,mine]=await Promise.all([BH.salesHistory(),BH.myListings()])}catch(e){if(t===stTok)box.innerHTML=`<p class="dn">${esc(e.message)}</p>`;return}
+  if(t!==stTok)return;
+  const ok=hist.filter(o=>!['cancelled','awaiting_payment'].includes(o.status)),now=new Date(),months=[];
+  for(let k=11;k>=0;k--){const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-k,1));months.push({day:d.toISOString().slice(0,10),revenue:0,cards:0})}
+  const mi=new Map(months.map((m,i)=>[m.day.slice(0,7),i]));
+  for(const o of ok){const i=mi.get(o.created_at.slice(0,7));if(i!=null){months[i].revenue+=+o.total;months[i].cards+=o.quantity}}
+  const value=ok.reduce((a,o)=>a+(+o.total),0),cards=ok.reduce((a,o)=>a+o.quantity,0),buyers=new Map();
+  for(const o of ok){const b=buyers.get(o.buyer_id)||new Set();b.add(o.created_at.slice(0,10));buyers.set(o.buyer_id,b)}
+  const back=[...buyers.values()].filter(x=>x.size>1).length;
+  const top=new Map();for(const o of ok){const k=o.game+'|'+o.card_key,x=top.get(k)||{o,cards:0,value:0};x.cards+=o.quantity;x.value+=+o.total;top.set(k,x)}
+  const best=[...top.values()].sort((a,b)=>b.cards-a.cards||b.value-a.value).slice(0,10);
+  const ctry=new Map();for(const o of ok){const c=(o.buyer&&o.buyer.country)||'—';ctry.set(c,(ctry.get(c)||0)+1)}
+  const day=864e5,sold60=new Set(ok.filter(o=>Date.now()-Date.parse(o.created_at)<60*day).map(o=>o.game+'|'+o.card_key));
+  const slow=mine.filter(l=>l.status==='active'&&l.quantity>0&&Date.now()-Date.parse(l.created_at)>60*day&&!sold60.has(l.game+'|'+l.card_key)).sort((a,b)=>a.created_at.localeCompare(b.created_at)).slice(0,20);
+  await Promise.all([...new Set(slow.map(l=>l.game))].map(g=>loadGame(g).catch(()=>0)));if(t!==stTok)return;
+  const cw=stW=box.clientWidth||$('main').clientWidth||600,W=Math.round(cw>=872?(cw-32)/2:cw),k=(l,v,sub)=>`<div><small>${l}</small><strong>${v}</strong>${sub?`<small>${sub}</small>`:''}</div>`;
+  box.innerHTML=`<div class="kpis">${k('Sales value',admMoney(value))}${k('Cards sold',admNum(cards))}${k('Average card price',cards?admMoney(value/cards):'—')}${k('Buyers',admNum(buyers.size),back?`${admNum(back)} came back`:'')}</div>
+<div class="charts">${admChart('stRev','Sales value',months,'revenue',1,W,1)}${admChart('stCards','Cards sold',months,'cards',0,W,1)}</div>
+<div class="two"><div><h2>Best sellers</h2>${admTable([['Card'],['Copies',1],['Value',1]],best.map(x=>[cardCell(x.o),admNum(x.cards),admMoney(x.value)]))}</div>
+<div><h2>Buyers by country</h2>${admTable([['Country'],['Sales',1]],[...ctry].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([c,n])=>[esc(c),admNum(n)]))}</div></div>
+<h2>Not selling</h2><p class="note">Listed more than 60 days ago, with no sale of that card in the last 60 days. A lower price, or photos, can help.</p>
+${admTable([['Card'],['Listed',1],['Your price',1],['Trend',1]],slow.map(l=>{const r=refOf({g:l.game,k:l.card_key});return [cardCell(l),`${Math.floor((Date.now()-Date.parse(l.created_at))/day)} days ago`,eur(l.price)+(r!=null&&l.price>r*1.05?'<br><span class="dn">Above trend</span>':''),r!=null?eur(r):'—']}))}
+${slow.length?'<div class="bar"><a class="btn" href="#account/listings">Edit prices</a></div>':''}`;
+  [['stRev','revenue',1],['stCards','cards',0]].forEach(([id,key,m])=>admHover($('#'+id),months,key,m,1))}
+addEventListener('resize',()=>{const w=$('#stBody').clientWidth;if(curView()==='stats'&&stW&&w&&Math.abs(w-stW)>40)renderStats()});
+
+/* ---------- share a list as a link: #list/<game>/<packed text> ---------- */
+const b64u=u8=>btoa(String.fromCharCode(...u8)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function packList(txt){const raw=new TextEncoder().encode(txt);
+  if(window.CompressionStream){try{const z=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());return 'z'+b64u(z)}catch(e){}}
+  return 't'+b64u(raw)}
+async function unpackList(c){const d=ub64(c.slice(1));
+  if(c[0]==='z')return new TextDecoder().decode(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  return new TextDecoder().decode(d)}
+async function shareLink(url,title){
+  if(navigator.share){try{await navigator.share({title,url});return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(url);toast('Link copied',false)}catch(e){prompt('Link',url)}}
+async function shareList(g,txt,title){const lines=txt.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(!lines.length){toast('Paste a decklist first: one card per line, with how many you need.',false);return}
+  const c=await packList(lines.join('\n'));if(c.length>7000){toast('This list is too long to share as a link',false);return}
+  shareLink(location.origin+location.pathname+'#list/'+g+'/'+c,title)}
+async function openShared(g,c){
+  try{const txt=await unpackList(c);if(!GAMES.some(x=>x[0]===g))throw 0;fillDeckGames();$('#dkG').value=g;$('#dkT').value=txt;
+    toast('A shared list: here is the cheapest way to buy it',false);$('#dkF').requestSubmit()}
+  catch(e){toast('This list link is broken or incomplete',false)}}
+
 /* ---------- routing ---------- */
-const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees','admin','sell','info','seller'];
+const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees','admin','sell','info','seller','stats'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
-function route(){const mm=location.hash.match(/^#msg\/(\d+)$/);if(mm){history.replaceState(null,'',location.pathname+location.search+'#account/purchases');PENDMSG=+mm[1]}
+function route(){const lm=location.hash.match(/^#list\/([a-z]+)\/([zt][A-Za-z0-9_-]+)$/);if(lm){history.replaceState(null,'',location.pathname+location.search+'#cart/deck');openShared(lm[1],lm[2])}
+  const mm=location.hash.match(/^#msg\/(\d+)$/);if(mm){history.replaceState(null,'',location.pathname+location.search+'#account/purchases');PENDMSG=+mm[1]}
   const cm=location.hash.match(/^#card\/([a-z]+)\/(.+)$/);if(cm){history.replaceState(null,'',location.pathname+location.search+'#cards');let k=cm[2];try{k=decodeURIComponent(k)}catch(e){}openByKey(cm[1]+'|'+k)}
   const v=curView(),sub=location.hash.slice(1).split('/')[1];
-  if(v==='cards'){const c=['popular','rising','new','upcoming','deals','listed'].includes(sub)?sub:sub==='all'?'':'popular';CATG=c;renderCat()}const TOOLV=['import','pricing','api','fees','admin'];$('#acct').classList.toggle('on',v==='account'||TOOLV.includes(v));
+  if(v==='cards'){const c=['popular','rising','new','upcoming','deals','listed'].includes(sub)?sub:sub==='all'?'':'popular';CATG=c;renderCat()}const TOOLV=['import','pricing','api','fees','admin','stats'];$('#acct').classList.toggle('on',v==='account'||TOOLV.includes(v));
   if(v==='cart'){const deck=sub==='deck';$$('#cartTabs a').forEach(a=>a.classList.toggle('on',a.hash===(deck?'#cart/deck':'#cart')));$('#cartBody').classList.toggle('hide',deck);$('#deckBody').classList.toggle('hide',!deck);if(deck)fillDeckGames();else renderCart()}
   $('#cartL').classList.toggle('on',v==='cart');$('#hero').classList.toggle('hide',!heroOn()||CATG!=='popular');
   if(v==='account'){acTab=['purchases','listings','wishlist','offers','shipping','settings','tools',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}
   if(v==='orders'&&ME)Promise.all([BH.sales(),loadUnread()]).then(([x])=>{SALES=x;renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',(innerWidth<=480&&['stock','orders'].includes(v)));$('#more2').open=false;paintCartN();
   if(v==='admin')renderAdmin();
+  if(v==='stats')renderStats();
   if(PENDMSG&&ME){const id=PENDMSG;PENDMSG=0;openMsg(id,true)}
   if(BULK&&(v!=='cards'||CATG))endBulk();
   if(v==='sell')renderSell();
@@ -2341,6 +2440,7 @@ addEventListener('hashchange',route);
 addEventListener('storage',e=>{if(e.key==='bh-cart'){try{CART=JSON.parse(e.newValue)||[]}catch(x){CART=[]}paintCartN();if(curView()==='cart')renderCart()}});
 document.addEventListener('keydown',e=>{
   if(PV&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){stepViewer(e.key==='ArrowLeft'?-1:1);return}
+  if(e.key==='Escape'&&!$('#supDlg').classList.contains('hide')){closeSup();return}
   if(e.key==='Escape'&&!$('#bidDlg').classList.contains('hide')){closeBid();return}
   if(e.key==='Escape'&&MSG){closeMsg();return}
   if(e.key==='Escape'&&$('#more2').open){$('#more2').open=false;$('#more2 summary').focus();return}

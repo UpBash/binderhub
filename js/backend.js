@@ -24,6 +24,12 @@
   const cleanShipping = v => v == null ? null : window.BHShip.clean(v);
   const PROFILE_FIELDS = ['username', 'country', 'bio', 'country_code', 'shipping', 'away', 'away_until'];
   const PUBLIC_PROFILE_OLD = 'id,username,country,bio,created_at', PUBLIC_PROFILE = PUBLIC_PROFILE_OLD + ',away,away_until';
+  const TOPICS = ['not_arrived', 'wrong_card', 'condition', 'payment', 'other'];
+  const checkSupport = (topic, body) => {
+    if (!TOPICS.includes(topic)) fail('Choose what it is about');
+    body = (body || '').trim(); if (!body) fail('Write what happened first'); if (body.length > 2000) fail('Keep it under 2,000 characters'); return body;
+  };
+  const yearAgo = () => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 11); d.setUTCHours(0, 0, 0, 0); return d.toISOString() };
   const checkAway = p => {
     if (p.away !== undefined && typeof p.away !== 'boolean') fail('Holiday mode is on or off');
     if (p.away_until != null && !(/^\d{4}-\d{2}-\d{2}$/.test(p.away_until) && !isNaN(Date.parse(p.away_until)))) fail('Choose a date to come back, or none');
@@ -128,6 +134,19 @@
       /* owner dashboard: only accounts in the admins table (the database refuses everyone else) */
       async isAdmin() { if (!uid()) return false; try { return !!(await q(sb.rpc('is_admin'))) } catch (e) { return false } },
       async adminStats(days) { return q(sb.rpc('admin_stats', { p_days: days })) },
+      async adminSupport(status) { return q(sb.rpc('admin_support', { p_status: status || null })) },
+      async adminSetSupport(id, status) { await q(sb.rpc('admin_set_support', { p_id: +id, p_status: status })) },
+      async contactSupport(orderId, topic, body) { uid(); body = checkSupport(topic, body); return q(sb.rpc('contact_support', { p_order: orderId ? +orderId : null, p_topic: topic, p_body: body })) },
+      // the seller's order lines of the last 12 months (this month included), for Sales stats
+      async salesHistory() {
+        const me_ = uid(), out = [];
+        for (let from = 0; from < 20000; from += 1000) {
+          const rows = await q(sb.from('orders').select('id,game,card_key,card_name,set_code,number,condition,quantity,unit_price,total,status,created_at,buyer_id,buyer:profiles!orders_buyer_id_fkey(country)')
+            .eq('seller_id', me_).gte('created_at', yearAgo()).order('id').range(from, from + 999));
+          out.push(...rows.map(r => ({ ...r, unit_price: +r.unit_price, total: +r.total }))); if (rows.length < 1000) break;
+        }
+        return out;
+      },
       /* cheapest offer and number of offers for up to 300 printings: {card_key: {min, offers, copies}} */
       async offerSummary(game, keys) {
         const rows = await q(sb.rpc('offer_summary', { p_game: game, p_keys: keys.slice(0, 300) }));
@@ -398,6 +417,26 @@
       },
       /* owner dashboard, the same numbers as admin_stats in schema.sql. In demo mode the data is the visitor's own, so any signed-in visitor may see it */
       async isAdmin() { return !!uid() },
+      async contactSupport(orderId, topic, body) {
+        await wait(); fresh(); const me_ = uid(); body = checkSupport(topic, body);
+        if (orderId && !db.orders.some(o => o.id === +orderId && (o.buyer_id === me_ || o.seller_id === me_))) fail('Order not found');
+        db.support = db.support || []; const day = new Date(Date.now() - 864e5).toISOString();
+        if (db.support.filter(r => r.user_id === me_ && r.created_at > day).length >= 10) fail('You have sent 10 requests today. We will answer those first');
+        const r = { id: db.seq++, user_id: me_, order_id: orderId ? +orderId : null, topic, body, status: 'open', created_at: now(), closed_at: null };
+        db.support.push(r); save(); return r;
+      },
+      async adminSupport(status) {
+        fresh(); uid();
+        return (db.support || []).filter(r => !status || r.status === status).sort((a, b) => b.id - a.id).map(r => {
+          const u = db.users.find(x => x.id === r.user_id) || {}, o = r.order_id ? db.orders.find(x => x.id === r.order_id) : null, other = o ? (o.buyer_id === r.user_id ? o.seller_id : o.buyer_id) : null;
+          return { ...r, username: u.username, email: u.email, order_role: o ? (o.buyer_id === r.user_id ? 'buyer' : 'seller') : null, card_name: o && o.card_name, order_total: o && o.total, order_status: o && o.status, other_username: other ? (prof(other) || {}).username : null };
+        });
+      },
+      async adminSetSupport(id, status) { fresh(); const r = (db.support || []).find(x => x.id === +id) || fail('Request not found'); r.status = status; r.closed_at = status === 'closed' ? now() : null; save() },
+      async salesHistory() {
+        fresh(); const me_ = uid(), since = yearAgo();
+        return db.orders.filter(o => o.seller_id === me_ && o.created_at >= since).sort((a, b) => a.id - b.id).map(o => ({ ...o, buyer: { country: (db.users.find(u => u.id === o.buyer_id) || {}).country || null } }));
+      },
       async adminStats(days) {
         fresh(); if (!uid()) fail('Sign in first');
         const n = Math.min(Math.max(+days || 30, 1), 365), d0 = new Date(); d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() - (n - 1));
