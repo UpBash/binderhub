@@ -136,6 +136,8 @@ create table if not exists public.payment_jobs (
   done_at timestamptz
 );
 create index if not exists payment_jobs_pending on public.payment_jobs (id) where state in ('pending', 'running');
+-- a partial refund names its amount; empty means the whole order
+alter table public.payment_jobs add column if not exists amount numeric(12, 2) check (amount is null or amount > 0);
 
 -- ---------- shipping: where each account is, how sellers ship, and what each order paid for postage ----------
 -- the postal presets themselves are one row loaded by supabase/shipping_data.sql (built from data/shipping.json)
@@ -158,6 +160,16 @@ alter table public.orders add column if not exists shipping numeric(10, 2) not n
 alter table public.orders add column if not exists ship_method text;
 alter table public.orders add column if not exists ship_to text;
 create index if not exists orders_ship_group on public.orders (ship_group);
+-- special copies: first edition, signed by the artist, altered (painted or changed by hand); orders keep them
+alter table public.listings add column if not exists first_ed boolean not null default false;
+alter table public.listings add column if not exists signed boolean not null default false;
+alter table public.listings add column if not exists altered boolean not null default false;
+alter table public.orders add column if not exists first_ed boolean not null default false;
+alter table public.orders add column if not exists signed boolean not null default false;
+alter table public.orders add column if not exists altered boolean not null default false;
+-- the buyer's postal address when the order was made, and money given back to the buyer (problems with an order)
+alter table public.orders add column if not exists ship_address jsonb;
+alter table public.orders add column if not exists refunded numeric(12, 2) not null default 0;
 
 -- ---------- updated_at ----------
 create or replace function public.touch() returns trigger language plpgsql as $$
@@ -412,7 +424,7 @@ begin
   end if;
   select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]') into rows from (
     select id, game, card_key, card_name, set_code, set_name, number, version, condition, language, foil,
-           price, quantity, status, created_at, updated_at
+           first_ed, signed, altered, price, quantity, status, created_at, updated_at
     from public.listings
     where seller_id = p_user and id > coalesce(p_after, 0)
       and (p_game is null or game = p_game)
@@ -438,11 +450,13 @@ begin
   end if;
   with ins as (
     insert into public.listings (seller_id, game, card_key, card_name, set_code, set_name, number, version,
-                                 condition, language, foil, price, quantity)
+                                 condition, language, foil, first_ed, signed, altered, price, quantity)
     select p_user, r.game, r.card_key, r.card_name, r.set_code, r.set_name, r.number, nullif(r.version, ''),
-           coalesce(r.condition, 'NM'), upper(coalesce(r.language, 'EN')), coalesce(r.foil, false), r.price, r.quantity
+           coalesce(r.condition, 'NM'), upper(coalesce(r.language, 'EN')), coalesce(r.foil, false),
+           coalesce(r.first_ed, false), coalesce(r.signed, false), coalesce(r.altered, false), r.price, r.quantity
     from jsonb_to_recordset(p_items) as r(game text, card_key text, card_name text, set_code text, set_name text,
-      number text, version text, condition text, language text, foil boolean, price numeric, quantity int)
+      number text, version text, condition text, language text, foil boolean, first_ed boolean, signed boolean, altered boolean,
+      price numeric, quantity int)
     returning *)
   select jsonb_agg(to_jsonb(ins) - 'seller_id' order by id) into rows from ins;
   return jsonb_build_object('data', rows);
@@ -766,7 +780,9 @@ begin
   up as (
     update public.payment_jobs j set state = 'running', claimed_at = now(), tries = tries + 1 from c where j.id = c.id returning j.*)
   select coalesce(jsonb_agg(jsonb_build_object('id', up.id, 'kind', up.kind, 'order_id', o.id, 'payment_id', o.payment_id,
-           'amount_cents', ((o.total + o.shipping - case when up.kind = 'transfer' then o.fee else 0 end) * 100)::int,
+           'amount_cents', round(case when up.kind = 'refund' then coalesce(up.amount, o.total + o.shipping - o.refunded)
+             -- the seller's share: what is left after refunds, less the fee on the cards still paid for
+             else greatest(o.total + o.shipping - o.refunded - o.fee * greatest(o.total - o.refunded, 0) / nullif(o.total, 0), 0) end * 100)::int,
            'destination', s.stripe_account, 'payment_intent', p.payment_intent, 'charge', p.charge)), '[]')
     into rows
   from up join public.orders o on o.id = up.order_id join public.payments p on p.id = o.payment_id
@@ -782,7 +798,9 @@ begin
     stripe_id = p_stripe_id, error = p_error, done_at = case when p_ok then now() end
   where id = p_job returning * into j;
   if p_ok then
-    update public.orders set payout = case when j.kind = 'transfer' then 'transferred' else 'refunded' end where id = j.order_id;
+    -- a partial refund (a problem settled for part of the price) leaves the rest held for the seller
+    update public.orders set payout = case when j.kind = 'transfer' then 'transferred' when payout = 'refunding' then 'refunded' else payout end
+    where id = j.order_id;
   elsif j.state = 'failed' then
     update public.orders set payout = 'failed' where id = j.order_id;
   end if;
@@ -795,7 +813,10 @@ declare
   o record;
   n int := 0;
 begin
-  for o in select id, buyer_id from public.orders where status = 'shipped' and updated_at < now() - interval '14 days' loop
+  -- not while the buyer has reported a problem with the parcel that is not settled yet
+  for o in select x.id, x.buyer_id from public.orders x where x.status = 'shipped' and x.updated_at < now() - interval '14 days'
+             and not exists (select 1 from public.order_problems p where p.status in ('open', 'declined', 'escalated')
+                               and (p.order_id = x.id or p.ship_group = x.ship_group)) loop
     perform public._order_status(o.buyer_id, o.id, 'received');
     n := n + 1;
   end loop;
@@ -992,6 +1013,7 @@ declare
   d jsonb;
   unit numeric;
   bid public.offers;
+  addr jsonb;
 begin
   if p_user is null then raise exception 'Sign in first' using errcode = 'BH401'; end if;
   if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 100 then
@@ -1000,6 +1022,12 @@ begin
   select country_code into dest from public.profiles where id = p_user;
   if dest is null then
     raise exception 'Choose the country you live in (Account → Profile) so sellers can quote postage' using errcode = 'BH422';
+  end if;
+  -- the buyer's postal address goes on every order, so the seller can send the parcel (see "Postal addresses")
+  select jsonb_strip_nulls(jsonb_build_object('name', a.name, 'line1', a.line1, 'line2', a.line2, 'postcode', a.postcode,
+           'city', a.city, 'country', dest)) into addr from public.addresses a where a.user_id = p_user;
+  if addr is null then
+    raise exception 'Add your postal address (Account → Settings) so sellers can send your cards' using errcode = 'BH422';
   end if;
   select data into d from public.shipping_data where id;
   if d is null then raise exception 'Shipping is not set up yet (run supabase/shipping_data.sql)' using errcode = 'BH409'; end if;
@@ -1037,10 +1065,12 @@ begin
     end if;
     update public.listings set quantity = quantity - q where id = l.id;
     insert into public.orders (buyer_id, seller_id, listing_id, game, card_key, card_name, set_code, set_name, number, version,
-      condition, language, foil, unit_price, quantity, total, status, payment_id, fee, ship_group, ship_to, offer_id)
+      condition, language, foil, unit_price, quantity, total, status, payment_id, fee, ship_group, ship_to, offer_id,
+      ship_address, first_ed, signed, altered)
     values (p_user, l.seller_id, l.id, l.game, l.card_key, l.card_name, l.set_code, l.set_name, l.number, l.version,
       l.condition, l.language, l.foil, unit, q, unit * q, p_status, p_payment,
-      round(unit * q * greatest(coalesce(p_fee_percent, 0), 0) / 100, 2), grp, dest, bid.id)
+      round(unit * q * greatest(coalesce(p_fee_percent, 0), 0) / 100, 2), grp, dest, bid.id,
+      addr, l.first_ed, l.signed, l.altered)
     returning * into o;
     ids := ids || to_jsonb(o.id);
     amount := amount + o.total;
@@ -1629,6 +1659,402 @@ begin
 end $$;
 revoke all on function public.set_tracking(bigint, text, text) from public, anon;
 grant execute on function public.set_tracking(bigint, text, text) to authenticated;
+
+-- =====================================================================
+-- Postal addresses: private to each member. A copy of the buyer's address goes on each order when it is
+-- bought (orders.ship_address, see _reserve), so the seller can send the parcel and print a label.
+-- The same row holds a seller's invoice details (business name, VAT number, how VAT is shown).
+-- =====================================================================
+create table if not exists public.addresses (
+  user_id uuid primary key default auth.uid() references public.profiles (id) on delete cascade,
+  name text not null check (length(btrim(name)) between 2 and 80),
+  line1 text not null check (length(btrim(line1)) between 2 and 100),
+  line2 text check (line2 is null or length(line2) <= 100),
+  postcode text check (postcode is null or length(postcode) <= 12),
+  city text not null check (length(btrim(city)) between 1 and 60),
+  company text check (company is null or length(company) <= 100),
+  vat_id text check (vat_id is null or vat_id ~ '^[A-Z]{2}[A-Z0-9]{2,13}$'),
+  vat_mode text not null default 'none' check (vat_mode in ('none', 'incl', 'margin')),
+  vat_rate numeric(4, 2) check (vat_rate is null or (vat_rate > 0 and vat_rate < 30)),
+  inv_note text check (inv_note is null or length(inv_note) <= 300),
+  updated_at timestamptz not null default now(),
+  check (vat_mode <> 'incl' or vat_rate is not null)
+);
+alter table public.addresses enable row level security;
+drop policy if exists "own address" on public.addresses;
+create policy "own address" on public.addresses for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+revoke all on public.addresses from anon;
+drop trigger if exists addresses_touch on public.addresses;
+create trigger addresses_touch before update on public.addresses for each row execute function public.touch();
+
+-- =====================================================================
+-- Problems with an order: the buyer reports one per parcel (not arrived, wrong card, worse condition, cards missing)
+-- and asks for a refund. The seller has 3 days to agree or say no. If the seller says no or does not answer, the
+-- buyer can ask Binderhub to decide; the site owner (admins) then decides the refund. While a problem is open the
+-- parcel is not counted as received automatically, so card payments stay held.
+-- A refund on card payments goes back through Stripe; one the seller was already paid is done by hand (manual).
+-- Without card payments the seller refunds the buyer directly; the site keeps the record.
+-- =====================================================================
+create table if not exists public.order_problems (
+  id bigint generated always as identity primary key,
+  order_id bigint not null references public.orders (id),
+  ship_group uuid,
+  buyer_id uuid not null references public.profiles (id),
+  seller_id uuid not null references public.profiles (id),
+  reason text not null check (reason in ('not_arrived', 'wrong_card', 'condition', 'missing', 'other')),
+  body text not null check (length(body) between 1 and 2000),
+  photos text[] not null default '{}' check (cardinality(photos) <= 4),
+  want numeric(12, 2) not null check (want > 0),
+  refund numeric(12, 2),
+  status text not null default 'open' check (status in ('open', 'declined', 'escalated', 'refunded', 'closed')),
+  seller_note text check (seller_note is null or length(seller_note) <= 1000),
+  decision_note text check (decision_note is null or length(decision_note) <= 1000),
+  decided_by text check (decided_by in ('seller', 'admin', 'buyer')),
+  manual boolean not null default false,
+  answer_by timestamptz not null default now() + interval '3 days',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  closed_at timestamptz
+);
+create unique index if not exists problems_one_active on public.order_problems (order_id) where status in ('open', 'declined', 'escalated');
+create index if not exists problems_buyer on public.order_problems (buyer_id, created_at desc);
+create index if not exists problems_seller on public.order_problems (seller_id, created_at desc);
+create index if not exists problems_active on public.order_problems (created_at desc) where status in ('open', 'declined', 'escalated');
+alter table public.order_problems enable row level security;
+drop policy if exists "problem parties read problems" on public.order_problems;
+create policy "problem parties read problems" on public.order_problems for select to authenticated
+  using (auth.uid() in (buyer_id, seller_id));
+revoke all on public.order_problems from anon;
+revoke insert, update, delete on public.order_problems from authenticated;
+drop trigger if exists order_problems_touch on public.order_problems;
+create trigger order_problems_touch before update on public.order_problems for each row execute function public.touch();
+
+-- the orders of a parcel that a problem can be about: shipped or received
+create or replace function public._parcel(p_order bigint) returns setof public.orders
+language sql stable security definer set search_path = public as $$
+  select o2.* from public.orders o join public.orders o2
+    on o2.id = o.id or (o.ship_group is not null and o2.ship_group = o.ship_group and o2.buyer_id = o.buyer_id and o2.seller_id = o.seller_id)
+  where o.id = p_order and o2.status in ('shipped', 'received') order by o2.id;
+$$;
+revoke all on function public._parcel(bigint) from public, anon, authenticated;
+
+-- what a problem is about, for the other side's notification: "2× Dark Magician" or "5 cards"
+create or replace function public._problem_note(p public.order_problems, p_to uuid, p_title text)
+returns void language plpgsql security definer set search_path = public as $$
+declare n int; nm text; q int;
+begin
+  select count(*), sum(quantity), min(card_name) into n, q, nm from public._parcel(p.order_id);
+  insert into public.notifications (user_id, kind, ref, title, body, link)
+  values (p_to, 'order', p.order_id, p_title || ': ' || case when n = 1 then q || '× ' || nm else q || ' cards' end,
+          format('Order #%s · Refund €%s', p.order_id, to_char(coalesce(p.refund, p.want), 'FM999999990.00')),
+          case when p_to = p.buyer_id then 'account/purchases' else 'orders' end);
+end $$;
+revoke all on function public._problem_note(public.order_problems, uuid, text) from public, anon, authenticated;
+
+-- give back p_amount of a parcel, order by order. Card payments still held are refunded through Stripe;
+-- returns true when part of it was already paid out to the seller (the owner refunds that by hand)
+create or replace function public._refund_parcel(p_order bigint, p_amount numeric) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare o public.orders; left_ numeric := p_amount; part numeric; manual boolean := false;
+begin
+  for o in select * from public._parcel(p_order) loop
+    exit when left_ <= 0;
+    perform 1 from public.orders where id = o.id for update;
+    part := least(left_, o.total + o.shipping - o.refunded);
+    continue when part <= 0;
+    left_ := left_ - part;
+    if o.payout = 'held' then
+      insert into public.payment_jobs (kind, order_id, amount) values ('refund', o.id, part);
+      if part >= o.total + o.shipping - o.refunded then
+        update public.orders set payout = 'refunding' where id = o.id;
+      end if;
+    elsif o.payout in ('transferring', 'transferred', 'failed') then
+      manual := true;
+    end if;
+    update public.orders set refunded = refunded + part where id = o.id;
+  end loop;
+  return manual;
+end $$;
+revoke all on function public._refund_parcel(bigint, numeric) from public, anon, authenticated;
+
+-- the buyer reports a problem (up to 60 days after the parcel was sent)
+create or replace function public.report_problem(p_order bigint, p_reason text, p_body text, p_want numeric, p_photos text[] default '{}')
+returns public.order_problems language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); o public.orders; root bigint; most numeric; p public.order_problems;
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  select * into o from public.orders where id = p_order and buyer_id = me;
+  if not found then raise exception 'Order not found'; end if;
+  if o.status not in ('shipped', 'received') then raise exception 'You can report a problem once the parcel is on its way'; end if;
+  if coalesce(o.shipped_at, o.created_at) < now() - interval '60 days' then raise exception 'Problems can be reported up to 60 days after the parcel was sent'; end if;
+  if p_reason is null or p_reason not in ('not_arrived', 'wrong_card', 'condition', 'missing', 'other') then raise exception 'Choose what went wrong'; end if;
+  p_body := btrim(coalesce(p_body, ''));
+  if p_body = '' then raise exception 'Write what happened first'; end if;
+  if length(p_body) > 2000 then raise exception 'Keep it under 2,000 characters'; end if;
+  p_photos := coalesce(p_photos, '{}');
+  if cardinality(p_photos) > 4 or not public.photos_ok(me, p_photos) then raise exception 'Up to 4 photos'; end if;
+  select min(id), sum(total + shipping - refunded) into root, most from public._parcel(p_order);
+  if p_want is null or p_want < 0.01 or round(p_want, 2) > most then
+    raise exception 'Ask for a refund between €0.01 and €%', to_char(most, 'FM999999990.00');
+  end if;
+  if exists (select 1 from public.order_problems where order_id = root and status in ('open', 'declined', 'escalated')) then
+    raise exception 'A problem with this parcel is already open';
+  end if;
+  if (select count(*) from public.order_problems where buyer_id = me and created_at > now() - interval '1 day') >= 10 then
+    raise exception 'You have reported 10 problems today. Wait for the answers first';
+  end if;
+  insert into public.order_problems (order_id, ship_group, buyer_id, seller_id, reason, body, photos, want)
+  values (root, o.ship_group, me, o.seller_id, p_reason, p_body, p_photos, round(p_want, 2)) returning * into p;
+  perform public._problem_note(p, p.seller_id, 'Problem reported');
+  return p;
+end $$;
+
+-- the seller agrees to the refund, or says no (with a reason the buyer sees)
+create or replace function public.answer_problem(p_id bigint, p_accept boolean, p_note text default null)
+returns public.order_problems language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); p public.order_problems; m boolean;
+begin
+  select * into p from public.order_problems where id = p_id and seller_id = me for update;
+  if not found then raise exception 'Problem not found'; end if;
+  if p.status not in ('open', 'declined') then raise exception 'This problem is already settled'; end if;
+  p_note := nullif(btrim(coalesce(p_note, '')), '');
+  if length(p_note) > 1000 then raise exception 'Keep it under 1,000 characters'; end if;
+  if p_accept then
+    m := public._refund_parcel(p.order_id, p.want);
+    update public.order_problems set status = 'refunded', refund = want, decided_by = 'seller', seller_note = coalesce(p_note, seller_note),
+      manual = m, closed_at = now() where id = p_id returning * into p;
+    perform public._problem_note(p, p.buyer_id, 'Refund agreed');
+  else
+    if p_note is null then raise exception 'Tell the buyer why'; end if;
+    update public.order_problems set status = 'declined', seller_note = p_note where id = p_id returning * into p;
+    perform public._problem_note(p, p.buyer_id, 'Refund refused');
+  end if;
+  return p;
+end $$;
+
+-- the buyer asks Binderhub to decide: after the seller said no, or 3 days without an answer
+create or replace function public.escalate_problem(p_id bigint)
+returns public.order_problems language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); p public.order_problems; who text;
+begin
+  select * into p from public.order_problems where id = p_id and buyer_id = me for update;
+  if not found then raise exception 'Problem not found'; end if;
+  if not (p.status = 'declined' or (p.status = 'open' and p.answer_by < now())) then
+    raise exception 'The seller has until % to answer', to_char(p.answer_by at time zone 'UTC', 'DD Mon HH24:MI "UTC"');
+  end if;
+  update public.order_problems set status = 'escalated' where id = p_id returning * into p;
+  perform public._problem_note(p, p.seller_id, 'Problem sent to Binderhub');
+  select username into who from public.profiles where id = me;
+  insert into public.notifications (user_id, kind, ref, title, body, link)
+  select a.user_id, 'support', p.id, 'Support: Problem with an order', who || ' · Order #' || p.order_id || ' · Refund €' || to_char(p.want, 'FM999999990.00'), 'admin'
+  from public.admins a;
+  return p;
+end $$;
+
+-- the buyer closes it: sorted out, or reported by mistake
+create or replace function public.close_problem(p_id bigint)
+returns public.order_problems language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); p public.order_problems;
+begin
+  select * into p from public.order_problems where id = p_id and buyer_id = me for update;
+  if not found then raise exception 'Problem not found'; end if;
+  if p.status not in ('open', 'declined', 'escalated') then raise exception 'This problem is already settled'; end if;
+  update public.order_problems set status = 'closed', decided_by = 'buyer', closed_at = now() where id = p_id returning * into p;
+  perform public._problem_note(p, p.seller_id, 'Problem closed');
+  return p;
+end $$;
+
+-- the owner's list: the problem, both sides, the parcel and the conversation about it
+create or replace function public.admin_problems(p_status text default 'escalated') returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare r jsonb;
+begin
+  if not public.is_admin() then raise exception 'Only the site owner can see this'; end if;
+  select coalesce(jsonb_agg(x order by (x ->> 'id')::bigint desc), '[]') into r from (
+    select to_jsonb(p) || jsonb_build_object(
+      'buyer', jsonb_build_object('username', b.username, 'email', bu.email),
+      'seller', jsonb_build_object('username', s.username, 'email', su.email),
+      'lines', (select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'qty', o.quantity, 'card_name', o.card_name, 'set_name', o.set_name,
+                  'condition', o.condition, 'total', o.total, 'shipping', o.shipping, 'refunded', o.refunded, 'payout', o.payout,
+                  'status', o.status, 'tracking_number', o.tracking_number, 'tracking_carrier', o.tracking_carrier) order by o.id), '[]')
+                from public._parcel(p.order_id) o),
+      'messages', (select coalesce(jsonb_agg(jsonb_build_object('from', case when m.sender_id = p.buyer_id then 'buyer' else 'seller' end,
+                  'body', m.body, 'created_at', m.created_at) order by m.id), '[]')
+                from (select * from public.messages where order_id = p.order_id order by id desc limit 50) m)) as x
+    from public.order_problems p
+    join public.profiles b on b.id = p.buyer_id join auth.users bu on bu.id = p.buyer_id
+    join public.profiles s on s.id = p.seller_id join auth.users su on su.id = p.seller_id
+    where case coalesce(p_status, 'all') when 'all' then true when 'active' then p.status in ('open', 'declined', 'escalated') else p.status = p_status end
+    order by p.id desc limit 200) t;
+  return r;
+end $$;
+
+-- the owner decides: a refund of p_refund (0 = the seller keeps the money)
+create or replace function public.admin_decide_problem(p_id bigint, p_refund numeric, p_note text default null)
+returns public.order_problems language plpgsql security definer set search_path = public as $$
+declare p public.order_problems; most numeric; m boolean := false;
+begin
+  if not public.is_admin() then raise exception 'Only the site owner can do this'; end if;
+  select * into p from public.order_problems where id = p_id for update;
+  if not found then raise exception 'Problem not found'; end if;
+  if p.status not in ('open', 'declined', 'escalated') then raise exception 'This problem is already settled'; end if;
+  select sum(total + shipping - refunded) into most from public._parcel(p.order_id);
+  p_refund := round(coalesce(p_refund, 0), 2);
+  if p_refund < 0 or p_refund > coalesce(most, 0) then raise exception 'The refund can be €0 to €%', to_char(coalesce(most, 0), 'FM999999990.00'); end if;
+  p_note := nullif(btrim(coalesce(p_note, '')), '');
+  if length(p_note) > 1000 then raise exception 'Keep it under 1,000 characters'; end if;
+  if p_refund > 0 then m := public._refund_parcel(p.order_id, p_refund); end if;
+  update public.order_problems set status = case when p_refund > 0 then 'refunded' else 'closed' end, refund = p_refund,
+    decided_by = 'admin', decision_note = p_note, manual = m, closed_at = now() where id = p_id returning * into p;
+  perform public._problem_note(p, p.buyer_id, 'Decision');
+  perform public._problem_note(p, p.seller_id, 'Decision');
+  return p;
+end $$;
+revoke all on function public.report_problem(bigint, text, text, numeric, text[]) from public, anon;
+revoke all on function public.answer_problem(bigint, boolean, text) from public, anon;
+revoke all on function public.escalate_problem(bigint) from public, anon;
+revoke all on function public.close_problem(bigint) from public, anon;
+revoke all on function public.admin_problems(text) from public, anon;
+revoke all on function public.admin_decide_problem(bigint, numeric, text) from public, anon;
+grant execute on function public.report_problem(bigint, text, text, numeric, text[]) to authenticated;
+grant execute on function public.answer_problem(bigint, boolean, text) to authenticated;
+grant execute on function public.escalate_problem(bigint) to authenticated;
+grant execute on function public.close_problem(bigint) to authenticated;
+grant execute on function public.admin_problems(text) to authenticated;
+grant execute on function public.admin_decide_problem(bigint, numeric, text) to authenticated;
+
+-- =====================================================================
+-- Invoices: one per parcel, once it has been sent. The seller's details (Account → Settings → Invoice details)
+-- and the buyer's address are copied in when it is first opened, with the seller's next number, and never change.
+-- A seller without invoice details gets a receipt instead (same layout, no VAT lines).
+-- =====================================================================
+create table if not exists public.invoices (
+  id bigint generated always as identity primary key,
+  order_id bigint not null unique references public.orders (id),
+  seller_id uuid not null references public.profiles (id),
+  buyer_id uuid not null references public.profiles (id),
+  seq int not null,
+  number text not null,
+  issued_at timestamptz not null default now(),
+  data jsonb not null,
+  unique (seller_id, seq)
+);
+alter table public.invoices enable row level security;
+drop policy if exists "invoice parties read invoices" on public.invoices;
+create policy "invoice parties read invoices" on public.invoices for select to authenticated
+  using (auth.uid() in (buyer_id, seller_id));
+revoke all on public.invoices from anon;
+revoke insert, update, delete on public.invoices from authenticated;
+
+create or replace function public.issue_invoice(p_order bigint)
+returns public.invoices language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); o public.orders; root bigint; inv public.invoices; a public.addresses; sp public.profiles; n int; lines jsonb; tot numeric; ship numeric; refd numeric;
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  select * into o from public.orders where id = p_order and me in (buyer_id, seller_id);
+  if not found then raise exception 'Order not found'; end if;
+  select min(id) into root from public._parcel(p_order);
+  if root is null then raise exception 'An invoice is made once the parcel has been sent'; end if;
+  select * into inv from public.invoices where order_id = root;
+  if found then return inv; end if;
+  -- one number at a time per seller
+  select * into sp from public.profiles where id = o.seller_id for update;
+  select * into inv from public.invoices where order_id = root;
+  if found then return inv; end if;
+  select * into a from public.addresses where user_id = o.seller_id;
+  select coalesce(max(seq), 0) + 1 into n from public.invoices where seller_id = o.seller_id;
+  select jsonb_agg(jsonb_build_object('id', x.id, 'qty', x.quantity, 'name', x.card_name, 'set_name', x.set_name, 'number', x.number,
+           'condition', x.condition, 'language', x.language, 'foil', x.foil, 'first_ed', x.first_ed, 'signed', x.signed, 'altered', x.altered,
+           'unit', x.unit_price, 'total', x.total) order by x.id), sum(x.total), sum(x.shipping), sum(x.refunded)
+    into lines, tot, ship, refd from public._parcel(p_order) x;
+  insert into public.invoices (order_id, seller_id, buyer_id, seq, number, data)
+  values (root, o.seller_id, o.buyer_id, n, to_char(now(), 'YYYY') || '-' || lpad(n::text, 5, '0'), jsonb_strip_nulls(jsonb_build_object(
+    'kind', case when a.user_id is null then 'receipt' else 'invoice' end,
+    'seller', jsonb_build_object('username', sp.username, 'company', a.company, 'name', a.name, 'line1', a.line1, 'line2', a.line2,
+                'postcode', a.postcode, 'city', a.city, 'country', sp.country_code, 'vat_id', a.vat_id),
+    'buyer', coalesce(o.ship_address, '{}') || jsonb_build_object('username', (select username from public.profiles where id = o.buyer_id)),
+    'lines', lines, 'subtotal', tot, 'shipping', ship, 'ship_method', (select ship_method from public.orders where id = root),
+    'total', tot + ship, 'refunded_before', nullif(refd, 0),
+    'vat_mode', coalesce(a.vat_mode, 'none'), 'vat_rate', a.vat_rate, 'note', a.inv_note,
+    'order_date', (select created_at from public.orders where id = root), 'shipped_at', (select shipped_at from public.orders where id = root))))
+  returning * into inv;
+  return inv;
+end $$;
+revoke all on function public.issue_invoice(bigint) from public, anon;
+grant execute on function public.issue_invoice(bigint) to authenticated;
+
+-- =====================================================================
+-- Weekly email: what happened this week for each member, sent once a week by supabase/functions/mail (POST /mail/digest).
+-- Wishlist cards newly for sale (within the alert price, if set), shops followed that listed cards, and for sellers
+-- their orders, parcels to send and offers waiting. Nothing to say: no email.
+-- =====================================================================
+alter table public.notify_prefs add column if not exists email_digest boolean not null default true;
+alter table public.notify_prefs add column if not exists digest_sent_at timestamptz;
+
+create or replace function public._digest(p_user uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare wish jsonb; wn int; shops jsonb; sales jsonb; ship int; offs int;
+begin
+  with hits as (
+    select w.game, w.card_key, w.card_name, min(l.price) as price, count(*) as n, min(l.set_name) as set_name
+    from public.wishlist w join public.listings l on l.game = w.game and l.card_key = w.card_key
+    where w.user_id = p_user and l.seller_id <> p_user and l.status = 'active' and l.quantity > 0
+      and l.created_at > now() - interval '7 days' and (w.max_price is null or l.price <= w.max_price)
+      and not public.seller_away(l.seller_id)
+    group by w.game, w.card_key, w.card_name)
+  select (select coalesce(jsonb_agg(to_jsonb(h) order by h.price desc), '[]') from (select * from hits order by price desc limit 6) h),
+         (select count(*) from hits) into wish, wn;
+  select coalesce(jsonb_agg(jsonb_build_object('username', x.username, 'n', x.n) order by x.n desc), '[]') into shops from (
+    select p.username, count(*) as n from public.follows f join public.listings l on l.seller_id = f.seller_id
+      join public.profiles p on p.id = f.seller_id
+    where f.user_id = p_user and l.status = 'active' and l.created_at > now() - interval '7 days' and not public.seller_away(f.seller_id)
+    group by p.username order by count(*) desc limit 5) x;
+  select case when count(*) > 0 then jsonb_build_object('orders', count(distinct coalesce(ship_group::text, id::text)), 'cards', sum(quantity), 'amount', sum(total)) end
+    into sales from public.orders where seller_id = p_user and created_at > now() - interval '7 days' and status in ('placed', 'shipped', 'received');
+  select count(distinct coalesce(ship_group::text, id::text)) into ship from public.orders where seller_id = p_user and status = 'placed';
+  select count(*) into offs from public.offers where seller_id = p_user and status = 'pending' and expires_at > now();
+  if wn = 0 and jsonb_array_length(shops) = 0 and sales is null and ship = 0 and offs = 0 then return null; end if;
+  return jsonb_strip_nulls(jsonb_build_object('wish', wish, 'wish_total', wn, 'shops', shops, 'sales', sales, 'to_ship', ship, 'offers', offs));
+end $$;
+revoke all on function public._digest(uuid) from public, anon, authenticated;
+
+-- what this week's email would say, for the member's own preview (Account → Settings)
+create or replace function public.digest_preview() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when auth.uid() is null then null else public._digest(auth.uid()) end;
+$$;
+revoke all on function public.digest_preview() from public, anon;
+grant execute on function public.digest_preview() to authenticated;
+
+-- members due this week's email (at most p_limit): marked as sent; the ones with nothing to say are skipped
+create or replace function public.digest_claim(p_limit int default 200)
+returns table (user_id uuid, email text, username text, lang text, data jsonb)
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+declare r record; d jsonb;
+begin
+  for r in select u.id, u.email::text as email, pr.username, coalesce(np.lang, 'en') as lang
+           from auth.users u join public.profiles pr on pr.id = u.id left join public.notify_prefs np on np.user_id = u.id
+           where u.email is not null and u.email <> '' and coalesce(np.email_digest, true)
+             and (np.digest_sent_at is null or np.digest_sent_at < now() - interval '6 days 20 hours')
+           order by np.digest_sent_at nulls first limit greatest(1, least(coalesce(p_limit, 200), 1000)) loop
+    insert into public.notify_prefs (user_id, digest_sent_at) values (r.id, now())
+    on conflict (user_id) do update set digest_sent_at = now();
+    d := public._digest(r.id);
+    if d is not null then
+      user_id := r.id; email := r.email; username := r.username; lang := r.lang; data := d;
+      return next;
+    end if;
+  end loop;
+end $$;
+-- an email that could not be sent: try again on the next run
+create or replace function public.digest_release(p_users uuid[]) returns void
+language sql security definer set search_path = public as $$
+  update public.notify_prefs set digest_sent_at = null where user_id = any(p_users);
+$$;
+revoke all on function public.digest_claim(int) from public, anon, authenticated;
+revoke all on function public.digest_release(uuid[]) from public, anon, authenticated;
 
 -- Generated by tools/build_shipping.py from data/shipping.json. Do not edit by hand.
 -- Run in the Supabase SQL editor after schema.sql, and again whenever the presets change.

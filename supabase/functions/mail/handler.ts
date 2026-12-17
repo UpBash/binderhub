@@ -1,6 +1,7 @@
 // Binderhub emails: sends the bell's notifications (wishlist price alerts, order news) by email.
 //
 // POST /mail/run, called every few minutes by pg_cron with the header x-cron-secret.
+// POST /mail/digest, called every hour or so: the weekly email, once a week per member (see digest_claim).
 // The database decides what to send (mail_claim: one row per member, in the member's language, only the kinds
 // they want); this file writes the email and hands it to Resend. A send that fails is released for the next run.
 
@@ -14,6 +15,28 @@ type Lang = typeof LANGS[number];
 // the same words the site uses (i18n/*.json), so an email reads like the bell
 const T: Record<Lang, Record<string, string>> = {
   en: {
+    cards: '{0} cards', 'Problem reported': 'Problem reported',
+    'Refund agreed': 'Refund agreed',
+    'Refund refused': 'Refund refused',
+    'Problem sent to Binderhub': 'Problem sent to Binderhub',
+    'Problem closed': 'Problem closed',
+    'Decision': 'Decision',
+    'Refund': 'Refund',
+    'problem': 'Problem with an order',
+    'dsub': 'Your week on {A}',
+    'dwish': 'On your wishlist',
+    'dwishn': '{0} cards you want are for sale',
+    'from': 'from {0}',
+    'dshops': 'Shops you follow',
+    'dsales': 'Your sales this week',
+    'dsale': '{0} orders · {1} cards · {2}',
+    'dsale1': '1 order · {1} cards · {2}',
+    'dship': '{0} parcels to send',
+    'dship1': '1 parcel to send',
+    'doffers': '{0} offers wait for your answer',
+    'doffer1': '1 offer waits for your answer',
+    'rising': 'See what is rising this week',
+    'dwhy': 'You get this email once a week. Turn it off in Account → Settings.',
     'Tracking added': 'Tracking added', Tracking: 'Tracking',
     Support: 'Support', not_arrived: 'Not arrived', wrong_card: 'Wrong card', condition: 'Condition', payment: 'Payment', other: 'Other',
     fol1: '{A} listed a new card', foln: '{A} listed {0} new cards',
@@ -24,6 +47,28 @@ const T: Record<Lang, Record<string, string>> = {
     settings: 'Email settings',
   },
   de: {
+    cards: '{0} Karten', 'Problem reported': 'Problem gemeldet',
+    'Refund agreed': 'Erstattung zugestimmt',
+    'Refund refused': 'Erstattung abgelehnt',
+    'Problem sent to Binderhub': 'Problem an Binderhub übergeben',
+    'Problem closed': 'Problem geschlossen',
+    'Decision': 'Entscheidung',
+    'Refund': 'Erstattung',
+    'problem': 'Problem mit einer Bestellung',
+    'dsub': 'Deine Woche auf {A}',
+    'dwish': 'Auf deiner Wunschliste',
+    'dwishn': '{0} gewünschte Karten sind zu verkaufen',
+    'from': 'ab {0}',
+    'dshops': 'Shops, denen du folgst',
+    'dsales': 'Deine Verkäufe diese Woche',
+    'dsale': '{0} Bestellungen · {1} Karten · {2}',
+    'dsale1': '1 Bestellung · {1} Karten · {2}',
+    'dship': '{0} Pakete zu versenden',
+    'dship1': '1 Paket zu versenden',
+    'doffers': '{0} Angebote warten auf deine Antwort',
+    'doffer1': '1 Angebot wartet auf deine Antwort',
+    'rising': 'Sieh dir an, was diese Woche steigt',
+    'dwhy': 'Du bekommst diese E-Mail einmal pro Woche. Abschalten unter Konto → Einstellungen.',
     'Tracking added': 'Sendungsnummer hinzugefügt', Tracking: 'Sendungsnummer',
     Support: 'Support', not_arrived: 'Nicht angekommen', wrong_card: 'Falsche Karte', condition: 'Zustand', payment: 'Zahlung', other: 'Sonstiges',
     fol1: '{A} hat eine neue Karte eingestellt', foln: '{A} hat {0} neue Karten eingestellt',
@@ -34,6 +79,28 @@ const T: Record<Lang, Record<string, string>> = {
     settings: 'E-Mail-Einstellungen',
   },
   fr: {
+    cards: '{0} cartes', 'Problem reported': 'Problème signalé',
+    'Refund agreed': 'Remboursement accepté',
+    'Refund refused': 'Remboursement refusé',
+    'Problem sent to Binderhub': 'Problème transmis à Binderhub',
+    'Problem closed': 'Problème clos',
+    'Decision': 'Décision',
+    'Refund': 'Remboursement',
+    'problem': 'Problème avec une commande',
+    'dsub': 'Votre semaine sur {A}',
+    'dwish': 'Sur votre liste de souhaits',
+    'dwishn': '{0} cartes que vous cherchez sont en vente',
+    'from': 'dès {0}',
+    'dshops': 'Boutiques suivies',
+    'dsales': 'Vos ventes de la semaine',
+    'dsale': '{0} commandes · {1} cartes · {2}',
+    'dsale1': '1 commande · {1} cartes · {2}',
+    'dship': '{0} colis à envoyer',
+    'dship1': '1 colis à envoyer',
+    'doffers': '{0} offres attendent votre réponse',
+    'doffer1': '1 offre attend votre réponse',
+    'rising': 'Voir ce qui monte cette semaine',
+    'dwhy': 'Vous recevez cet e-mail une fois par semaine. Désactivez-le dans Compte → Paramètres.',
     'Tracking added': 'Numéro de suivi ajouté', Tracking: 'Suivi',
     Support: 'Assistance', not_arrived: 'Non reçu', wrong_card: 'Mauvaise carte', condition: 'État', payment: 'Paiement', other: 'Autre',
     fol1: '{A} a mis en vente une nouvelle carte', foln: '{A} a mis en vente {0} nouvelles cartes',
@@ -44,6 +111,28 @@ const T: Record<Lang, Record<string, string>> = {
     settings: 'Paramètres e-mail',
   },
   it: {
+    cards: '{0} carte', 'Problem reported': 'Problema segnalato',
+    'Refund agreed': 'Rimborso accettato',
+    'Refund refused': 'Rimborso rifiutato',
+    'Problem sent to Binderhub': 'Problema inviato a Binderhub',
+    'Problem closed': 'Problema chiuso',
+    'Decision': 'Decisione',
+    'Refund': 'Rimborso',
+    'problem': 'Problema con un ordine',
+    'dsub': 'La tua settimana su {A}',
+    'dwish': 'Nella tua lista desideri',
+    'dwishn': '{0} carte che cerchi sono in vendita',
+    'from': 'da {0}',
+    'dshops': 'Negozi che segui',
+    'dsales': 'Le tue vendite della settimana',
+    'dsale': '{0} ordini · {1} carte · {2}',
+    'dsale1': '1 ordine · {1} carte · {2}',
+    'dship': '{0} pacchi da spedire',
+    'dship1': '1 pacco da spedire',
+    'doffers': '{0} offerte aspettano la tua risposta',
+    'doffer1': '1 offerta aspetta la tua risposta',
+    'rising': 'Guarda cosa sale questa settimana',
+    'dwhy': 'Ricevi questa e-mail una volta a settimana. Disattivala in Account → Impostazioni.',
     'Tracking added': 'Codice di tracciamento aggiunto', Tracking: 'Tracciamento',
     Support: 'Assistenza', not_arrived: 'Non arrivato', wrong_card: 'Carta sbagliata', condition: 'Condizione', payment: 'Pagamento', other: 'Altro',
     fol1: '{A} ha messo in vendita una nuova carta', foln: '{A} ha messo in vendita {0} nuove carte',
@@ -54,6 +143,28 @@ const T: Record<Lang, Record<string, string>> = {
     settings: 'Impostazioni e-mail',
   },
   es: {
+    cards: '{0} cartas', 'Problem reported': 'Problema notificado',
+    'Refund agreed': 'Reembolso aceptado',
+    'Refund refused': 'Reembolso rechazado',
+    'Problem sent to Binderhub': 'Problema enviado a Binderhub',
+    'Problem closed': 'Problema cerrado',
+    'Decision': 'Decisión',
+    'Refund': 'Reembolso',
+    'problem': 'Problema con un pedido',
+    'dsub': 'Tu semana en {A}',
+    'dwish': 'En tu lista de deseos',
+    'dwishn': '{0} cartas que buscas están a la venta',
+    'from': 'desde {0}',
+    'dshops': 'Tiendas que sigues',
+    'dsales': 'Tus ventas de esta semana',
+    'dsale': '{0} pedidos · {1} cartas · {2}',
+    'dsale1': '1 pedido · {1} cartas · {2}',
+    'dship': '{0} paquetes por enviar',
+    'dship1': '1 paquete por enviar',
+    'doffers': '{0} ofertas esperan tu respuesta',
+    'doffer1': '1 oferta espera tu respuesta',
+    'rising': 'Mira lo que sube esta semana',
+    'dwhy': 'Recibes este correo una vez a la semana. Desactívalo en Cuenta → Ajustes.',
     'Tracking added': 'Número de seguimiento añadido', Tracking: 'Seguimiento',
     Support: 'Soporte', not_arrived: 'No ha llegado', wrong_card: 'Carta equivocada', condition: 'Estado', payment: 'Pago', other: 'Otro',
     fol1: '{A} ha puesto a la venta una carta nueva', foln: '{A} ha puesto a la venta {0} cartas nuevas',
@@ -64,6 +175,28 @@ const T: Record<Lang, Record<string, string>> = {
     settings: 'Ajustes de correo',
   },
   el: {
+    cards: '{0} κάρτες', 'Problem reported': 'Αναφέρθηκε πρόβλημα',
+    'Refund agreed': 'Η επιστροφή χρημάτων εγκρίθηκε',
+    'Refund refused': 'Η επιστροφή χρημάτων απορρίφθηκε',
+    'Problem sent to Binderhub': 'Το πρόβλημα στάλθηκε στο Binderhub',
+    'Problem closed': 'Το πρόβλημα έκλεισε',
+    'Decision': 'Απόφαση',
+    'Refund': 'Επιστροφή χρημάτων',
+    'problem': 'Πρόβλημα με παραγγελία',
+    'dsub': 'Η εβδομάδα σου στο {A}',
+    'dwish': 'Στη λίστα επιθυμιών σου',
+    'dwishn': '{0} κάρτες που θέλεις πωλούνται',
+    'from': 'από {0}',
+    'dshops': 'Καταστήματα που ακολουθείς',
+    'dsales': 'Οι πωλήσεις σου αυτή την εβδομάδα',
+    'dsale': '{0} παραγγελίες · {1} κάρτες · {2}',
+    'dsale1': '1 παραγγελία · {1} κάρτες · {2}',
+    'dship': '{0} δέματα για αποστολή',
+    'dship1': '1 δέμα για αποστολή',
+    'doffers': '{0} προσφορές περιμένουν απάντηση',
+    'doffer1': '1 προσφορά περιμένει απάντηση',
+    'rising': 'Δες τι ανεβαίνει αυτή την εβδομάδα',
+    'dwhy': 'Λαμβάνεις αυτό το email μία φορά την εβδομάδα. Απενεργοποίησέ το στο Λογαριασμός → Ρυθμίσεις.',
     'Tracking added': 'Προστέθηκε αριθμός αποστολής', Tracking: 'Αριθμός αποστολής',
     Support: 'Υποστήριξη', not_arrived: 'Δεν έφτασε', wrong_card: 'Λάθος κάρτα', condition: 'Κατάσταση', payment: 'Πληρωμή', other: 'Άλλο',
     fol1: 'Νέα κάρτα από {A}', foln: '{0} νέες κάρτες από {A}',
@@ -86,17 +219,18 @@ export function line(it: Item, lang: Lang, site: string): { title: string; body:
     if (m) title = fill(t.sale, { A: m[1] });
     body = body.replace(/ at (€[\d.,]+)/, ' · $1');
   } else if (it.kind === 'order') {
-    const m = /^(New order|On its way|Delivered|Cancelled|Tracking added): (.*)$/.exec(title);
-    if (m) title = t[m[1]] + ': ' + m[2];
-    body = body.replace(/^Order #(\d+)/, (_, n) => fill(t.Order, { 0: n })).replace(/ · Tracking (\S+)/, (_, n) => ' · ' + t.Tracking + ' ' + n);
+    const m = /^(New order|On its way|Delivered|Cancelled|Tracking added|Problem reported|Refund agreed|Refund refused|Problem sent to Binderhub|Problem closed|Decision): (.*)$/.exec(title);
+    if (m) title = t[m[1]] + ': ' + m[2].replace(/^(\d+) cards$/, (_, n) => fill(t.cards, { 0: n }));
+    body = body.replace(/^Order #(\d+)/, (_, n) => fill(t.Order, { 0: n })).replace(/ · Tracking (\S+)/, (_, n) => ' · ' + t.Tracking + ' ' + n)
+      .replace(/ · Refund (€[\d.,]+)/, (_, a) => ' · ' + t.Refund + ' ' + a);
   } else if (it.kind === 'message') {
     const m = /^Message from (.*)$/.exec(title);
     if (m) title = fill(t.msg, { A: m[1] });
   } else if (it.kind === 'support') {
-    const keys: Record<string, string> = { 'Not arrived': 'not_arrived', 'Wrong card': 'wrong_card', Condition: 'condition', Payment: 'payment', Other: 'other' };
+    const keys: Record<string, string> = { 'Not arrived': 'not_arrived', 'Wrong card': 'wrong_card', Condition: 'condition', Payment: 'payment', Other: 'other', 'Problem with an order': 'problem' };
     const m = /^Support: (.*)$/.exec(title);
     if (m) title = t.Support + ': ' + (keys[m[1]] ? t[keys[m[1]]] : m[1]);
-    body = body.replace(/ · Order #(\d+)/, (_, n) => ' · ' + fill(t.Order, { 0: n }));
+    body = body.replace(/ · Order #(\d+)/, (_, n) => ' · ' + fill(t.Order, { 0: n })).replace(/ · Refund (€[\d.,]+)/, (_, a) => ' · ' + t.Refund + ' ' + a);
   } else if (it.kind === 'follow') {
     const m = /^(.*) listed (a|\d+) new cards?$/.exec(title);
     if (m) title = m[2] === 'a' ? fill(t.fol1, { A: m[1] }) : fill(t.foln, { A: m[1], 0: m[2] });
@@ -133,6 +267,39 @@ ${rows}
   return { subject, html, text };
 }
 
+// the weekly email (digest_claim in schema.sql): wishlist cards newly for sale, followed shops, and a seller's week
+type Digest = { wish?: { game: string; card_key: string; card_name: string; set_name?: string; price: number; n: number }[]; wish_total?: number;
+  shops?: { username: string; n: number }[]; sales?: { orders: number; cards: number; amount: number }; to_ship?: number; offers?: number };
+const euro = (n: number) => '€' + Number(n).toFixed(2);
+export function composeDigest(r: { username: string; lang: string; data: Digest }, site: string, name: string) {
+  const lang = (LANGS as readonly string[]).includes(r.lang) ? r.lang as Lang : 'en';
+  const t = T[lang], d = r.data, sec: { head: string; rows: { title: string; body?: string; url: string }[] }[] = [];
+  if (d.wish && d.wish.length) sec.push({ head: t.dwish + ' · ' + fill(t.dwishn, { 0: d.wish_total ?? d.wish.length }), rows: d.wish.map((w) => ({
+    title: w.card_name, body: [w.set_name, fill(t.from, { 0: euro(w.price) })].filter(Boolean).join(' · '),
+    url: site + '#card/' + w.game + '/' + encodeURIComponent(w.card_key) })) });
+  if (d.shops && d.shops.length) sec.push({ head: t.dshops, rows: d.shops.map((x) => ({ title: fill(x.n === 1 ? t.fol1 : t.foln, { A: x.username, 0: x.n }), url: site + '#seller/' + encodeURIComponent(x.username) })) });
+  const sell: { title: string; url: string }[] = [];
+  if (d.sales) sell.push({ title: fill(d.sales.orders === 1 ? t.dsale1 : t.dsale, { 0: d.sales.orders, 1: d.sales.cards, 2: euro(d.sales.amount) }), url: site + '#stats' });
+  if (d.to_ship) sell.push({ title: fill(d.to_ship === 1 ? t.dship1 : t.dship, { 0: d.to_ship }), url: site + '#orders' });
+  if (d.offers) sell.push({ title: fill(d.offers === 1 ? t.doffer1 : t.doffers, { 0: d.offers }), url: site + '#account/offers' });
+  if (sell.length) sec.push({ head: t.dsales, rows: sell });
+  const subject = fill(t.dsub, { A: name }), settings = site + '#account/settings', rising = site + '#cards/rising';
+  const row = (x: { title: string; body?: string; url: string }) => `<tr><td style="padding:10px 0;border-top:1px solid #e4e4e7"><a href="${esc(x.url)}" style="color:#111;font-weight:600;font-size:15px;text-decoration:none">${esc(x.title)}</a>${x.body ? `<div style="font-size:14px;color:#52525b;margin-top:3px">${esc(x.body)}</div>` : ''}</td><td style="padding:10px 0 10px 12px;border-top:1px solid #e4e4e7;text-align:right;white-space:nowrap"><a href="${esc(x.url)}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;font-weight:600;font-size:13px;padding:7px 14px;border-radius:8px">${esc(t.open)}</a></td></tr>`;
+  const html = `<!doctype html>
+<html lang="${lang}"><body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:32px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fff;border-radius:14px;padding:28px 28px 16px">
+<tr><td colspan="2" style="font-size:18px;font-weight:700;padding-bottom:20px"><span style="display:inline-block;width:12px;height:16px;background:#e11d1d;border-radius:3px;vertical-align:-2px;margin-right:8px"></span>${esc(name)}</td></tr>
+<tr><td colspan="2" style="font-size:15px;color:#3f3f46;padding-bottom:4px">${esc(fill(t.hi, { A: r.username }))}</td></tr>
+${sec.map((x) => `<tr><td colspan="2" style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#71717a;padding:18px 0 6px">${esc(x.head)}</td></tr>${x.rows.map(row).join('')}`).join('\n')}
+<tr><td colspan="2" style="padding:18px 0 8px;border-top:1px solid #e4e4e7"><a href="${esc(rising)}" style="color:#e11d1d;font-weight:600;font-size:14px;text-decoration:none">${esc(t.rising)} →</a></td></tr>
+</table>
+<p style="font-size:12px;line-height:1.5;color:#a1a1aa;margin:16px auto 0;max-width:480px">${esc(t.dwhy)} <a href="${esc(settings)}" style="color:#71717a">${esc(t.settings)}</a></p>
+</td></tr></table></body></html>`;
+  const text = [fill(t.hi, { A: r.username }), '', ...sec.flatMap((x) => [x.head.toUpperCase(), ...x.rows.flatMap((y) => [y.title, ...(y.body ? [y.body] : []), y.url]), '']), t.rising + ': ' + rising, '', t.dwhy, settings].join('\n');
+  return { subject, html, text };
+}
+
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 
@@ -147,7 +314,7 @@ function same(a: string, b: string) {
 export function makeHandler(sql: Sql, env: Env, fetchFn: typeof fetch = fetch) {
   return async (req: Request): Promise<Response> => {
     const path = new URL(req.url).pathname.replace(/^.*\/mail/, '') || '/';
-    if (req.method !== 'POST' || path !== '/run') return json(404, { error: 'Not found' });
+    if (req.method !== 'POST' || (path !== '/run' && path !== '/digest')) return json(404, { error: 'Not found' });
     const secret = env('CRON_SECRET') || '';
     if (!secret || !same(req.headers.get('x-cron-secret') || '', secret)) return json(401, { error: 'Not allowed' });
     const key = env('RESEND_API_KEY');
@@ -155,6 +322,26 @@ export function makeHandler(sql: Sql, env: Env, fetchFn: typeof fetch = fetch) {
     const site = (env('SITE_URL') || 'https://www.binderhub.eu/').replace(/\/?$/, '/');
     const name = env('SITE_NAME') || 'Binderhub';
     const from = env('MAIL_FROM') || `${name} <noreply@binderhub.eu>`;
+    if (path === '/digest') {
+      // members due their weekly email; the database marks them, a failed send is released for the next run
+      const due = await sql`select user_id, email, username, lang, data from public.digest_claim(200)`;
+      let sent = 0, failed = 0;
+      for (const r of due) {
+        const m = composeDigest({ username: String(r.username), lang: String(r.lang), data: r.data as Digest }, site, name);
+        let ok = false;
+        try {
+          const res = await fetchFn('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Idempotency-Key': `bh-digest-${r.user_id}-${new Date().toISOString().slice(0, 10)}` },
+            body: JSON.stringify({ from, to: [r.email], subject: m.subject, html: m.html, text: m.text }),
+          });
+          ok = res.ok;
+        } catch { ok = false; }
+        if (ok) sent++;
+        else { failed++; await sql`select public.digest_release(${[String(r.user_id)]}::uuid[])`; }
+      }
+      return json(200, { sent, failed });
+    }
     const rows = await sql`select user_id, email, username, lang, ids, items from public.mail_claim(300)`;
     let sent = 0, failed = 0;
     for (const r of rows) {

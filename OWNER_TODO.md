@@ -10,8 +10,9 @@
 
 - [ ] **Ενημέρωση βάσης.** Supabase → SQL Editor → New query → επικόλληση όλου του `binderhub_setup.sql` → Run.
       Τρέχει ξανά χωρίς πρόβλημα όσες φορές χρειαστεί. Φτιάχνει: πίνακα διαχειριστών, φωτογραφίες αγγελιών
-      (bucket `listing-photos`), ρυθμίσεις email, μηνύματα παραγγελιών, προσφορές τιμής, ακόλουθους καταστημάτων, λειτουργία διακοπών, αιτήματα υποστήριξης, αριθμούς αποστολής και σήμα «Στέλνει γρήγορα».
+      (bucket `listing-photos`), ρυθμίσεις email, μηνύματα παραγγελιών, προσφορές τιμής, ακόλουθους καταστημάτων, λειτουργία διακοπών, αιτήματα υποστήριξης, αριθμούς αποστολής, σήμα «Στέλνει γρήγορα», διευθύνσεις, τιμολόγια, προβλήματα παραγγελιών, 1η έκδοση/υπογεγραμμένη/τροποποιημένη και εβδομαδιαίο email.
       **Ξανατρέξ' το τώρα:** χωρίς αυτό τα κουμπιά «Μήνυμα», «Κάνε προσφορά», «Ακολούθησε», «Επικοινωνία με υποστήριξη» και η λειτουργία διακοπών στο σάιτ βγάζουν σφάλμα, και ο αριθμός αποστολής δεν αποθηκεύεται (η αποστολή σημειώνεται κανονικά).
+      Μετά τον 8ο γύρο: χωρίς την ενημέρωση οι αγορές δουλεύουν, αλλά διευθύνσεις, τιμολόγια, «Αναφορά προβλήματος», 1η έκδοση/υπογεγραμμένη/τροποποιημένη και εβδομαδιαίο email γράφουν «μετά την επόμενη ενημέρωση».
       Αν έχεις ήδη στήσει τις functions `mail` και `pay`, κάνε τους ξανά deploy (README: «Emails», «Payments»).
       - Προαιρετικά, για να γίνεται μόνο του από εδώ και πέρα: GitHub → Settings → Secrets and variables → Actions →
         New repository secret `SUPABASE_DB_URL` (README: «Database changes apply by themselves»).
@@ -31,6 +32,7 @@
       2. Supabase → Edge Functions → Secrets: `RESEND_API_KEY`, `SITE_URL` = `https://www.binderhub.eu/`, `CRON_SECRET` (ένα μεγάλο τυχαίο κείμενο).
       3. Deploy της function `mail` (Edge Functions → Deploy a new function → Via Editor, όνομα `mail`, χωρίς «Verify JWT»).
       4. SQL Editor: το `cron.schedule('bh-mail', …)` από το README.
+      4β. Για το εβδομαδιαίο email: ξανά deploy της `mail` και το `cron.schedule('bh-digest', …)` από το README («Addresses, labels, invoices…»).
       5. Πες στο Claude να βάλει `emails: true` στο `config.js`.
       README: «Price alerts and emails».
 - [ ] **Μετρήσεις επισκεψιμότητας**: Cloudflare → Web Analytics → Add a site → δώσε στο Claude το token

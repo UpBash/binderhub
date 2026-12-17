@@ -49,7 +49,40 @@
   const checkPhotos = p => { if (p !== undefined && !(Array.isArray(p) && p.length <= 4 && p.every(x => typeof x === 'string'))) fail('Up to 4 photos a listing') };
   const items_ = items => items.map(i => ({ listing_id: +i.listing_id, qty: +i.qty, ...(i.offer_id ? { offer_id: +i.offer_id } : {}) }));
   const checkMsg = t => { t = (t || '').trim(); if (!t) fail('Write a message first'); if (t.length > 1000) fail('Keep a message under 1,000 characters'); return t };
-  const LISTING_FIELDS = [...CARD_FIELDS, 'condition', 'language', 'foil', 'price', 'quantity', 'accepts_offers'];
+  // special copies: first edition, signed, altered (sent only when set, so an older database still takes plain listings)
+  const FLAGS = ['first_ed', 'signed', 'altered'];
+  const LISTING_FIELDS = [...CARD_FIELDS, 'condition', 'language', 'foil', 'price', 'quantity', 'accepts_offers', ...FLAGS];
+  const flagsOnly = r => { FLAGS.forEach(k => { if (r[k] !== undefined && typeof r[k] !== 'boolean') fail('First edition, signed and altered are yes or no'); if (!r[k]) delete r[k] }); return r };
+  /* postal address and invoice details: the same rules as public.addresses in schema.sql */
+  const ADDR_FIELDS = ['name', 'line1', 'line2', 'postcode', 'city', 'company', 'vat_id', 'vat_mode', 'vat_rate', 'inv_note'];
+  const cleanAddress = a => {
+    const t = k => { const v = String(a[k] ?? '').trim().replace(/\s+/g, ' '); return v || null };
+    const r = { name: t('name'), line1: t('line1'), line2: t('line2'), postcode: t('postcode'), city: t('city'), company: t('company'),
+      vat_id: t('vat_id') && t('vat_id').replace(/[\s.-]/g, '').toUpperCase(), vat_mode: a.vat_mode || 'none',
+      vat_rate: a.vat_rate === '' || a.vat_rate == null ? null : +a.vat_rate, inv_note: t('inv_note') };
+    if (!r.name || r.name.length < 2 || r.name.length > 80) fail('Write your full name (2 to 80 characters)');
+    if (!r.line1 || r.line1.length < 2 || r.line1.length > 100) fail('Write your street and house number');
+    if (r.line2 && r.line2.length > 100) fail('Keep the second address line under 100 characters');
+    if (r.postcode && r.postcode.length > 12) fail('A postcode has at most 12 characters');
+    if (!r.city || r.city.length > 60) fail('Write your town or city');
+    if (r.company && r.company.length > 100) fail('Keep the business name under 100 characters');
+    if (r.vat_id && !/^[A-Z]{2}[A-Z0-9]{2,13}$/.test(r.vat_id)) fail('A VAT number starts with the country code, like DE123456789');
+    if (!['none', 'incl', 'margin'].includes(r.vat_mode)) fail('Choose how VAT is shown');
+    if (r.vat_mode === 'incl' && !(r.vat_rate > 0 && r.vat_rate < 30)) fail('Write the VAT rate, for example 19');
+    if (r.vat_mode !== 'incl') r.vat_rate = null; else r.vat_rate = +r.vat_rate.toFixed(2);
+    if (r.inv_note && r.inv_note.length > 300) fail('Keep the invoice note under 300 characters');
+    return r;
+  };
+  /* problems with an order */
+  const REASONS = ['not_arrived', 'wrong_card', 'condition', 'missing', 'other'];
+  const checkProblem = (reason, body, want, photos) => {
+    if (!REASONS.includes(reason)) fail('Choose what went wrong');
+    body = (body || '').trim(); if (!body) fail('Write what happened first'); if (body.length > 2000) fail('Keep it under 2,000 characters');
+    want = +(+want).toFixed(2); if (!(want >= 0.01)) fail('Write the refund you ask for');
+    checkPhotos(photos || []); return [body, want];
+  };
+  const checkNote = n => { n = (n || '').trim(); if (n.length > 1000) fail('Keep it under 1,000 characters'); return n || null };
+  const notYet = e => /schema cache|does not exist|Could not find|function|relation/i.test((e && e.message) || '');
   const checkListing = r => {
     if (!(r.price >= 0.02 && r.price <= 100000)) fail('Price must be between €0.02 and €100,000');
     if (!(Number.isInteger(r.quantity) && r.quantity >= 0 && r.quantity <= 9999)) fail('Quantity must be 0 to 9,999');
@@ -66,6 +99,7 @@
       if (/Email not confirmed/i.test(m)) return new Error('Confirm your email first: check your inbox for the link');
       if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return new Error('Could not reach the server. Check your connection and try again');
       if (/rate limit/i.test(m)) return new Error('Too many tries. Wait a minute and try again');
+      if (/'(first_ed|signed|altered)' column/.test(m)) return new Error('First edition, signed and altered can be used after the next site update');
       return new Error(m.replace(/^.*?exception:\s*/i, ''));
     };
     const q = async p => { const { data, error } = await p; if (error) throw nice(error); return data };
@@ -165,13 +199,15 @@
       },
       async myListings() { return q(sb.from('listings').select('*').eq('seller_id', uid()).neq('status', 'removed').order('created_at', { ascending: false }).limit(1000)) },
       async addListing(r) {
-        const row = { ...pick(r, LISTING_FIELDS), seller_id: uid() };
+        const row = flagsOnly({ ...pick(r, LISTING_FIELDS), seller_id: uid() });
         if (r.photos && r.photos.length) row.photos = r.photos;
         checkListing(row); checkPhotos(row.photos); return q(sb.from('listings').insert(row).select().single());
       },
       // many listings in one go (bulk listing): checked first, then sent 100 at a time
       async addListings(rows) {
-        const me_ = uid(), all = rows.map(r => { const row = { ...pick(r, LISTING_FIELDS), seller_id: me_ }; checkListing(row); return row });
+        const me_ = uid(), all = rows.map(r => { const row = flagsOnly({ ...pick(r, LISTING_FIELDS), seller_id: me_ }); checkListing(row); return row });
+        // one insert needs the same columns on every row
+        const used = FLAGS.filter(k => all.some(x => x[k])); all.forEach(x => used.forEach(k => { x[k] = !!x[k] }));
         let n = 0; for (let i = 0; i < all.length; i += 100) { await q(sb.from('listings').insert(all.slice(i, i + 100))); n += Math.min(100, all.length - i) }
         return n;
       },
@@ -199,10 +235,36 @@
       /* which notifications also come by email, and in which language (null: the database has no such table yet) */
       emails: !!cfg.emails,
       async mailPrefs() {
-        try { return (await q(sb.from('notify_prefs').select('email_alerts,email_orders,lang').eq('user_id', uid()).maybeSingle())) || { email_alerts: true, email_orders: true, lang: null } }
-        catch (e) { return null }
+        const get = f => q(sb.from('notify_prefs').select(f).eq('user_id', uid()).maybeSingle());
+        // email_digest: null when the database has no weekly email yet
+        try { return { email_alerts: true, email_orders: true, email_digest: true, lang: null, ...((await get('email_alerts,email_orders,email_digest,lang')) || {}) } }
+        catch (e) { try { return { email_alerts: true, email_orders: true, lang: null, ...((await get('email_alerts,email_orders,lang')) || {}), email_digest: null } } catch (x) { return null } }
       },
-      async saveMailPrefs(p) { await q(sb.from('notify_prefs').upsert({ ...pick(p, ['email_alerts', 'email_orders', 'lang']), user_id: uid() })) },
+      async saveMailPrefs(p) { await q(sb.from('notify_prefs').upsert({ ...pick(p, ['email_alerts', 'email_orders', 'email_digest', 'lang']), user_id: uid() })) },
+      async digestPreview() { try { return await q(sb.rpc('digest_preview')) } catch (e) { if (notYet(e)) fail('The weekly email starts with the next site update'); throw e } },
+      /* postal address: undefined while the database has no addresses yet */
+      async address() {
+        try { return await q(sb.from('addresses').select('*').eq('user_id', uid()).maybeSingle()) } catch (e) { if (notYet(e)) return undefined; throw e }
+      },
+      async saveAddress(a) {
+        const r = cleanAddress(a);
+        try { return await q(sb.from('addresses').upsert({ ...r, user_id: uid() }).select().single()) } catch (e) { if (notYet(e)) fail('Addresses can be saved after the next site update'); throw e }
+      },
+      /* problems with an order (both sides see their own) */
+      async problems() {
+        try { return await q(sb.from('order_problems').select('*').or(`buyer_id.eq.${uid()},seller_id.eq.${uid()}`).order('created_at', { ascending: false }).limit(300)) } catch (e) { if (notYet(e)) return []; throw e }
+      },
+      async reportProblem(orderId, reason, body, want, photos) {
+        const [b, w] = checkProblem(reason, body, want, photos);
+        try { return await q(sb.rpc('report_problem', { p_order: +orderId, p_reason: reason, p_body: b, p_want: w, p_photos: photos || [] })) } catch (e) { if (notYet(e)) fail('Problems can be reported after the next site update. Use Contact support for now'); throw e }
+      },
+      async answerProblem(id, accept, note) { return q(sb.rpc('answer_problem', { p_id: +id, p_accept: !!accept, p_note: checkNote(note) })) },
+      async escalateProblem(id) { return q(sb.rpc('escalate_problem', { p_id: +id })) },
+      async closeProblem(id) { return q(sb.rpc('close_problem', { p_id: +id })) },
+      async adminProblems(status) { try { return await q(sb.rpc('admin_problems', { p_status: status || 'active' })) } catch (e) { if (notYet(e)) return []; throw e } },
+      async adminDecideProblem(id, refund, note) { return q(sb.rpc('admin_decide_problem', { p_id: +id, p_refund: +(+refund).toFixed(2), p_note: checkNote(note) })) },
+      /* invoices: one per parcel, made the first time either side opens it */
+      async invoice(orderId) { try { return await q(sb.rpc('issue_invoice', { p_order: +orderId })) } catch (e) { if (notYet(e)) fail('Invoices start with the next site update'); throw e } },
       async removeListing(id) { await q(sb.from('listings').update({ status: 'removed' }).eq('id', id)) },
       async wishlist() { return q(sb.from('wishlist').select('*').eq('user_id', uid()).order('created_at', { ascending: false })) },
       async addWish(r) { await q(sb.from('wishlist').upsert({ ...pick(r, [...CARD_FIELDS, 'max_price']), user_id: uid() })) },
@@ -357,6 +419,18 @@
       else if (o.status === 'received') note(o.seller_id, 'order', o.id, 'Delivered: ' + what, body, 'orders');
       else if (o.status === 'cancelled') { const to = actor === o.seller_id ? o.buyer_id : o.seller_id; note(to, 'order', o.id, 'Cancelled: ' + what, body, to === o.buyer_id ? 'account/purchases' : 'orders') }
     }
+    // problems with an order (the same rules as public._parcel, _refund_parcel and _problem_note in schema.sql)
+    const ACTIVE = ['open', 'declined', 'escalated'];
+    const parcel = id => { const o = db.orders.find(x => x.id === id); if (!o) return [];
+      return db.orders.filter(x => (x.id === o.id || (o.ship_group && x.ship_group === o.ship_group && x.buyer_id === o.buyer_id && x.seller_id === o.seller_id)) && ['shipped', 'received'].includes(x.status)).sort((a, b) => a.id - b.id) };
+    function refundParcel(id, amount) {
+      let left = amount;
+      for (const o of parcel(id)) { if (left <= 0) break; const part = +Math.min(left, o.total + (o.shipping || 0) - (o.refunded || 0)).toFixed(2); if (part <= 0) continue; left = +(left - part).toFixed(2); o.refunded = +((o.refunded || 0) + part).toFixed(2) }
+    }
+    function probNote(p, to, title) {
+      const ps = parcel(p.order_id), q = ps.reduce((a, x) => a + x.quantity, 0);
+      note(to, 'order', p.order_id, title + ': ' + (ps.length === 1 ? q + '× ' + ps[0].card_name : q + ' cards'), `Order #${p.order_id} · Refund ${eur(p.refund ?? p.want)}`, to === p.buyer_id ? 'account/purchases' : 'orders');
+    }
     const save = () => { try { localStorage.setItem(DB, JSON.stringify(db)) } catch (e) { fail('This browser is out of storage') } };
     let me = null, cb = () => { };
     const now = () => new Date().toISOString();
@@ -487,12 +561,12 @@
       async myListings() { fresh(); return db.listings.filter(l => l.seller_id === uid() && l.status !== 'removed').sort((a, b) => b.id - a.id) },
       async addListing(r) {
         const row = { ...pick(r, [...LISTING_FIELDS, 'photos']) }; checkListing(row); checkPhotos(row.photos); fresh();
-        const l = { id: db.seq++, seller_id: uid(), status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, photos: [], accepts_offers: true, ...row };
+        flagsOnly({ ...row }); const l = { id: db.seq++, seller_id: uid(), status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, first_ed: false, signed: false, altered: false, photos: [], accepts_offers: true, ...row };
         db.listings.push(l); wishAlerts(l, null); followAlerts([l]); save(); return l;
       },
       async addListings(rows) {
-        const me_ = uid(), all = rows.map(r => { const row = pick(r, LISTING_FIELDS); checkListing(row); return row }); fresh();
-        const made = all.map(row => { const l = { id: db.seq++, seller_id: me_, status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, photos: [], accepts_offers: true, ...row }; db.listings.push(l); wishAlerts(l, null); return l });
+        const me_ = uid(), all = rows.map(r => { const row = pick(r, LISTING_FIELDS); flagsOnly({ ...row }); checkListing(row); return row }); fresh();
+        const made = all.map(row => { const l = { id: db.seq++, seller_id: me_, status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, first_ed: false, signed: false, altered: false, photos: [], accepts_offers: true, ...row }; db.listings.push(l); wishAlerts(l, null); return l });
         followAlerts(made); save(); return all.length;
       },
       async updateListing(id, p) {
@@ -509,8 +583,94 @@
       },
       async deletePhotos() { },
       emails: true,
-      async mailPrefs() { fresh(); return { email_alerts: true, email_orders: true, lang: null, ...((db.prefs || {})[uid()] || {}) } },
-      async saveMailPrefs(p) { fresh(); const me_ = uid(); db.prefs = db.prefs || {}; db.prefs[me_] = { ...(db.prefs[me_] || {}), ...pick(p, ['email_alerts', 'email_orders', 'lang']) }; save() },
+      async mailPrefs() { fresh(); return { email_alerts: true, email_orders: true, email_digest: true, lang: null, ...((db.prefs || {})[uid()] || {}) } },
+      async saveMailPrefs(p) { fresh(); const me_ = uid(); db.prefs = db.prefs || {}; db.prefs[me_] = { ...(db.prefs[me_] || {}), ...pick(p, ['email_alerts', 'email_orders', 'email_digest', 'lang']) }; save() },
+      // the same as public._digest in schema.sql
+      async digestPreview() {
+        fresh(); const me_ = uid(), wk = new Date(Date.now() - 7 * 864e5).toISOString(), hits = new Map();
+        for (const w of db.wishlist.filter(w => w.user_id === me_))
+          for (const l of db.listings.filter(l => l.game === w.game && l.card_key === w.card_key && l.seller_id !== me_ && vis(l) && l.quantity > 0 && l.created_at > wk && (w.max_price == null || l.price <= w.max_price))) {
+            const k = w.game + '|' + w.card_key, h = hits.get(k) || { game: w.game, card_key: w.card_key, card_name: w.card_name, set_name: l.set_name, price: l.price, n: 0 };
+            h.n++; h.price = Math.min(h.price, l.price); hits.set(k, h);
+          }
+        const wish = [...hits.values()].sort((a, b) => b.price - a.price), shops = [];
+        for (const f of (db.follows || []).filter(f => f.user_id === me_)) {
+          const n = db.listings.filter(l => l.seller_id === f.seller_id && l.status === 'active' && l.created_at > wk).length, u = db.users.find(x => x.id === f.seller_id);
+          if (n && u && !away(u.id)) shops.push({ username: u.username, n });
+        }
+        shops.sort((a, b) => b.n - a.n);
+        const mine = db.orders.filter(o => o.seller_id === me_), wkO = mine.filter(o => o.created_at > wk && ['placed', 'shipped', 'received'].includes(o.status));
+        const parcels = os => new Set(os.map(o => o.ship_group || o.id)).size;
+        const sales = wkO.length ? { orders: parcels(wkO), cards: wkO.reduce((a, o) => a + o.quantity, 0), amount: +wkO.reduce((a, o) => a + o.total, 0).toFixed(2) } : undefined;
+        const to_ship = parcels(mine.filter(o => o.status === 'placed')), offers = (db.bids || []).filter(b => b.seller_id === me_ && b.status === 'pending' && Date.parse(b.expires_at) > Date.now()).length;
+        if (!wish.length && !shops.length && !sales && !to_ship && !offers) return null;
+        return { wish: wish.slice(0, 6), wish_total: wish.length, shops: shops.slice(0, 5), ...(sales ? { sales } : {}), to_ship, offers };
+      },
+      async address() { fresh(); return (db.addresses || {})[uid()] || null },
+      async saveAddress(a) { const r = cleanAddress(a); fresh(); const me_ = uid(); db.addresses = db.addresses || {}; db.addresses[me_] = { ...r, user_id: me_, updated_at: now() }; save(); return db.addresses[me_] },
+      async problems() { fresh(); const me_ = uid(); return (db.problems || []).filter(p => p.buyer_id === me_ || p.seller_id === me_).sort((a, b) => b.id - a.id) },
+      async reportProblem(orderId, reason, body, want, photos) {
+        await wait(); const [b, w] = checkProblem(reason, body, want, photos); fresh(); const me_ = uid();
+        const o = db.orders.find(x => x.id === +orderId && x.buyer_id === me_) || fail('Order not found');
+        if (!['shipped', 'received'].includes(o.status)) fail('You can report a problem once the parcel is on its way');
+        if (Date.parse(o.shipped_at || o.created_at) < Date.now() - 60 * 864e5) fail('Problems can be reported up to 60 days after the parcel was sent');
+        const ps = parcel(o.id), root = ps[0].id, most = +ps.reduce((a, x) => a + x.total + (x.shipping || 0) - (x.refunded || 0), 0).toFixed(2);
+        if (w > most) fail(`Ask for a refund between €0.01 and €${most.toFixed(2)}`);
+        db.problems = db.problems || [];
+        if (db.problems.some(p => p.order_id === root && ACTIVE.includes(p.status))) fail('A problem with this parcel is already open');
+        if (db.problems.filter(p => p.buyer_id === me_ && Date.parse(p.created_at) > Date.now() - 864e5).length >= 10) fail('You have reported 10 problems today. Wait for the answers first');
+        const p = { id: db.seq++, order_id: root, ship_group: o.ship_group || null, buyer_id: me_, seller_id: o.seller_id, reason, body: b, photos: photos || [], want: w, refund: null, status: 'open', seller_note: null, decision_note: null, decided_by: null, manual: false, answer_by: new Date(Date.now() + 3 * 864e5).toISOString(), created_at: now(), updated_at: now(), closed_at: null };
+        db.problems.push(p); probNote(p, p.seller_id, 'Problem reported'); save(); return p;
+      },
+      async answerProblem(id, accept, note) {
+        fresh(); note = checkNote(note); const p = (db.problems || []).find(x => x.id === +id && x.seller_id === uid()) || fail('Problem not found');
+        if (!['open', 'declined'].includes(p.status)) fail('This problem is already settled');
+        if (accept) { refundParcel(p.order_id, p.want); Object.assign(p, { status: 'refunded', refund: p.want, decided_by: 'seller', seller_note: note || p.seller_note, closed_at: now() }); probNote(p, p.buyer_id, 'Refund agreed') }
+        else { if (!note) fail('Tell the buyer why'); Object.assign(p, { status: 'declined', seller_note: note }); probNote(p, p.buyer_id, 'Refund refused') }
+        p.updated_at = now(); save(); return p;
+      },
+      async escalateProblem(id) {
+        fresh(); const me_ = uid(), p = (db.problems || []).find(x => x.id === +id && x.buyer_id === me_) || fail('Problem not found');
+        if (!(p.status === 'declined' || (p.status === 'open' && Date.parse(p.answer_by) < Date.now()))) fail('The seller has until ' + new Date(p.answer_by).toUTCString().slice(5, 22) + ' UTC to answer');
+        p.status = 'escalated'; p.updated_at = now(); probNote(p, p.seller_id, 'Problem sent to Binderhub'); save(); return p;
+      },
+      async closeProblem(id) {
+        fresh(); const p = (db.problems || []).find(x => x.id === +id && x.buyer_id === uid()) || fail('Problem not found');
+        if (!ACTIVE.includes(p.status)) fail('This problem is already settled');
+        Object.assign(p, { status: 'closed', decided_by: 'buyer', closed_at: now(), updated_at: now() }); probNote(p, p.seller_id, 'Problem closed'); save(); return p;
+      },
+      async adminProblems(status) {
+        fresh(); uid(); const st = status || 'active';
+        return (db.problems || []).filter(p => st === 'all' || (st === 'active' ? ACTIVE.includes(p.status) : p.status === st)).sort((a, b) => b.id - a.id).map(p => {
+          const u = id => db.users.find(x => x.id === id) || {};
+          return { ...p, buyer: { username: u(p.buyer_id).username, email: u(p.buyer_id).email }, seller: { username: u(p.seller_id).username, email: u(p.seller_id).email },
+            lines: parcel(p.order_id).map(o => ({ id: o.id, qty: o.quantity, card_name: o.card_name, set_name: o.set_name, condition: o.condition, total: o.total, shipping: o.shipping, refunded: o.refunded || 0, payout: o.payout || 'none', status: o.status, tracking_number: o.tracking_number, tracking_carrier: o.tracking_carrier })),
+            messages: (db.msgs || []).filter(m => m.order_id === p.order_id).slice(-50).map(m => ({ from: m.sender_id === p.buyer_id ? 'buyer' : 'seller', body: m.body, created_at: m.created_at })) };
+        });
+      },
+      async adminDecideProblem(id, refund, note) {
+        fresh(); uid(); note = checkNote(note); const p = (db.problems || []).find(x => x.id === +id) || fail('Problem not found');
+        if (!ACTIVE.includes(p.status)) fail('This problem is already settled');
+        const most = +parcel(p.order_id).reduce((a, x) => a + x.total + (x.shipping || 0) - (x.refunded || 0), 0).toFixed(2); refund = +(+refund || 0).toFixed(2);
+        if (refund < 0 || refund > most) fail(`The refund can be €0 to €${most.toFixed(2)}`);
+        if (refund > 0) refundParcel(p.order_id, refund);
+        Object.assign(p, { status: refund > 0 ? 'refunded' : 'closed', refund, decided_by: 'admin', decision_note: note, closed_at: now(), updated_at: now() });
+        probNote(p, p.buyer_id, 'Decision'); probNote(p, p.seller_id, 'Decision'); save(); return p;
+      },
+      // one invoice per parcel, numbered per seller, copied once and never changed (the same as public.issue_invoice)
+      async invoice(orderId) {
+        fresh(); const me_ = uid(), o = db.orders.find(x => x.id === +orderId && (x.buyer_id === me_ || x.seller_id === me_)) || fail('Order not found');
+        const ps = parcel(o.id); if (!ps.length) fail('An invoice is made once the parcel has been sent');
+        db.invoices = db.invoices || []; const root = ps[0], have = db.invoices.find(i => i.order_id === root.id); if (have) return have;
+        const a = (db.addresses || {})[o.seller_id], su = db.users.find(x => x.id === o.seller_id) || {}, n = db.invoices.filter(i => i.seller_id === o.seller_id).reduce((m, i) => Math.max(m, i.seq), 0) + 1;
+        const clean = x => JSON.parse(JSON.stringify(x, (k, v) => v === null ? undefined : v));
+        const sub = +ps.reduce((s_, x) => s_ + x.total, 0).toFixed(2), ship = +ps.reduce((s_, x) => s_ + (x.shipping || 0), 0).toFixed(2), refd = +ps.reduce((s_, x) => s_ + (x.refunded || 0), 0).toFixed(2);
+        const inv = { id: db.seq++, order_id: root.id, seller_id: o.seller_id, buyer_id: o.buyer_id, seq: n, number: new Date().getFullYear() + '-' + String(n).padStart(5, '0'), issued_at: now(),
+          data: clean({ kind: a ? 'invoice' : 'receipt', seller: { username: su.username, company: a && a.company, name: a && a.name, line1: a && a.line1, line2: a && a.line2, postcode: a && a.postcode, city: a && a.city, country: su.country_code, vat_id: a && a.vat_id },
+            buyer: { ...(root.ship_address || {}), username: (prof(o.buyer_id) || {}).username }, lines: ps.map(x => ({ id: x.id, qty: x.quantity, name: x.card_name, set_name: x.set_name, number: x.number, condition: x.condition, language: x.language, foil: x.foil, first_ed: !!x.first_ed, signed: !!x.signed, altered: !!x.altered, unit: x.unit_price, total: x.total })),
+            subtotal: sub, shipping: ship, ship_method: root.ship_method, total: +(sub + ship).toFixed(2), refunded_before: refd || null, vat_mode: (a && a.vat_mode) || 'none', vat_rate: a && a.vat_rate, note: a && a.inv_note, order_date: root.created_at, shipped_at: root.shipped_at }) };
+        db.invoices.push(inv); save(); return inv;
+      },
       async wishlist() { fresh(); return db.wishlist.filter(w => w.user_id === uid()).sort((a, b) => b.created_at.localeCompare(a.created_at)) },
       async addWish(r) {
         fresh(); const me_ = uid(), ex = db.wishlist.find(w => w.user_id === me_ && w.game === r.game && w.card_key === r.card_key);
@@ -531,6 +691,9 @@
         if (!Array.isArray(items) || !items.length || items.length > 100) fail('Send 1 to 100 items');
         const dest = db.users.find(x => x.id === me_).country_code;
         if (!dest) fail('Choose the country you live in (Account → Settings) so sellers can quote postage');
+        const ad = (db.addresses || {})[me_];
+        if (!ad) fail('Add your postal address (Account → Settings) so sellers can send your cards');
+        const shipAddr = Object.fromEntries(Object.entries({ name: ad.name, line1: ad.line1, line2: ad.line2, postcode: ad.postcode, city: ad.city, country: dest }).filter(([, v]) => v != null));
         const take = new Map(), groups = new Map();
         const unit = new Map();
         for (const it of [...items].sort((a, b) => a.listing_id - b.listing_id)) {
@@ -566,7 +729,7 @@
           l.quantity -= q;
           if (it.offer_id) { const b = db.bids.find(x => x.id === +it.offer_id); b.status = 'used'; b.decided_at = b.decided_at || now() }
           if (!first.has(l.seller_id)) first.set(l.seller_id, crypto.randomUUID());
-          const o = { id: db.seq++, buyer_id: me_, seller_id: l.seller_id, listing_id: l.id, ...pick(l, [...CARD_FIELDS, 'condition', 'language', 'foil']), unit_price: p, quantity: q, total: +(p * q).toFixed(2), offer_id: it.offer_id ? +it.offer_id : null, status: 'placed', shipping: 0, ship_method: null, ship_group: first.get(l.seller_id), ship_to: dest, created_at: now(), updated_at: now() };
+          const o = { id: db.seq++, buyer_id: me_, seller_id: l.seller_id, listing_id: l.id, ...pick(l, [...CARD_FIELDS, 'condition', 'language', 'foil']), first_ed: !!l.first_ed, signed: !!l.signed, altered: !!l.altered, ship_address: shipAddr, refunded: 0, unit_price: p, quantity: q, total: +(p * q).toFixed(2), offer_id: it.offer_id ? +it.offer_id : null, status: 'placed', shipping: 0, ship_method: null, ship_group: first.get(l.seller_id), ship_to: dest, created_at: now(), updated_at: now() };
           db.orders.push(o); ids.push(o.id); amount += o.total;
           const qt = quotes.get(l.seller_id);
           if (qt) { o.shipping = qt.cost; o.ship_method = qt.name; shipping += qt.cost; quotes.delete(l.seller_id) }

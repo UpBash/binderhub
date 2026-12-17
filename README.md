@@ -302,6 +302,44 @@ Database: `orders.tracking_carrier`, `orders.tracking_number`, `orders.shipped_a
 The rules are `TRUSTED` and `FAST` in `index.html`; `seller_stats()` returns `shipped` and `ship_days` for them.
 Orders shipped before this update have no `shipped_at`, so “Ships fast” counts only parcels shipped from now on.
 
+## Addresses, labels, invoices, problems, special copies, weekly email
+
+**Postal address.** A member adds it once, on the first purchase (a small window asks) or under Account → Settings.
+Each order keeps a copy (`orders.ship_address`), so only the sellers the member buys from see it. The database
+refuses a purchase without an address. Table `addresses` (one row per member, private to them).
+
+**Labels and packing lists.** Orders board: “Print label” on a parcel, or “Print labels and packing lists” for every
+parcel waiting to be sent. It opens a print view (A4) with a cut-out address label (the seller's own address as
+sender, if saved) and a packing list for the box. “Print or save as PDF” uses the browser's print window.
+
+**Invoices.** Settings → “Invoice details for your sales” (optional): business name, VAT number, how VAT is shown
+(none, prices include VAT at a rate, or the margin scheme for second-hand goods) and a note. Once a parcel is sent,
+both sides get an “Invoice” button. Sellers with details get an invoice, others a receipt. Numbers run per seller and
+year (`2026-00001`). The first time one is opened it is saved in `invoices` and never changes. `issue_invoice()`.
+
+**Problem with an order.** In Purchases, a sent parcel has “Report a problem” (up to 60 days after it was sent):
+what went wrong, the refund asked (up to the parcel total with postage) and up to 4 photos. The seller has 3 days to
+agree or say no (with a reason). The buyer can then ask Binderhub to decide; the owner decides on the dashboard
+(“Problems with orders”), with any refund from €0 to the parcel total. Until it is settled the parcel is not
+marked received by itself. With Stripe payments, a refund comes from the money held for the seller; anything already
+paid out is marked to refund by hand in Stripe. Table `order_problems`; functions `report_problem`,
+`answer_problem`, `escalate_problem`, `close_problem`, `admin_problems`, `admin_decide_problem`.
+
+**1st Edition, Signed, Altered.** Tick boxes in the sell form (1st Edition for Yu-Gi-Oh! and Pokémon only), tags on
+the offers and filter chips above them. CSV import: optional columns `first_edition`, `signed`, `altered`.
+Seller API: `first_ed`, `signed`, `altered` (true or false) on new listings.
+
+**Weekly email.** Once a week: wishlist cards on sale (with the lowest price), new cards from followed shops, and
+for sellers their sales, parcels to send and offers waiting. Nothing to say means no email. Members turn it off
+under Settings → Emails, where they can also preview it. It needs the mail function (see “Price alerts and emails”)
+deployed again, and one more schedule in the SQL editor:
+
+```
+select cron.schedule('bh-digest', '23 * * * *', $$select net.http_post('https://<your-project>.supabase.co/functions/v1/mail/digest', '{}'::jsonb, '{}'::jsonb, '{"x-cron-secret":"<the same CRON_SECRET>"}'::jsonb)$$);
+```
+
+It runs every hour and sends to up to 200 members a run, each about once a week.
+
 ## Card scanner
 
 The camera button in the search box, and “Scan a card” on the Sell page, open the scanner. Point the camera at a
