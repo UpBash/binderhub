@@ -302,6 +302,23 @@ Database: `orders.tracking_carrier`, `orders.tracking_number`, `orders.shipped_a
 The rules are `TRUSTED` and `FAST` in `index.html`; `seller_stats()` returns `shipped` and `ship_days` for them.
 Orders shipped before this update have no `shipped_at`, so “Ships fast” counts only parcels shipped from now on.
 
+## Card scanner
+
+The camera button in the search box, and “Scan a card” on the Sell page, open the scanner. Point the camera at a
+card and it reads the name and the set code or number printed on it, on the phone itself (nothing is uploaded),
+then opens that printing, or lists the likely printings when unsure. “Choose a photo” works without a camera.
+- Code: `js/scan.js` (reading and matching), the scanner window in `index.html` (`openScan`).
+- Text recognition: [Tesseract.js](https://github.com/naptha/tesseract.js) 7 (Apache-2.0) in `vendor/ocr/`, with the
+  English model; about 6 MB, downloaded only the first time the scanner opens, then kept by the browser.
+- It reads three strips of the card: the name at the top, the band under the artwork (Yu-Gi-Oh! set code) and the
+  bottom edge (Pokémon `150/193` + set code, Magic `0107/281` + `DMU`, One Piece `OP10-038` and name). It then looks for
+  catalogue names in that text (allowing misread letters) and checks each printing's code or number, allowing one wrong
+  character. A clear name-and-number match opens the card; otherwise the best few are listed.
+- Tested on catalogue images and blurred, tilted copies: Magic and Pokémon found exactly; One Piece exactly when sharp,
+  otherwise the right card among a short list; Yu-Gi-Oh! found by name with its printings listed when the small set code
+  can't be read. Real cards in good light read better than that.
+- The phone apps ask for camera permission (`app/android/.../AndroidManifest.xml`, `app/ios/App/App/Info.plist`).
+
 ## Apps (Android and iPhone)
 
 There are two ways to get Binderhub on a phone, both built from this same site, so every change to the
