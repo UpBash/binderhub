@@ -47,12 +47,13 @@ const cases = Array.from({ length: N }, () => ({
   to: pick(countries),
   cards: pick([1, 2, 3, 4, 12, 13, 40, 41, 75, 100, 101, 250, 300, 301, 999, 1000, 1001, Math.ceil(rnd() * 600)]),
   value: pick([0.02, 1, 9.99, 24.99, 25, 25.01, 30, 30.5, 99, 100, 250, Math.round(rnd() * 30000) / 100]),
+  tracked: rnd() < 0.25,
 }));
 
 const body = JSON.stringify({ real: data, fx: fxData, cases });
 if (body.includes('$sc$')) throw new Error('unexpected marker in data');
 const sql = `select coalesce(jsonb_agg(public._ship_quote(x.d -> (c ->> 'd'), c ->> 'from', c -> 's', c ->> 'to',
-  (c ->> 'cards')::int, (c ->> 'value')::numeric) order by i), '[]')
+  (c ->> 'cards')::int, (c ->> 'value')::numeric, (c ->> 'tracked')::boolean) order by i), '[]')
 from (select $sc$${body}$sc$::jsonb as d) x, jsonb_array_elements(x.d -> 'cases') with ordinality as t(c, i);`;
 const out = execSync(`${psql} -X -At -v ON_ERROR_STOP=1`, { input: sql, maxBuffer: 1 << 28 }).toString();
 const db = JSON.parse(out.trim());
@@ -61,9 +62,10 @@ let bad = 0;
 const norm = q => q.error ? { error: q.error } : {
   cost: Number(q.cost).toFixed(2), method: q.method, tracked: q.tracked, zone: q.zone,
   grams: Number(q.grams), mm: Number(q.mm), free: q.free, warn: q.warn || null,
+  limit: Number(q.limit), need: q.need, can_track: q.can_track,
 };
 cases.forEach((c, i) => {
-  const js = norm(ship.quote(c.d === 'fx' ? fxData : data, { country: c.from, shipping: c.s }, c.to, c.cards, c.value));
+  const js = norm(ship.quote(c.d === 'fx' ? fxData : data, { country: c.from, shipping: c.s }, c.to, c.cards, c.value, c.tracked));
   const sq = norm(db[i]);
   if (JSON.stringify(js) !== JSON.stringify(sq)) {
     if (++bad <= 10) console.log('DIFF', JSON.stringify(c), '\n  js ', JSON.stringify(js), '\n  sql', JSON.stringify(sq));

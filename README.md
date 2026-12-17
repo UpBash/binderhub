@@ -340,6 +340,43 @@ select cron.schedule('bh-digest', '23 * * * *', $$select net.http_post('https://
 
 It runs every hour and sends to up to 200 members a run, each about once a week.
 
+## Open parcels, tracked postage, buyer ratings, blocks, reports, saved searches, other languages, two-step sign-in
+
+**One box per seller.** A buyer's new order joins their open parcel from the same seller when it is still waiting to
+be sent (same address, under 14 days old, nothing in it sent yet). The cart says so, and the buyer pays only the
+difference between the old and the new postage. All orders of the parcel then share one postage method.
+
+**Tracked above €25.** A parcel worth more than €25 (or the seller's own lower limit) goes tracked. Below that, the
+buyer may tick “Send tracked” for the difference. If the seller has no tracked postage to the buyer's country, the
+buyer must tick “Send untracked at my own risk”, and the order shows that to the seller. `js/shipping.js` and the
+database function `_ship_quote` give the same answer (`tools/shipcheck.mjs` compares them).
+
+**Sellers rate buyers.** Once a parcel is sent, the orders board shows “Rate buyer” (one rating per parcel). Buyer
+ratings appear in the member's profile window. Table `buyer_reviews`; functions `rate_buyer`, `buyer_stats`.
+
+**Block a member.** From a shop or a profile window. A blocked member cannot buy from you, make offers or send
+messages; their listings are hidden from you; pending offers between you are declined. Settings lists the members
+you blocked. Table `blocks`.
+
+**Report a listing.** “Report” on every offer row: fake, wrong card, photo, price, offensive or something else. The
+owner sees them on the dashboard (“Reported listings”) and removes the listing (the seller is told why) or dismisses
+the reports. Table `listing_reports`; functions `report_listing`, `admin_reports`, `admin_decide_report`.
+
+**Saved searches.** “Save search” next to a search on the cards page, with optional top price, condition, language
+and 1st Edition. New listings that match send a note (and an email with the price alerts setting), at most one per
+search every 30 minutes. They are listed under Account → Wishlist. Table `saved_searches`.
+
+**Search in other languages.** Typing a German, French, Italian or Spanish card name finds the English card
+(Yu-Gi-Oh!: de, fr, it; Magic: de, fr, it, es). The names are in `data/<game>/names-<lang>.json`, loaded only when
+needed. Refresh them after new sets with `python3 tools/build_names.py yugioh magic` (uses YGOPRODeck and Scryfall).
+
+**Condition guide.** `#info/conditions`: what MT, NM, EX, GD, LP, PL and PO mean, with drawings. Linked from the sell
+form, the offers and the footer.
+
+**Two-step sign-in.** Settings → Two-step sign-in: scan a QR code with an authenticator app and type a code. After
+that, signing in asks for a code. Supabase Auth has app codes (TOTP) switched on by default. Until the code is given,
+the database hides orders, addresses and messages, and refuses changes to listings (`aal_ok()`).
+
 ## Card scanner
 
 The camera button in the search box, and “Scan a card” on the Sell page, open the scanner. Point the camera at a

@@ -359,6 +359,7 @@ declare
   k public.api_keys;
 begin
   if me is null then raise exception 'Sign in first'; end if;
+  if not public.aal_ok() then raise exception 'Enter the code from your authenticator app first (sign out and in again)'; end if;
   if (select count(*) from public.api_keys where user_id = me and revoked_at is null) >= 20 then
     raise exception 'You can have 20 active keys. Revoke one first';
   end if;
@@ -894,8 +895,11 @@ $$;
 alter table public.profiles drop constraint if exists profiles_shipping_ok;
 alter table public.profiles add constraint profiles_shipping_ok check (public.ship_settings_ok(shipping));
 
--- the quote itself, from the presets d, the seller's country and settings, and the basket
-create or replace function public._ship_quote(d jsonb, p_from text, s jsonb, p_to text, p_cards int, p_value numeric)
+-- the quote itself, from the presets d, the seller's country and settings, and the basket.
+-- Parcels worth more than the site's limit (untracked_max_default, €25) go tracked; a seller can only set a lower limit.
+-- p_tracked: the buyer asked for tracked postage. 'warn' = 'untracked' when tracked was needed but the seller has none.
+drop function if exists public._ship_quote(jsonb, text, jsonb, text, int, numeric);
+create or replace function public._ship_quote(d jsonb, p_from text, s jsonb, p_to text, p_cards int, p_value numeric, p_tracked boolean default false)
 returns jsonb language plpgsql immutable set search_path = public as $$
 declare
   n int := greatest(1, coalesce(p_cards, 1));
@@ -948,12 +952,12 @@ begin
     from jsonb_array_elements(coalesce(s -> 'custom', '[]')) with ordinality as t(c, i)
     where n <= (c ->> 'max_cards')::numeric and (c -> 'zones' ? zone or c -> 'zones' ? p_to)), '[]');
   if jsonb_array_length(cands) = 0 then return jsonb_build_object('error', 'This seller does not ship there yet'); end if;
-  lim := coalesce((s ->> 'untracked_max')::numeric, (d ->> 'untracked_max_default')::numeric);
-  if p_value > lim and exists (select 1 from jsonb_array_elements(cands) c where (c ->> 'tracked')::boolean) then
+  lim := least(coalesce((s ->> 'untracked_max')::numeric, (d ->> 'untracked_max_default')::numeric), (d ->> 'untracked_max_default')::numeric);
+  if (p_value > lim or coalesce(p_tracked, false)) and exists (select 1 from jsonb_array_elements(cands) c where (c ->> 'tracked')::boolean) then
     select c into pick from jsonb_array_elements(cands) c where (c ->> 'tracked')::boolean
     order by (c ->> 'cents')::numeric, c ->> 'method' collate "C" limit 1;
   else
-    if p_value > lim then warn := 'untracked'; end if;
+    if p_value > lim or coalesce(p_tracked, false) then warn := 'untracked'; end if;
     select c into pick from jsonb_array_elements(cands) c
     order by (c ->> 'cents')::numeric, (c ->> 'tracked')::boolean desc, c ->> 'method' collate "C" limit 1;
   end if;
@@ -962,13 +966,15 @@ begin
   return jsonb_build_object(
     'cost', case when free then 0 else round(((pick ->> 'cents')::numeric + round(handling * 100)) / 100, 2) end,
     'method', pick ->> 'method', 'name', pick ->> 'name', 'tracked', (pick ->> 'tracked')::boolean,
-    'zone', zone, 'grams', grams, 'mm', mm, 'free', free, 'warn', warn);
+    'zone', zone, 'grams', grams, 'mm', mm, 'free', free, 'warn', warn, 'limit', lim, 'need', p_value > lim,
+    'can_track', exists (select 1 from jsonb_array_elements(cands) c where (c ->> 'tracked')::boolean));
 end $$;
 
 -- postage for a seller's parcel to a country (anyone may ask: it is what the cart shows)
-create or replace function public.ship_quote(p_seller uuid, p_to text, p_cards int, p_value numeric)
+drop function if exists public.ship_quote(uuid, text, int, numeric);
+create or replace function public.ship_quote(p_seller uuid, p_to text, p_cards int, p_value numeric, p_tracked boolean default false)
 returns jsonb language sql stable security definer set search_path = public as $$
-  select public._ship_quote((select data from public.shipping_data where id), p.country_code, p.shipping, p_to, p_cards, p_value)
+  select public._ship_quote((select data from public.shipping_data where id), p.country_code, p.shipping, p_to, p_cards, p_value, p_tracked)
   from public.profiles p where p.id = p_seller;
 $$;
 
@@ -1013,6 +1019,13 @@ declare
   unit numeric;
   bid public.offers;
   addr jsonb;
+  trk jsonb := '{}';
+  unok jsonb := '{}';
+  joined jsonb := '[]';
+  first_new bigint;
+  paid numeric;
+  cost numeric;
+  was_tracked boolean;
 begin
   if p_user is null then raise exception 'Sign in first' using errcode = 'BH401'; end if;
   if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 100 then
@@ -1042,6 +1055,9 @@ begin
     if not found or l.status <> 'active' then raise exception 'A listing is no longer for sale' using errcode = 'BH409'; end if;
     if l.seller_id = p_user then raise exception 'You cannot buy your own listing' using errcode = 'BH422'; end if;
     if public.seller_away(l.seller_id) then raise exception 'The seller of % is on holiday', l.card_name using errcode = 'BH409'; end if;
+    if exists (select 1 from public.blocks b where b.blocker_id = l.seller_id and b.blocked_id = p_user) then
+      raise exception 'The seller of % does not sell to you', l.card_name using errcode = 'BH409';
+    end if;
     if l.quantity < q then raise exception 'Only % left of %', l.quantity, l.card_name using errcode = 'BH409'; end if;
     if p_status = 'awaiting_payment' and not (select payouts_enabled from public.profiles where id = l.seller_id) then
       raise exception 'The seller of % has not set up payouts yet', l.card_name using errcode = 'BH409';
@@ -1057,9 +1073,19 @@ begin
       unit := bid.price;
       update public.offers set status = 'used', decided_at = coalesce(decided_at, now()) where id = bid.id;
     end if;
+    -- the buyer's choices for this seller's parcel: tracked postage, or untracked at their own risk
+    if (it ->> 'tracked')::boolean is true then trk := trk || jsonb_build_object(l.seller_id::text, true); end if;
+    if (it ->> 'untracked_ok')::boolean is true then unok := unok || jsonb_build_object(l.seller_id::text, true); end if;
     grp := (groups ->> l.seller_id::text)::uuid;
     if grp is null then
-      grp := gen_random_uuid();
+      -- a parcel from this seller that is not sent yet: the new cards go in the same box (see "Add to an open parcel")
+      select o2.ship_group into grp from public.orders o2
+      where o2.buyer_id = p_user and o2.seller_id = l.seller_id and o2.ship_to = dest and o2.status = 'placed'
+        and o2.ship_group is not null and o2.created_at > now() - interval '14 days'
+        and not exists (select 1 from public.orders o3 where o3.ship_group = o2.ship_group and o3.status not in ('placed', 'cancelled'))
+      order by o2.created_at desc limit 1;
+      if grp is not null then joined := joined || to_jsonb(l.seller_id::text); end if;
+      grp := coalesce(grp, gen_random_uuid());
       groups := groups || jsonb_build_object(l.seller_id::text, grp);
     end if;
     update public.listings set quantity = quantity - q where id = l.id;
@@ -1077,25 +1103,38 @@ begin
       'description', concat_ws(' · ', o.set_name, o.number, o.condition, o.language, case when o.foil then 'Foil' end),
       'qty', q, 'unit_cents', round(o.unit_price * 100)::int);
   end loop;
-  -- one parcel per seller
-  for g in select o2.seller_id, o2.ship_group, min(o2.id) as first_id, sum(o2.quantity)::int as cards, sum(o2.total) as value,
+  -- one parcel per seller: postage for the whole box, less what was already paid for it when cards were added to an open parcel
+  for g in select o2.seller_id, o2.ship_group, sum(o2.quantity)::int as cards, sum(o2.total) as value,
                   p.username, p.country_code, p.shipping
            from public.orders o2 join public.profiles p on p.id = o2.seller_id
-           where o2.ship_group in (select (v #>> '{}')::uuid from jsonb_each(groups) e(k, v))
+           where o2.ship_group in (select (v #>> '{}')::uuid from jsonb_each(groups) e(k, v)) and o2.status <> 'cancelled'
            group by o2.seller_id, o2.ship_group, p.username, p.country_code, p.shipping order by min(o2.id) loop
-    quote := public._ship_quote(d, g.country_code, g.shipping, dest, g.cards, g.value);
+    select min(o2.id) into first_new from public.orders o2
+    where o2.ship_group = g.ship_group and o2.id in (select (x #>> '{}')::bigint from jsonb_array_elements(ids) x);
+    select coalesce(sum(o2.shipping), 0), coalesce(bool_or(o2.ship_tracked), false) into paid, was_tracked from public.orders o2
+    where o2.ship_group = g.ship_group and o2.status <> 'cancelled' and o2.id < first_new;
+    quote := public._ship_quote(d, g.country_code, g.shipping, dest, g.cards, g.value,
+                                coalesce((trk ->> g.seller_id::text)::boolean, false) or was_tracked);
     if quote ? 'error' then
       raise exception '%: %', g.username, quote ->> 'error' using errcode = 'BH409';
     end if;
-    update public.orders set shipping = (quote ->> 'cost')::numeric, ship_method = quote ->> 'name' where id = g.first_id;
-    postage := postage + (quote ->> 'cost')::numeric;
-    if (quote ->> 'cost')::numeric > 0 then
-      lines := lines || jsonb_build_object('order_id', g.first_id, 'name', 'Postage from ' || g.username,
+    if quote ->> 'warn' = 'untracked' and (quote ->> 'need')::boolean and not coalesce((unok ->> g.seller_id::text)::boolean, false) then
+      raise exception '%: parcels worth more than €% go tracked, and this seller has no tracked postage to your country. Choose "Send untracked" to take the risk', g.username, to_char((quote ->> 'limit')::numeric, 'FM999990') using errcode = 'BH409';
+    end if;
+    cost := greatest((quote ->> 'cost')::numeric - paid, 0);
+    update public.orders set shipping = cost where id = first_new;
+    update public.orders set ship_method = quote ->> 'name', ship_tracked = (quote ->> 'tracked')::boolean,
+      ship_untracked_ok = ship_untracked_ok or (quote ->> 'warn' = 'untracked' and (quote ->> 'need')::boolean)
+    where ship_group = g.ship_group and status <> 'cancelled';
+    postage := postage + cost;
+    if cost > 0 then
+      lines := lines || jsonb_build_object('order_id', first_new, 'name', case when paid > 0 or joined ? g.seller_id::text then 'Extra postage from ' else 'Postage from ' end || g.username,
         'description', concat_ws(' · ', quote ->> 'name', case when (quote ->> 'tracked')::boolean then 'tracked' end),
-        'qty', 1, 'unit_cents', round((quote ->> 'cost')::numeric * 100)::int);
+        'qty', 1, 'unit_cents', round(cost * 100)::int);
     end if;
   end loop;
-  return jsonb_build_object('order_ids', ids, 'lines', lines, 'shipping', postage, 'amount', amount + postage);
+  return jsonb_build_object('order_ids', ids, 'lines', lines, 'shipping', postage, 'amount', amount + postage,
+    'joined', (select coalesce(jsonb_agg(p.username), '[]') from public.profiles p where joined ? p.id::text));
 end $$;
 
 -- buy a whole cart at once (marketplaces without card payments): all or nothing
@@ -1103,16 +1142,17 @@ create or replace function public.buy_cart(p_items jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null then raise exception 'Sign in to buy'; end if;
+  if not public.aal_ok() then raise exception 'Enter the code from your authenticator app first (sign out and in again)'; end if;
   if exists (select 1 from public.app_settings where payments_required) then
     raise exception 'Pay at checkout: this marketplace takes card payments';
   end if;
   return public._reserve(auth.uid(), p_items, 'placed', 0, null);
 end $$;
 
-revoke all on function public._ship_quote(jsonb, text, jsonb, text, int, numeric) from public;
-grant execute on function public._ship_quote(jsonb, text, jsonb, text, int, numeric) to anon, authenticated;
-revoke all on function public.ship_quote(uuid, text, int, numeric) from public;
-grant execute on function public.ship_quote(uuid, text, int, numeric) to anon, authenticated;
+revoke all on function public._ship_quote(jsonb, text, jsonb, text, int, numeric, boolean) from public;
+grant execute on function public._ship_quote(jsonb, text, jsonb, text, int, numeric, boolean) to anon, authenticated;
+revoke all on function public.ship_quote(uuid, text, int, numeric, boolean) from public;
+grant execute on function public.ship_quote(uuid, text, int, numeric, boolean) to anon, authenticated;
 revoke all on function public._reserve(uuid, jsonb, text, numeric, bigint) from public, anon, authenticated;
 revoke all on function public.buy_cart(jsonb) from public, anon;
 grant execute on function public.buy_cart(jsonb) to authenticated;
@@ -1277,7 +1317,7 @@ begin
   where n.emailed_at is null and (n.created_at < now() - interval '1 day' or not exists (
     select 1 from auth.users u left join public.notify_prefs p on p.user_id = u.id
     where u.id = n.user_id and u.email is not null and u.email <> ''
-      and case n.kind when 'wish' then coalesce(p.email_alerts, true) when 'follow' then coalesce(p.email_alerts, true) when 'support' then true when 'order' then coalesce(p.email_orders, true)
+      and case n.kind when 'wish' then coalesce(p.email_alerts, true) when 'follow' then coalesce(p.email_alerts, true) when 'search' then coalesce(p.email_alerts, true) when 'support' then true when 'order' then coalesce(p.email_orders, true)
                       when 'message' then coalesce(p.email_orders, true) when 'offer' then coalesce(p.email_orders, true) else false end));
   return query
   with picked as (
@@ -1370,6 +1410,7 @@ begin
   select * into o from public.orders where id = p_order;
   if not found or me not in (o.buyer_id, o.seller_id) then raise exception 'Order not found'; end if;
   if o.status = 'awaiting_payment' then raise exception 'Messages open once the order is paid'; end if;
+  if public.blocked_between(o.buyer_id, o.seller_id) then raise exception 'One of you has blocked the other. Use Contact support for this order'; end if;
   if (select count(*) from public.messages where sender_id = me and created_at > now() - interval '1 hour') >= 60 then
     raise exception 'Too many messages. Wait a while and try again';
   end if;
@@ -1425,6 +1466,7 @@ begin
   if not l.accepts_offers then raise exception 'This seller does not take offers on this listing'; end if;
   if public.seller_away(l.seller_id) then raise exception 'This seller is on holiday'; end if;
   if l.seller_id = me then raise exception 'That is your own listing'; end if;
+  if public.blocked_between(me, l.seller_id) then raise exception 'This seller does not take offers from you'; end if;
   if p_qty is null or p_qty < 1 or p_qty > l.quantity then raise exception 'Choose 1 to % cards', l.quantity; end if;
   if pr is null or pr < 0.02 then raise exception 'Offer at least €0.02 a card'; end if;
   if pr >= l.price then raise exception 'Offer less than the asking price, or buy it now'; end if;
@@ -2054,3 +2096,314 @@ language sql security definer set search_path = public as $$
 $$;
 revoke all on function public.digest_claim(int) from public, anon, authenticated;
 revoke all on function public.digest_release(uuid[]) from public, anon, authenticated;
+
+-- =====================================================================
+-- Add to an open parcel and tracked postage (see _reserve and _ship_quote):
+-- ship_tracked = the parcel goes by a tracked method; ship_untracked_ok = the buyer chose untracked postage
+-- for a parcel that should have been tracked, at their own risk.
+-- =====================================================================
+alter table public.orders add column if not exists ship_tracked boolean not null default false;
+alter table public.orders add column if not exists ship_untracked_ok boolean not null default false;
+create index if not exists orders_open_parcel on public.orders (buyer_id, seller_id) where status = 'placed';
+
+-- =====================================================================
+-- Blocking a member: they cannot message you, make you offers or buy from you, and stop following you.
+-- Either side's block also stops messages on orders you already have (Contact support still works).
+-- =====================================================================
+create table if not exists public.blocks (
+  blocker_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  blocked_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  check (blocker_id <> blocked_id)
+);
+create index if not exists blocks_blocked on public.blocks (blocked_id);
+alter table public.blocks enable row level security;
+drop policy if exists "own blocks" on public.blocks;
+create policy "own blocks" on public.blocks for select to authenticated using (blocker_id = auth.uid());
+drop policy if exists "block" on public.blocks;
+create policy "block" on public.blocks for insert to authenticated with check (blocker_id = auth.uid());
+drop policy if exists "unblock" on public.blocks;
+create policy "unblock" on public.blocks for delete to authenticated using (blocker_id = auth.uid());
+revoke all on public.blocks from anon;
+revoke update on public.blocks from authenticated;
+
+create or replace function public.blocked_between(a uuid, b uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.blocks where (blocker_id = a and blocked_id = b) or (blocker_id = b and blocked_id = a));
+$$;
+revoke all on function public.blocked_between(uuid, uuid) from public, anon, authenticated;
+
+create or replace function public.block_cleanup() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.blocks where blocker_id = new.blocker_id) > 500 then
+    raise exception 'You can block up to 500 members';
+  end if;
+  delete from public.follows where user_id = new.blocked_id and seller_id = new.blocker_id;
+  update public.offers set status = 'declined', decided_at = now()
+  where status = 'pending' and ((seller_id = new.blocker_id and buyer_id = new.blocked_id) or (seller_id = new.blocked_id and buyer_id = new.blocker_id));
+  return new;
+end $$;
+drop trigger if exists blocks_cleanup on public.blocks;
+create trigger blocks_cleanup after insert on public.blocks for each row execute function public.block_cleanup();
+
+-- =====================================================================
+-- Two-way ratings: the seller rates the buyer of a parcel once it has been sent (one rating per order line,
+-- the website uses the parcel's first order). Shown next to the buyer's name on the Orders board and the shop page.
+-- =====================================================================
+create table if not exists public.buyer_reviews (
+  order_id bigint primary key references public.orders (id) on delete cascade,
+  buyer_id uuid not null references public.profiles (id) on delete cascade,
+  seller_id uuid not null references public.profiles (id) on delete cascade,
+  stars int not null check (stars between 1 and 5),
+  comment text check (comment is null or length(comment) <= 500),
+  created_at timestamptz not null default now()
+);
+create index if not exists buyer_reviews_buyer on public.buyer_reviews (buyer_id, created_at desc);
+alter table public.buyer_reviews enable row level security;
+drop policy if exists "buyer ratings are public" on public.buyer_reviews;
+create policy "buyer ratings are public" on public.buyer_reviews for select using (true);
+revoke insert, update, delete on public.buyer_reviews from anon, authenticated;
+
+create or replace function public.rate_buyer(p_order bigint, p_stars int, p_comment text default null)
+returns public.buyer_reviews language plpgsql security definer set search_path = public as $$
+declare o public.orders; r public.buyer_reviews;
+begin
+  if auth.uid() is null then raise exception 'Sign in first'; end if;
+  select * into o from public.orders where id = p_order;
+  if not found or o.seller_id <> auth.uid() then raise exception 'Order not found'; end if;
+  if o.status not in ('shipped', 'received') then raise exception 'Rate the buyer once the parcel is on its way'; end if;
+  -- one rating per parcel: it is kept on the parcel's first sent order
+  if o.ship_group is not null then
+    select * into o from public.orders where ship_group = o.ship_group and seller_id = o.seller_id and status in ('shipped', 'received') order by id limit 1;
+  end if;
+  if p_stars is null or p_stars not between 1 and 5 then raise exception 'Give 1 to 5 stars'; end if;
+  insert into public.buyer_reviews (order_id, buyer_id, seller_id, stars, comment)
+  values (o.id, o.buyer_id, o.seller_id, p_stars, nullif(trim(left(p_comment, 500)), ''))
+  on conflict (order_id) do update set stars = excluded.stars, comment = excluded.comment, created_at = now()
+  returning * into r;
+  return r;
+end $$;
+revoke all on function public.rate_buyer(bigint, int, text) from public, anon;
+grant execute on function public.rate_buyer(bigint, int, text) to authenticated;
+
+-- average stars as a buyer, number of ratings, and parcels bought that arrived (public)
+create or replace function public.buyer_stats(p_ids uuid[])
+returns table (buyer_id uuid, rating numeric, ratings int, parcels int)
+language sql stable security definer set search_path = public as $$
+  select p.id,
+         (select round(avg(stars), 1) from public.buyer_reviews r where r.buyer_id = p.id),
+         (select count(*)::int from public.buyer_reviews r where r.buyer_id = p.id),
+         (select count(distinct coalesce(o.ship_group::text, o.id::text))::int from public.orders o where o.buyer_id = p.id and o.status = 'received')
+  from public.profiles p where p.id = any (p_ids[1:200]);
+$$;
+grant execute on function public.buyer_stats(uuid[]) to anon, authenticated;
+
+-- =====================================================================
+-- Reporting a listing: members flag a fake, wrong or otherwise bad listing; the owner looks on the dashboard
+-- and takes it down or dismisses the report.
+-- =====================================================================
+create table if not exists public.listing_reports (
+  id bigint generated always as identity primary key,
+  listing_id bigint not null references public.listings (id) on delete cascade,
+  reporter_id uuid not null references public.profiles (id) on delete cascade,
+  seller_id uuid not null references public.profiles (id) on delete cascade,
+  reason text not null check (reason in ('fake', 'wrong_card', 'photo', 'price', 'offensive', 'other')),
+  body text check (body is null or length(body) <= 1000),
+  status text not null default 'open' check (status in ('open', 'removed', 'dismissed')),
+  decided_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists listing_reports_once on public.listing_reports (listing_id, reporter_id) where status = 'open';
+create index if not exists listing_reports_open on public.listing_reports (status, created_at desc);
+alter table public.listing_reports enable row level security;
+drop policy if exists "own reports" on public.listing_reports;
+create policy "own reports" on public.listing_reports for select to authenticated using (reporter_id = auth.uid());
+revoke insert, update, delete on public.listing_reports from anon, authenticated;
+
+create or replace function public.report_listing(p_listing bigint, p_reason text, p_body text default null)
+returns public.listing_reports language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); l public.listings; r public.listing_reports; txt text := nullif(btrim(coalesce(p_body, '')), '');
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  select * into l from public.listings where id = p_listing;
+  if not found or l.status <> 'active' then raise exception 'This listing is no longer for sale'; end if;
+  if l.seller_id = me then raise exception 'That is your own listing'; end if;
+  if p_reason is null or p_reason not in ('fake', 'wrong_card', 'photo', 'price', 'offensive', 'other') then raise exception 'Choose what is wrong'; end if;
+  if p_reason = 'other' and txt is null then raise exception 'Write what is wrong'; end if;
+  if length(txt) > 1000 then raise exception 'Keep it under 1,000 characters'; end if;
+  if exists (select 1 from public.listing_reports where listing_id = p_listing and reporter_id = me and status = 'open') then
+    raise exception 'You have already reported this listing';
+  end if;
+  if (select count(*) from public.listing_reports where reporter_id = me and created_at > now() - interval '1 day') >= 20 then
+    raise exception 'You have reported 20 listings today. Thank you: we look at them first';
+  end if;
+  insert into public.listing_reports (listing_id, reporter_id, seller_id, reason, body)
+  values (p_listing, me, l.seller_id, p_reason, txt) returning * into r;
+  -- the owner hears once per listing while reports on it are open
+  if (select count(*) from public.listing_reports where listing_id = p_listing and status = 'open') = 1 then
+    insert into public.notifications (user_id, kind, ref, title, body, link)
+    select a.user_id, 'support', r.id, 'Support: Listing reported', l.card_name || ' · ' || (select username from public.profiles where id = l.seller_id), 'admin'
+    from public.admins a;
+  end if;
+  return r;
+end $$;
+revoke all on function public.report_listing(bigint, text, text) from public, anon;
+grant execute on function public.report_listing(bigint, text, text) to authenticated;
+
+-- open reports, one row per listing, for the owner's dashboard
+create or replace function public.admin_reports(p_status text default 'open') returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Only the site owner can do this'; end if;
+  return coalesce((
+    select jsonb_agg(x order by x ->> 'last' desc) from (
+      select jsonb_build_object('listing_id', l.id, 'game', l.game, 'card_key', l.card_key, 'card_name', l.card_name,
+        'set_name', l.set_name, 'condition', l.condition, 'language', l.language, 'price', l.price, 'quantity', l.quantity,
+        'photos', to_jsonb(l.photos), 'listing_status', l.status, 'seller', s.username, 'seller_id', l.seller_id,
+        'status', min(r.status), 'last', max(r.created_at),
+        'reports', jsonb_agg(jsonb_build_object('id', r.id, 'reason', r.reason, 'body', r.body, 'by', u.username,
+          'at', r.created_at, 'status', r.status) order by r.created_at)) as x
+      from public.listing_reports r join public.listings l on l.id = r.listing_id
+      join public.profiles s on s.id = l.seller_id join public.profiles u on u.id = r.reporter_id
+      where p_status = 'all' or r.status = p_status
+      group by l.id, s.username
+      limit 200) t), '[]');
+end $$;
+revoke all on function public.admin_reports(text) from public, anon;
+grant execute on function public.admin_reports(text) to authenticated;
+
+-- take the listing down (the seller is told why) or dismiss the reports
+create or replace function public.admin_decide_report(p_listing bigint, p_remove boolean, p_note text default null)
+returns int language plpgsql security definer set search_path = public as $$
+declare l public.listings; n int; why text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if not public.is_admin() then raise exception 'Only the site owner can do this'; end if;
+  select * into l from public.listings where id = p_listing for update;
+  if not found then raise exception 'Listing not found'; end if;
+  update public.listing_reports set status = case when p_remove then 'removed' else 'dismissed' end, decided_at = now()
+  where listing_id = p_listing and status = 'open';
+  get diagnostics n = row_count;
+  if p_remove then
+    update public.listings set status = 'removed' where id = p_listing;
+    insert into public.notifications (user_id, kind, ref, title, body, link)
+    values (l.seller_id, 'support', l.id, 'Listing removed: ' || l.card_name,
+            coalesce(why, 'It broke the rules for listings. Contact support if you think this is a mistake'), 'account/listings');
+  end if;
+  return n;
+end $$;
+revoke all on function public.admin_decide_report(bigint, boolean, text) from public, anon;
+grant execute on function public.admin_decide_report(bigint, boolean, text) to authenticated;
+
+-- =====================================================================
+-- Saved searches: a search the member wants news about. A new or cheaper listing that matches puts a note
+-- in their bell (and an email, if they get price alerts by email); at most one note per search every 30 minutes.
+-- names: the English card names a search in another language stood for (the website fills it in).
+-- =====================================================================
+create table if not exists public.saved_searches (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  game text not null check (game in ('magic', 'pokemon', 'yugioh', 'onepiece')),
+  q text not null check (length(q) between 2 and 60),
+  names text[] not null default '{}' check (cardinality(names) <= 30),
+  set_code text check (set_code is null or length(set_code) <= 40),
+  max_price numeric(10, 2) check (max_price is null or max_price > 0),
+  min_cond text check (min_cond is null or min_cond in ('MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO')),
+  lang text check (lang is null or length(lang) <= 10),
+  first_ed boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists saved_searches_game on public.saved_searches (game);
+alter table public.saved_searches enable row level security;
+drop policy if exists "own searches" on public.saved_searches;
+create policy "own searches" on public.saved_searches for select to authenticated using (user_id = auth.uid());
+drop policy if exists "delete own searches" on public.saved_searches;
+create policy "delete own searches" on public.saved_searches for delete to authenticated using (user_id = auth.uid());
+revoke insert, update on public.saved_searches from anon, authenticated;
+revoke all on public.saved_searches from anon;
+
+create or replace function public.save_search(p_game text, p_q text, p_names text[] default '{}', p_set text default null,
+  p_max numeric default null, p_cond text default null, p_lang text default null, p_first_ed boolean default false)
+returns public.saved_searches language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); r public.saved_searches; v_q text := btrim(coalesce(p_q, ''));
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  if length(v_q) < 2 or length(v_q) > 60 then raise exception 'Search for 2 to 60 letters first'; end if;
+  if p_max is not null and (p_max <= 0 or p_max > 100000) then raise exception 'Write a price above €0'; end if;
+  if (select count(*) from public.saved_searches where user_id = me) >= 20 then raise exception 'You can save up to 20 searches. Delete one first'; end if;
+  if exists (select 1 from public.saved_searches where user_id = me and game = p_game and lower(saved_searches.q) = lower(v_q)
+             and set_code is not distinct from nullif(p_set, '') and max_price is not distinct from round(p_max, 2)
+             and min_cond is not distinct from nullif(p_cond, '') and lang is not distinct from nullif(p_lang, '')
+             and first_ed = coalesce(p_first_ed, false)) then
+    raise exception 'You have already saved this search';
+  end if;
+  insert into public.saved_searches (user_id, game, q, names, set_code, max_price, min_cond, lang, first_ed)
+  values (me, p_game, v_q, (coalesce((select array_agg(distinct n) from unnest(coalesce(p_names, '{}')) n where length(n) between 1 and 200), '{}'))[1:30],
+          nullif(p_set, ''), round(p_max, 2), nullif(p_cond, ''), nullif(p_lang, ''), coalesce(p_first_ed, false))
+  returning * into r;
+  return r;
+end $$;
+revoke all on function public.save_search(text, text, text[], text, numeric, text, text, boolean) from public, anon;
+grant execute on function public.save_search(text, text, text[], text, numeric, text, text, boolean) to authenticated;
+
+create or replace function public.cond_rank(c text) returns int language sql immutable as $$
+  select array_position(array['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'], c);
+$$;
+
+create or replace function public.notify_searches() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status <> 'active' or new.quantity < 1 or public.seller_away(new.seller_id) then return new; end if;
+  if tg_op = 'UPDATE' and not (new.price < old.price or old.quantity < 1 or old.status <> 'active') then return new; end if;
+  insert into public.notifications (user_id, kind, ref, title, body, link)
+  select s.user_id, 'search', s.id, 'Found for "' || s.q || '": ' || new.card_name,
+         format('%s× %s %s at €%s', new.quantity, new.condition, new.language, to_char(new.price, 'FM999990.00'))
+           || coalesce(' · ' || new.set_name, ''),
+         'find/' || s.id
+  from public.saved_searches s
+  where s.game = new.game and s.user_id <> new.seller_id
+    and (new.card_name = any (s.names) or strpos(lower(new.card_name), lower(s.q)) > 0)
+    and (s.set_code is null or new.set_code = s.set_code)
+    and (s.max_price is null or new.price <= s.max_price)
+    and (s.min_cond is null or public.cond_rank(new.condition) <= public.cond_rank(s.min_cond))
+    and (s.lang is null or new.language = s.lang)
+    and (not s.first_ed or new.first_ed)
+    and not public.blocked_between(s.user_id, new.seller_id)
+    and not exists (select 1 from public.notifications n where n.user_id = s.user_id and n.kind = 'search'
+                    and n.ref = s.id and n.created_at > now() - interval '30 minutes');
+  return new;
+end $$;
+drop trigger if exists listings_notify_searches on public.listings;
+create trigger listings_notify_searches after insert or update of price, quantity, status on public.listings
+  for each row execute function public.notify_searches();
+
+-- =====================================================================
+-- Two-step sign-in (Supabase Auth, authenticator app codes). A member who has turned it on must have entered
+-- a code in this session (aal2) before making Seller API keys.
+-- =====================================================================
+create or replace function public.aal_ok() returns boolean
+language plpgsql stable security definer set search_path = public as $$
+begin
+  return coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+      or not exists (select 1 from auth.mfa_factors f where f.user_id = auth.uid() and f.status = 'verified');
+end $$;
+revoke all on function public.aal_ok() from public, anon;
+grant execute on function public.aal_ok() to authenticated;
+
+-- Members with two-step sign-in on must enter their code before they can read or change their private data
+-- (address, orders, messages, email settings, API keys, blocks, saved searches) or change listings.
+-- "restrictive": these come on top of the ordinary rules above.
+do $$
+declare t text;
+begin
+  foreach t in array array['addresses', 'orders', 'messages', 'notify_prefs', 'api_keys', 'blocks', 'saved_searches'] loop
+    execute format('drop policy if exists "two-step sign-in" on public.%I', t);
+    execute format('create policy "two-step sign-in" on public.%I as restrictive for all to authenticated using ((select public.aal_ok())) with check ((select public.aal_ok()))', t);
+  end loop;
+  foreach t in array array['insert', 'update', 'delete'] loop
+    execute format('drop policy if exists "two-step sign-in %s" on public.listings', t);
+    execute format('create policy "two-step sign-in %s" on public.listings as restrictive for %s to authenticated %s ((select public.aal_ok()))',
+                   t, t, case when t = 'insert' then 'with check' else 'using' end);
+  end loop;
+end $$;

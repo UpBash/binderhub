@@ -63,8 +63,10 @@
   }
 
   /* seller: { country, shipping }  (shipping as saved by the seller; may be null)
-     returns { cost, method, name, tracked, zone, grams, mm, free, warn } or { error } */
-  function quote(data, seller, to, cards, value) {
+     tracked: the buyer asked for tracked postage. Parcels worth more than data.untracked_max_default (€25) always go
+     tracked; a seller can set a lower limit, not a higher one.
+     returns { cost, method, name, tracked, zone, grams, mm, free, warn, limit, need, can_track } or { error } */
+  function quote(data, seller, to, cards, value, tracked) {
     const from = seller && seller.country;
     if (!to) return { error: 'Choose the country to ship to' };
     if (!from) return { error: 'This seller has not set their country yet' };
@@ -91,8 +93,8 @@
       if (n <= c.max_cards && matches(c, zone, to)) cands.push({ method: c.id, name: c.name, tracked: c.tracked, cents: Math.round(c.price * 100) });
     }
     if (!cands.length) return { error: 'This seller does not ship there yet' };
-    const limit = s.untracked_max === null ? data.untracked_max_default : s.untracked_max;
-    const needTracked = value > limit;
+    const limit = Math.min(s.untracked_max === null ? data.untracked_max_default : s.untracked_max, data.untracked_max_default);
+    const need = value > limit, needTracked = need || !!tracked, canTrack = cands.some(c => c.tracked);
     let pool = needTracked ? cands.filter(c => c.tracked) : cands;
     let warn = null;
     if (!pool.length) { pool = cands; warn = 'untracked' }
@@ -100,7 +102,7 @@
     const pick = pool[0];
     const free = s.free_over !== null && value >= s.free_over;
     const cost = free ? 0 : (pick.cents + Math.round(s.handling * 100)) / 100;
-    return { cost, method: pick.method, name: pick.name, tracked: pick.tracked, zone, grams: p.grams, mm: p.mm, free, warn };
+    return { cost, method: pick.method, name: pick.name, tracked: pick.tracked, zone, grams: p.grams, mm: p.mm, free, warn, limit, need, can_track: canTrack };
   }
 
   // every country a buyer can choose, grouped for a <select>

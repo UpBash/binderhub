@@ -47,7 +47,22 @@
   const shipFromFile = () => shipFile || (shipFile = fetch('data/shipping.json').then(r => { if (!r.ok) throw 0; return r.json() })
     .catch(() => { shipFile = null; fail('Could not load the postage table. Check your connection and try again') }));
   const checkPhotos = p => { if (p !== undefined && !(Array.isArray(p) && p.length <= 4 && p.every(x => typeof x === 'string'))) fail('Up to 4 photos a listing') };
-  const items_ = items => items.map(i => ({ listing_id: +i.listing_id, qty: +i.qty, ...(i.offer_id ? { offer_id: +i.offer_id } : {}) }));
+  const items_ = items => items.map(i => ({ listing_id: +i.listing_id, qty: +i.qty, ...(i.offer_id ? { offer_id: +i.offer_id } : {}), ...(i.tracked ? { tracked: true } : {}), ...(i.untracked_ok ? { untracked_ok: true } : {}) }));
+  /* reporting a listing, saved searches and two-step sign-in: the same rules as report_listing, save_search in schema.sql */
+  const REPORTS = ['fake', 'wrong_card', 'photo', 'price', 'offensive', 'other'];
+  const checkReport = (reason, body) => {
+    if (!REPORTS.includes(reason)) fail('Choose what is wrong');
+    body = (body || '').trim(); if (reason === 'other' && !body) fail('Write what is wrong');
+    if (body.length > 1000) fail('Keep it under 1,000 characters'); return body || null;
+  };
+  const cleanSearch = s => {
+    const q_ = String(s.q || '').trim(); if (q_.length < 2 || q_.length > 60) fail('Search for 2 to 60 letters first');
+    const max = s.max_price === '' || s.max_price == null ? null : +(+s.max_price).toFixed(2);
+    if (max !== null && !(max > 0 && max <= 100000)) fail('Write a price above €0');
+    return { game: s.game, q: q_, names: [...new Set((s.names || []).filter(n => n && n.length <= 200))].slice(0, 30), set_code: s.set_code || null, max_price: max,
+      min_cond: s.min_cond || null, lang: s.lang || null, first_ed: !!s.first_ed };
+  };
+  const checkCode = c => { c = String(c || '').replace(/\s/g, ''); if (!/^\d{6}$/.test(c)) fail('Type the 6-digit code from your app'); return c };
   const checkMsg = t => { t = (t || '').trim(); if (!t) fail('Write a message first'); if (t.length > 1000) fail('Keep a message under 1,000 characters'); return t };
   // special copies: first edition, signed, altered (sent only when set, so an older database still takes plain listings)
   const FLAGS = ['first_ed', 'signed', 'altered'];
@@ -366,6 +381,44 @@
       },
       async sellerListings(id) { return q(sb.from('listings').select('*').eq('seller_id', id).eq('status', 'active').gt('quantity', 0).order('created_at', { ascending: false }).limit(500)) },
       async leaveReview(orderId, stars, comment) { checkReview(stars, comment); return q(sb.rpc('leave_review', { p_order: orderId, p_stars: stars, p_comment: comment || '' })) },
+      /* the seller rates the buyer; buyer ratings are public */
+      async rateBuyer(orderId, stars, comment) { checkReview(stars, comment); try { return await q(sb.rpc('rate_buyer', { p_order: +orderId, p_stars: stars, p_comment: comment || '' })) } catch (e) { if (notYet(e)) fail('Buyer ratings start with the next site update'); throw e } },
+      async buyerReviewsGiven() { try { return await q(sb.from('buyer_reviews').select('order_id,stars,comment').eq('seller_id', uid())) } catch (e) { return [] } },
+      async buyerStats(ids) {
+        const out = {}; ids = [...new Set(ids)].filter(Boolean).slice(0, 200);
+        if (!ids.length) return out;
+        try { (await q(sb.rpc('buyer_stats', { p_ids: ids }))).forEach(r => out[r.buyer_id] = { rating: r.rating === null ? null : +r.rating, ratings: r.ratings, parcels: r.parcels }) } catch (e) { }
+        return out;
+      },
+      async buyerReviews(id) { try { return await q(sb.from('buyer_reviews').select('stars,comment,created_at,seller:profiles!buyer_reviews_seller_id_fkey(username)').eq('buyer_id', id).order('created_at', { ascending: false }).limit(50)) } catch (e) { return [] } },
+      /* blocking members */
+      async blocks() { if (!me) return []; try { return await q(sb.from('blocks').select('blocked_id, created_at, member:profiles!blocks_blocked_id_fkey(username)').eq('blocker_id', uid()).order('created_at', { ascending: false })) } catch (e) { if (notYet(e)) return undefined; throw e } },
+      async block(id) { const me_ = uid(); if (id === me_) fail('That is you'); try { await q(sb.from('blocks').insert({ blocked_id: id })) } catch (e) { if (notYet(e)) fail('Blocking starts with the next site update'); if (!/duplicate|unique/i.test(e.message)) throw e } },
+      async unblock(id) { await q(sb.from('blocks').delete().eq('blocker_id', uid()).eq('blocked_id', id)) },
+      /* reporting a listing; the owner decides */
+      async reportListing(id, reason, body) { uid(); body = checkReport(reason, body); try { return await q(sb.rpc('report_listing', { p_listing: +id, p_reason: reason, p_body: body })) } catch (e) { if (notYet(e)) fail('Reports start with the next site update. Use Contact support for now'); throw e } },
+      async adminReports(status) { try { return await q(sb.rpc('admin_reports', { p_status: status || 'open' })) } catch (e) { if (notYet(e)) return undefined; throw e } },
+      async adminDecideReport(listingId, remove, note) { return q(sb.rpc('admin_decide_report', { p_listing: +listingId, p_remove: !!remove, p_note: (note || '').trim().slice(0, 300) || null })) },
+      /* saved searches */
+      async savedSearches() { if (!me) return []; try { return await q(sb.from('saved_searches').select('*').eq('user_id', uid()).order('created_at', { ascending: false })) } catch (e) { if (notYet(e)) return undefined; throw e } },
+      async saveSearch(s) { uid(); const c = cleanSearch(s); try { return await q(sb.rpc('save_search', { p_game: c.game, p_q: c.q, p_names: c.names, p_set: c.set_code, p_max: c.max_price, p_cond: c.min_cond, p_lang: c.lang, p_first_ed: c.first_ed })) } catch (e) { if (notYet(e)) fail('Saved searches start with the next site update'); throw e } },
+      async deleteSearch(id) { await q(sb.from('saved_searches').delete().eq('id', +id).eq('user_id', uid())) },
+      /* two-step sign-in with an authenticator app (Supabase Auth TOTP) */
+      async mfaStatus() {
+        if (!me) return { on: false, needCode: false };
+        const f = await q(sb.auth.mfa.listFactors()), a = await q(sb.auth.mfa.getAuthenticatorAssuranceLevel());
+        const v = (f.totp || []).filter(x => x.status === 'verified');
+        return { on: !!v.length, factorId: v.length ? v[0].id : null, needCode: !!(a && a.nextLevel === 'aal2' && a.currentLevel !== 'aal2') };
+      },
+      async mfaEnroll() {
+        uid(); const f = await q(sb.auth.mfa.listFactors());
+        for (const x of (f.all || []).filter(x => x.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: x.id });
+        const d = await q(sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Binderhub ' + new Date().toISOString().slice(0, 16) }));
+        return { id: d.id, qr: d.totp.qr_code, secret: d.totp.secret, uri: d.totp.uri };
+      },
+      async mfaVerify(factorId, code) { code = checkCode(code); try { await q(sb.auth.mfa.challengeAndVerify({ factorId, code })) } catch (e) { if (/invalid|expired/i.test(e.message)) fail('That code is wrong or too old. Try the newest one'); throw e } },
+      async mfaCode(code) { const s_ = await api.mfaStatus(); if (!s_.factorId) fail('Two-step sign-in is off'); await api.mfaVerify(s_.factorId, code) },
+      async mfaDisable(code) { const s_ = await api.mfaStatus(); if (!s_.factorId) return; await api.mfaVerify(s_.factorId, code); await q(sb.auth.mfa.unenroll({ factorId: s_.factorId })) },
       /* notifications */
       async notifications() { uid(); return q(sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(30)) },
       async markRead() { await q(sb.from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', uid()).is('read_at', null)) },
@@ -412,6 +465,33 @@
         .filter(w => !(db.notes || []).some(n => n.user_id === w.user_id && n.kind === 'wish' && n.ref === l.id && Date.parse(n.created_at) > day))
         .forEach(w => note(w.user_id, 'wish', l.id, l.card_name + ' is for sale', `${l.quantity}× ${l.condition} ${l.language} at ${eur(l.price)}` + (l.set_name ? ' · ' + l.set_name : ''), 'card:' + l.game + '|' + l.card_key));
     }
+    const blockedDemo = (a, b) => (db.blocks || []).some(x => (x.blocker_id === a && x.blocked_id === b) || (x.blocker_id === b && x.blocked_id === a));
+    const CR = ['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'];
+    // the same as notify_searches in schema.sql
+    function searchAlerts(l, old) {
+      if (l.status !== 'active' || l.quantity < 1 || away(l.seller_id)) return;
+      if (old && !(l.price < old.price || old.quantity < 1 || old.status !== 'active')) return;
+      const half = Date.now() - 18e5;
+      (db.searches || []).filter(x => x.game === l.game && x.user_id !== l.seller_id && ((x.names || []).includes(l.card_name) || l.card_name.toLowerCase().includes(x.q.toLowerCase()))
+        && (!x.set_code || l.set_code === x.set_code) && (x.max_price == null || l.price <= x.max_price) && (!x.min_cond || CR.indexOf(l.condition) <= CR.indexOf(x.min_cond))
+        && (!x.lang || l.language === x.lang) && (!x.first_ed || l.first_ed) && !blockedDemo(x.user_id, l.seller_id)
+        && !(db.notes || []).some(n => n.user_id === x.user_id && n.kind === 'search' && n.ref === x.id && Date.parse(n.created_at) > half))
+        .forEach(x => note(x.user_id, 'search', x.id, `Found for "${x.q}": ${l.card_name}`, `${l.quantity}× ${l.condition} ${l.language} at ${eur(l.price)}` + (l.set_name ? ' · ' + l.set_name : ''), 'find/' + x.id));
+    }
+    // authenticator app codes (RFC 6238, 30 seconds, 6 digits): the demo checks them itself
+    const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    const b32 = n => { const b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map(x => B32[x & 31]).join('') };
+    async function totp(secret, step) {
+      let bits = ''; for (const c of secret) bits += B32.indexOf(c).toString(2).padStart(5, '0');
+      const key = new Uint8Array(Math.floor(bits.length / 8)).map((_, i) => parseInt(bits.slice(i * 8, i * 8 + 8), 2));
+      const msg = new Uint8Array(8); let t = step; for (let i = 7; i >= 0; i--) { msg[i] = t & 255; t = Math.floor(t / 256) }
+      const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+      const h = new Uint8Array(await crypto.subtle.sign('HMAC', k, msg)), o = h[19] & 15;
+      return String((((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1e6).padStart(6, '0');
+    }
+    async function codeOk(secret, code) { const st = Math.floor(Date.now() / 30000); for (const d of [0, -1, 1]) if (await totp(secret, st + d) === code) return true; return false }
+    const AAL = 'bh-demo-aal';
+    const aal2 = () => { try { return localStorage.getItem(AAL) === (me && me.id) } catch (e) { return false } };
     function orderNote(o, actor) {
       const what = o.quantity + '× ' + o.card_name, body = `Order #${o.id} · ${eur(o.total)}`;
       if (o.status === 'placed') note(o.seller_id, 'order', o.id, 'New order: ' + what, body, 'orders');
@@ -444,7 +524,7 @@
     const pub = u => ({ id: u.id, username: u.username, country: u.country || null, bio: u.bio || null, created_at: u.created_at, country_code: u.country_code || null, shipping: u.shipping || null, away: !!u.away, away_until: u.away_until || null });
     const away = id => isAway(db.users.find(x => x.id === id));
     const vis = l => l.status === 'active' && !away(l.seller_id);
-    const set = u => { const was = me && me.id; me = u ? { id: u.id, email: u.email } : null; try { u ? localStorage.setItem(SES, u.id) : localStorage.removeItem(SES) } catch (e) { } return was };
+    const set = u => { const was = me && me.id; me = u ? { id: u.id, email: u.email } : null; try { u ? localStorage.setItem(SES, u.id) : localStorage.removeItem(SES); if (!u || localStorage.getItem(AAL) !== u.id) localStorage.removeItem(AAL) } catch (e) { } return was };
     const fresh = () => { db = read() || db };
     const api = {
       mode: 'demo', LANGS, providers: cfg.providers || [], apiBase: API_BASE,
@@ -562,17 +642,17 @@
       async addListing(r) {
         const row = { ...pick(r, [...LISTING_FIELDS, 'photos']) }; checkListing(row); checkPhotos(row.photos); fresh();
         flagsOnly({ ...row }); const l = { id: db.seq++, seller_id: uid(), status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, first_ed: false, signed: false, altered: false, photos: [], accepts_offers: true, ...row };
-        db.listings.push(l); wishAlerts(l, null); followAlerts([l]); save(); return l;
+        db.listings.push(l); wishAlerts(l, null); searchAlerts(l, null); followAlerts([l]); save(); return l;
       },
       async addListings(rows) {
         const me_ = uid(), all = rows.map(r => { const row = pick(r, LISTING_FIELDS); flagsOnly({ ...row }); checkListing(row); return row }); fresh();
-        const made = all.map(row => { const l = { id: db.seq++, seller_id: me_, status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, first_ed: false, signed: false, altered: false, photos: [], accepts_offers: true, ...row }; db.listings.push(l); wishAlerts(l, null); return l });
+        const made = all.map(row => { const l = { id: db.seq++, seller_id: me_, status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, first_ed: false, signed: false, altered: false, photos: [], accepts_offers: true, ...row }; db.listings.push(l); wishAlerts(l, null); searchAlerts(l, null); return l });
         followAlerts(made); save(); return all.length;
       },
       async updateListing(id, p) {
         const row = pick(p, ['price', 'quantity', 'photos', 'accepts_offers']); checkListing({ price: 1, quantity: 1, ...row }); checkPhotos(row.photos); fresh();
         const l = db.listings.find(x => x.id === id && x.seller_id === uid()) || fail('Listing not found');
-        const old = { ...l }; Object.assign(l, row, { updated_at: now() }); wishAlerts(l, old); save(); return l;
+        const old = { ...l }; Object.assign(l, row, { updated_at: now() }); wishAlerts(l, old); searchAlerts(l, old); save(); return l;
       },
       async removeListing(id) { fresh(); const l = db.listings.find(x => x.id === id && x.seller_id === uid()); if (l) { l.status = 'removed'; save() } },
       /* photos live inside this browser's storage, as data addresses */
@@ -694,14 +774,14 @@
         const ad = (db.addresses || {})[me_];
         if (!ad) fail('Add your postal address (Account → Settings) so sellers can send your cards');
         const shipAddr = Object.fromEntries(Object.entries({ name: ad.name, line1: ad.line1, line2: ad.line2, postcode: ad.postcode, city: ad.city, country: dest }).filter(([, v]) => v != null));
-        const take = new Map(), groups = new Map();
-        const unit = new Map();
+        const take = new Map(), unit = new Map(), trk = new Set(), unok = new Set(), sellers = [];
         for (const it of [...items].sort((a, b) => a.listing_id - b.listing_id)) {
           const q = +it.qty, l = db.listings.find(x => x.id === +it.listing_id);
           if (!(Number.isInteger(q) && q >= 1)) fail('Quantity must be 1 or more');
           if (!l || l.status !== 'active') fail('A listing is no longer for sale');
           if (l.seller_id === me_) fail('You cannot buy your own listing');
           if (away(l.seller_id)) fail(`The seller of ${l.card_name} is on holiday`);
+          if ((db.blocks || []).some(b => b.blocker_id === l.seller_id && b.blocked_id === me_)) fail(`The seller of ${l.card_name} does not sell to you`);
           let p = l.price;
           if (it.offer_id) {
             const b = (db.bids || []).find(x => x.id === +it.offer_id);
@@ -713,35 +793,45 @@
           const used = (take.get(l.id) || 0) + q;
           if (l.quantity < used) fail(`Only ${l.quantity} left of ${l.card_name}`);
           take.set(l.id, used);
-          if (!groups.has(l.seller_id)) groups.set(l.seller_id, { cards: 0, value: 0 });
-          const g = groups.get(l.seller_id); g.cards += q; g.value += p * q;
+          if (it.tracked) trk.add(l.seller_id); if (it.untracked_ok) unok.add(l.seller_id);
+          if (!sellers.includes(l.seller_id)) sellers.push(l.seller_id);
         }
-        const quotes = new Map();
-        for (const [sid, g] of groups) {
+        // the same as public._reserve: a parcel from this seller that is not sent yet takes the new cards too
+        const open = sid => { const xs = db.orders.filter(o => o.buyer_id === me_ && o.seller_id === sid && o.ship_to === dest && o.status === 'placed' && o.ship_group && Date.parse(o.created_at) > Date.now() - 14 * 864e5)
+          .filter(o => !db.orders.some(x => x.ship_group === o.ship_group && !['placed', 'cancelled'].includes(x.status))).sort((a, b) => b.id - a.id); return xs.length ? xs[0].ship_group : null };
+        const grp = new Map(), joined = [];
+        for (const sid of sellers) { const g = open(sid); if (g) joined.push(sid); grp.set(sid, g || crypto.randomUUID()) }
+        const plan = new Map();
+        for (const sid of sellers) {
+          const old = db.orders.filter(o => o.ship_group === grp.get(sid) && o.status !== 'cancelled');
+          let cards = old.reduce((a, o) => a + o.quantity, 0), value = old.reduce((a, o) => a + o.total, 0);
+          for (const it of items) { const l = db.listings.find(x => x.id === +it.listing_id); if (l.seller_id === sid) { cards += +it.qty; value += unit.get(it) * it.qty } }
           const u = db.users.find(x => x.id === sid) || {};
-          const qt = window.BHShip.quote(data, { country: u.country_code, shipping: u.shipping }, dest, g.cards, +g.value.toFixed(2));
+          const qt = window.BHShip.quote(data, { country: u.country_code, shipping: u.shipping }, dest, cards, +value.toFixed(2), trk.has(sid) || old.some(o => o.ship_tracked));
           if (qt.error) fail(`${u.username || 'A seller'}: ${qt.error}`);
-          quotes.set(sid, qt);
+          if (qt.warn === 'untracked' && qt.need && !unok.has(sid)) fail(`${u.username}: parcels worth more than €${qt.limit} go tracked, and this seller has no tracked postage to your country. Choose "Send untracked" to take the risk`);
+          const paid = old.reduce((a, o) => a + (o.shipping || 0), 0);
+          plan.set(sid, { qt, cost: +Math.max(qt.cost - paid, 0).toFixed(2), old });
         }
-        const ids = [], first = new Map(); let amount = 0, shipping = 0;
+        const ids = [], first = new Set(); let amount = 0, shipping = 0;
         for (const it of [...items].sort((a, b) => a.listing_id - b.listing_id)) {
-          const l = db.listings.find(x => x.id === +it.listing_id), q = +it.qty, p = unit.get(it);
+          const l = db.listings.find(x => x.id === +it.listing_id), q = +it.qty, p = unit.get(it), pl = plan.get(l.seller_id);
           l.quantity -= q;
           if (it.offer_id) { const b = db.bids.find(x => x.id === +it.offer_id); b.status = 'used'; b.decided_at = b.decided_at || now() }
-          if (!first.has(l.seller_id)) first.set(l.seller_id, crypto.randomUUID());
-          const o = { id: db.seq++, buyer_id: me_, seller_id: l.seller_id, listing_id: l.id, ...pick(l, [...CARD_FIELDS, 'condition', 'language', 'foil']), first_ed: !!l.first_ed, signed: !!l.signed, altered: !!l.altered, ship_address: shipAddr, refunded: 0, unit_price: p, quantity: q, total: +(p * q).toFixed(2), offer_id: it.offer_id ? +it.offer_id : null, status: 'placed', shipping: 0, ship_method: null, ship_group: first.get(l.seller_id), ship_to: dest, created_at: now(), updated_at: now() };
+          const o = { id: db.seq++, buyer_id: me_, seller_id: l.seller_id, listing_id: l.id, ...pick(l, [...CARD_FIELDS, 'condition', 'language', 'foil']), first_ed: !!l.first_ed, signed: !!l.signed, altered: !!l.altered, ship_address: shipAddr, refunded: 0, unit_price: p, quantity: q, total: +(p * q).toFixed(2), offer_id: it.offer_id ? +it.offer_id : null, status: 'placed', shipping: 0, ship_method: null, ship_tracked: false, ship_untracked_ok: false, ship_group: grp.get(l.seller_id), ship_to: dest, created_at: now(), updated_at: now() };
           db.orders.push(o); ids.push(o.id); amount += o.total;
-          const qt = quotes.get(l.seller_id);
-          if (qt) { o.shipping = qt.cost; o.ship_method = qt.name; shipping += qt.cost; quotes.delete(l.seller_id) }
+          if (!first.has(l.seller_id)) { first.add(l.seller_id); o.shipping = pl.cost; shipping += pl.cost }
           orderNote(o, me_);
         }
-        save(); return { order_ids: ids, shipping: +shipping.toFixed(2), amount: +(amount + shipping).toFixed(2) };
+        for (const [sid, pl] of plan) db.orders.filter(o => o.ship_group === grp.get(sid) && o.status !== 'cancelled').forEach(o => { o.ship_method = pl.qt.name; o.ship_tracked = !!pl.qt.tracked; o.ship_untracked_ok = o.ship_untracked_ok || (pl.qt.warn === 'untracked' && pl.qt.need) });
+        save(); return { order_ids: ids, shipping: +shipping.toFixed(2), amount: +(amount + shipping).toFixed(2), joined: joined.map(id => (db.users.find(x => x.id === id) || {}).username) };
       },
       async makeOffer(listingId, qty, price) {
         await wait(); fresh(); const me_ = uid(), l = db.listings.find(x => x.id === +listingId), pr = Math.round(+price * 100) / 100; qty = +qty;
         if (!l || l.status !== 'active' || l.quantity < 1) fail('This listing is no longer for sale');
         if (l.accepts_offers === false) fail('This seller does not take offers on this listing');
         if (away(l.seller_id)) fail('This seller is on holiday');
+        if (blockedDemo(me_, l.seller_id)) fail('This seller does not take offers from you');
         if (l.seller_id === me_) fail('That is your own listing');
         if (!(Number.isInteger(qty) && qty >= 1 && qty <= l.quantity)) fail(`Choose 1 to ${l.quantity} cards`);
         if (!(pr >= 0.02)) fail('Offer at least €0.02 a card');
@@ -789,6 +879,7 @@
       async sendMessage(orderId, body) {
         const txt = checkMsg(body); await wait(); fresh(); const me_ = uid(), o = db.orders.find(x => x.id === +orderId && (x.buyer_id === me_ || x.seller_id === me_)) || fail('Order not found');
         if (o.status === 'awaiting_payment') fail('Messages open once the order is paid');
+        if (blockedDemo(o.buyer_id, o.seller_id)) fail('One of you has blocked the other. Use Contact support for this order');
         db.msgs = db.msgs || [];
         if (db.msgs.filter(m => m.sender_id === me_ && Date.parse(m.created_at) > Date.now() - 36e5).length >= 60) fail('Too many messages. Wait a while and try again');
         const m = { id: db.seq++, order_id: o.id, sender_id: me_, body: txt, created_at: now(), read_at: null }; db.msgs.push(m);
@@ -831,6 +922,75 @@
         if (o.status === 'shipped' && n && n !== was) note(o.buyer_id, 'order', o.id, `Tracking added: ${o.quantity}× ${o.card_name}`, `Order #${o.id} · Tracking ${n}`, 'account/purchases');
         save(); return all.length;
       },
+      async rateBuyer(orderId, stars, comment) {
+        checkReview(stars, comment); await wait(); fresh(); const me_ = uid(); let o = db.orders.find(x => x.id === +orderId && x.seller_id === me_) || fail('Order not found');
+        if (!['shipped', 'received'].includes(o.status)) fail('Rate the buyer once the parcel is on its way');
+        if (o.ship_group) o = db.orders.filter(x => x.ship_group === o.ship_group && x.seller_id === me_ && ['shipped', 'received'].includes(x.status)).sort((a, b) => a.id - b.id)[0];
+        db.breviews = (db.breviews || []).filter(r => r.order_id !== o.id);
+        const r = { order_id: o.id, buyer_id: o.buyer_id, seller_id: me_, stars, comment: (comment || '').trim().slice(0, 500) || null, created_at: now() };
+        db.breviews.push(r); save(); return r;
+      },
+      async buyerReviewsGiven() { fresh(); const me_ = uid(); return (db.breviews || []).filter(r => r.seller_id === me_) },
+      async buyerStats(ids) {
+        fresh(); const out = {};
+        for (const id of new Set(ids)) { const rs = (db.breviews || []).filter(r => r.buyer_id === id);
+          out[id] = { rating: rs.length ? Math.round(rs.reduce((a, r) => a + r.stars, 0) / rs.length * 10) / 10 : null, ratings: rs.length,
+            parcels: new Set(db.orders.filter(o => o.buyer_id === id && o.status === 'received').map(o => o.ship_group || o.id)).size } }
+        return out;
+      },
+      async buyerReviews(id) { fresh(); return (db.breviews || []).filter(r => r.buyer_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(r => ({ ...r, seller: prof(r.seller_id) })) },
+      async blocks() { if (!me) return []; fresh(); const me_ = uid(); return (db.blocks || []).filter(b => b.blocker_id === me_).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(b => ({ ...b, member: prof(b.blocked_id) })) },
+      async block(id) {
+        await wait(); fresh(); const me_ = uid(); if (id === me_) fail('That is you'); db.blocks = db.blocks || [];
+        if (db.blocks.some(b => b.blocker_id === me_ && b.blocked_id === id)) return;
+        if (db.blocks.filter(b => b.blocker_id === me_).length >= 500) fail('You can block up to 500 members');
+        db.blocks.push({ blocker_id: me_, blocked_id: id, created_at: now() });
+        db.follows = (db.follows || []).filter(f => !(f.user_id === id && f.seller_id === me_));
+        (db.bids || []).filter(b => b.status === 'pending' && ((b.seller_id === me_ && b.buyer_id === id) || (b.seller_id === id && b.buyer_id === me_))).forEach(b => { b.status = 'declined'; b.decided_at = now() });
+        save();
+      },
+      async unblock(id) { fresh(); const me_ = uid(); db.blocks = (db.blocks || []).filter(b => !(b.blocker_id === me_ && b.blocked_id === id)); save() },
+      async reportListing(id, reason, body) {
+        body = checkReport(reason, body); await wait(); fresh(); const me_ = uid(), l = db.listings.find(x => x.id === +id);
+        if (!l || l.status !== 'active') fail('This listing is no longer for sale');
+        if (l.seller_id === me_) fail('That is your own listing');
+        db.reports = db.reports || [];
+        if (db.reports.some(r => r.listing_id === l.id && r.reporter_id === me_ && r.status === 'open')) fail('You have already reported this listing');
+        if (db.reports.filter(r => r.reporter_id === me_ && Date.parse(r.created_at) > Date.now() - 864e5).length >= 20) fail('You have reported 20 listings today. Thank you: we look at them first');
+        const r = { id: db.seq++, listing_id: l.id, reporter_id: me_, seller_id: l.seller_id, reason, body, status: 'open', created_at: now() };
+        db.reports.push(r); save(); return r;
+      },
+      async adminReports(status) {
+        fresh(); status = status || 'open'; const by = new Map();
+        for (const r of (db.reports || []).filter(r => status === 'all' || r.status === status)) { if (!by.has(r.listing_id)) by.set(r.listing_id, []); by.get(r.listing_id).push(r) }
+        return [...by].map(([lid, rs]) => { const l = db.listings.find(x => x.id === lid) || {};
+          return { listing_id: lid, game: l.game, card_key: l.card_key, card_name: l.card_name, set_name: l.set_name, condition: l.condition, language: l.language, price: l.price, quantity: l.quantity, photos: l.photos || [], listing_status: l.status,
+            seller: (prof(l.seller_id) || {}).username, seller_id: l.seller_id, status: rs.some(r => r.status === 'open') ? 'open' : rs[0].status, last: rs[rs.length - 1].created_at,
+            reports: rs.map(r => ({ id: r.id, reason: r.reason, body: r.body, by: (prof(r.reporter_id) || {}).username, at: r.created_at, status: r.status })) } })
+          .sort((a, b) => b.last.localeCompare(a.last));
+      },
+      async adminDecideReport(listingId, remove, note_) {
+        await wait(); fresh(); const l = db.listings.find(x => x.id === +listingId) || fail('Listing not found'); let n = 0;
+        (db.reports || []).filter(r => r.listing_id === l.id && r.status === 'open').forEach(r => { r.status = remove ? 'removed' : 'dismissed'; r.decided_at = now(); n++ });
+        if (remove) { l.status = 'removed'; note(l.seller_id, 'support', l.id, 'Listing removed: ' + l.card_name, (note_ || '').trim() || 'It broke the rules for listings. Contact support if you think this is a mistake', 'account/listings') }
+        save(); return n;
+      },
+      async savedSearches() { if (!me) return []; fresh(); const me_ = uid(); return (db.searches || []).filter(x => x.user_id === me_).sort((a, b) => b.id - a.id) },
+      async saveSearch(s_) {
+        const c = cleanSearch(s_); await wait(); fresh(); const me_ = uid(); db.searches = db.searches || [];
+        if (db.searches.filter(x => x.user_id === me_).length >= 20) fail('You can save up to 20 searches. Delete one first');
+        if (db.searches.some(x => x.user_id === me_ && x.game === c.game && x.q.toLowerCase() === c.q.toLowerCase() && x.set_code === c.set_code && x.max_price === c.max_price && x.min_cond === c.min_cond && x.lang === c.lang && x.first_ed === c.first_ed)) fail('You have already saved this search');
+        const r = { id: db.seq++, user_id: me_, ...c, created_at: now() }; db.searches.push(r); save(); return r;
+      },
+      async deleteSearch(id) { fresh(); const me_ = uid(); db.searches = (db.searches || []).filter(x => !(x.id === +id && x.user_id === me_)); save() },
+      async mfaStatus() { if (!me) return { on: false, needCode: false }; fresh(); const m = (db.mfa || {})[me.id]; return { on: !!(m && m.on), factorId: m && m.on ? 'demo' : null, needCode: !!(m && m.on) && !aal2() } },
+      async mfaEnroll() { fresh(); const me_ = uid(); db.mfa = db.mfa || {}; const secret = b32(32); db.mfa[me_] = { secret, on: false }; save();
+        const u = db.users.find(x => x.id === me_); return { id: 'demo', qr: null, secret, uri: `otpauth://totp/Binderhub:${encodeURIComponent(u.email)}?secret=${secret}&issuer=Binderhub` } },
+      async mfaVerify(factorId, code) { code = checkCode(code); fresh(); const me_ = uid(), m = (db.mfa || {})[me_] || fail('Two-step sign-in is off');
+        if (!(await codeOk(m.secret, code))) fail('That code is wrong or too old. Try the newest one');
+        m.on = true; save(); try { localStorage.setItem(AAL, me_) } catch (e) { } },
+      async mfaCode(code) { return api.mfaVerify('demo', code) },
+      async mfaDisable(code) { await api.mfaVerify('demo', code); delete db.mfa[me.id]; save() },
       async listKeys() { fresh(); const me_ = uid(); return (db.keys || []).filter(k => k.user_id === me_ && !k.revoked_at).sort((a, b) => b.id - a.id) },
       async createKey(name, scopes, thirdParty) {
         fresh(); const me_ = uid(); db.keys = db.keys || [];

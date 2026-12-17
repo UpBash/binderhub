@@ -39,6 +39,7 @@ const T: Record<Lang, Record<string, string>> = {
     'dwhy': 'You get this email once a week. Turn it off in Account → Settings.',
     'Tracking added': 'Tracking added', Tracking: 'Tracking',
     Support: 'Support', not_arrived: 'Not arrived', wrong_card: 'Wrong card', condition: 'Condition', payment: 'Payment', other: 'Other',
+    found: 'Found for “{A}”: {B}', reported: 'Listing reported', removed: 'Listing removed',
     fol1: '{A} listed a new card', foln: '{A} listed {0} new cards',
     msg: 'Message from {A}', Offer: 'Offer', 'Offer accepted': 'Offer accepted', 'Offer declined': 'Offer declined', each: '{0} each', asking: 'asking {0}', within: 'buy within 48 hours',
     sale: '{A} is for sale', 'New order': 'New order', 'On its way': 'On its way', Delivered: 'Delivered', Cancelled: 'Cancelled',
@@ -71,6 +72,7 @@ const T: Record<Lang, Record<string, string>> = {
     'dwhy': 'Du bekommst diese E-Mail einmal pro Woche. Abschalten unter Konto → Einstellungen.',
     'Tracking added': 'Sendungsnummer hinzugefügt', Tracking: 'Sendungsnummer',
     Support: 'Support', not_arrived: 'Nicht angekommen', wrong_card: 'Falsche Karte', condition: 'Zustand', payment: 'Zahlung', other: 'Sonstiges',
+    found: 'Gefunden für „{A}“: {B}', reported: 'Angebot gemeldet', removed: 'Angebot entfernt',
     fol1: '{A} hat eine neue Karte eingestellt', foln: '{A} hat {0} neue Karten eingestellt',
     msg: 'Nachricht von {A}', Offer: 'Angebot', 'Offer accepted': 'Angebot angenommen', 'Offer declined': 'Angebot abgelehnt', each: '{0} pro Stück', asking: 'verlangt {0}', within: 'innerhalb von 48 Stunden kaufen',
     sale: '{A} ist zu verkaufen', 'New order': 'Neue Bestellung', 'On its way': 'Unterwegs', Delivered: 'Zugestellt', Cancelled: 'Storniert',
@@ -103,6 +105,7 @@ const T: Record<Lang, Record<string, string>> = {
     'dwhy': 'Vous recevez cet e-mail une fois par semaine. Désactivez-le dans Compte → Paramètres.',
     'Tracking added': 'Numéro de suivi ajouté', Tracking: 'Suivi',
     Support: 'Assistance', not_arrived: 'Non reçu', wrong_card: 'Mauvaise carte', condition: 'État', payment: 'Paiement', other: 'Autre',
+    found: 'Trouvé pour « {A} » : {B}', reported: 'Annonce signalée', removed: 'Annonce retirée',
     fol1: '{A} a mis en vente une nouvelle carte', foln: '{A} a mis en vente {0} nouvelles cartes',
     msg: 'Message de {A}', Offer: 'Offre', 'Offer accepted': 'Offre acceptée', 'Offer declined': 'Offre refusée', each: '{0} l’unité', asking: 'demandé {0}', within: 'à acheter sous 48 heures',
     sale: '{A} est en vente', 'New order': 'Nouvelle commande', 'On its way': 'En route', Delivered: 'Livrée', Cancelled: 'Annulée',
@@ -135,6 +138,7 @@ const T: Record<Lang, Record<string, string>> = {
     'dwhy': 'Ricevi questa e-mail una volta a settimana. Disattivala in Account → Impostazioni.',
     'Tracking added': 'Codice di tracciamento aggiunto', Tracking: 'Tracciamento',
     Support: 'Assistenza', not_arrived: 'Non arrivato', wrong_card: 'Carta sbagliata', condition: 'Condizione', payment: 'Pagamento', other: 'Altro',
+    found: 'Trovato per “{A}”: {B}', reported: 'Annuncio segnalato', removed: 'Annuncio rimosso',
     fol1: '{A} ha messo in vendita una nuova carta', foln: '{A} ha messo in vendita {0} nuove carte',
     msg: 'Messaggio da {A}', Offer: 'Offerta', 'Offer accepted': 'Offerta accettata', 'Offer declined': 'Offerta rifiutata', each: '{0} l’una', asking: 'richiesti {0}', within: 'acquista entro 48 ore',
     sale: '{A} è in vendita', 'New order': 'Nuovo ordine', 'On its way': 'In viaggio', Delivered: 'Consegnato', Cancelled: 'Annullato',
@@ -167,6 +171,7 @@ const T: Record<Lang, Record<string, string>> = {
     'dwhy': 'Recibes este correo una vez a la semana. Desactívalo en Cuenta → Ajustes.',
     'Tracking added': 'Número de seguimiento añadido', Tracking: 'Seguimiento',
     Support: 'Soporte', not_arrived: 'No ha llegado', wrong_card: 'Carta equivocada', condition: 'Estado', payment: 'Pago', other: 'Otro',
+    found: 'Encontrado para «{A}»: {B}', reported: 'Anuncio denunciado', removed: 'Anuncio retirado',
     fol1: '{A} ha puesto a la venta una carta nueva', foln: '{A} ha puesto a la venta {0} cartas nuevas',
     msg: 'Mensaje de {A}', Offer: 'Oferta', 'Offer accepted': 'Oferta aceptada', 'Offer declined': 'Oferta rechazada', each: '{0} cada una', asking: 'pide {0}', within: 'compra en 48 horas',
     sale: '{A} está a la venta', 'New order': 'Nuevo pedido', 'On its way': 'En camino', Delivered: 'Entregado', Cancelled: 'Cancelado',
@@ -199,6 +204,7 @@ const T: Record<Lang, Record<string, string>> = {
     'dwhy': 'Λαμβάνεις αυτό το email μία φορά την εβδομάδα. Απενεργοποίησέ το στο Λογαριασμός → Ρυθμίσεις.',
     'Tracking added': 'Προστέθηκε αριθμός αποστολής', Tracking: 'Αριθμός αποστολής',
     Support: 'Υποστήριξη', not_arrived: 'Δεν έφτασε', wrong_card: 'Λάθος κάρτα', condition: 'Κατάσταση', payment: 'Πληρωμή', other: 'Άλλο',
+    found: 'Βρέθηκε για «{A}»: {B}', reported: 'Αναφορά αγγελίας', removed: 'Η αγγελία αφαιρέθηκε',
     fol1: 'Νέα κάρτα από {A}', foln: '{0} νέες κάρτες από {A}',
     msg: 'Μήνυμα από {A}', Offer: 'Προσφορά', 'Offer accepted': 'Η προσφορά έγινε δεκτή', 'Offer declined': 'Η προσφορά απορρίφθηκε', each: '{0} το τεμάχιο', asking: 'ζητά {0}', within: 'αγόρασε μέσα σε 48 ώρες',
     sale: 'Το {A} πωλείται', 'New order': 'Νέα παραγγελία', 'On its way': 'Καθ’ οδόν', Delivered: 'Παραδόθηκε', Cancelled: 'Ακυρώθηκε',
@@ -227,10 +233,15 @@ export function line(it: Item, lang: Lang, site: string): { title: string; body:
     const m = /^Message from (.*)$/.exec(title);
     if (m) title = fill(t.msg, { A: m[1] });
   } else if (it.kind === 'support') {
-    const keys: Record<string, string> = { 'Not arrived': 'not_arrived', 'Wrong card': 'wrong_card', Condition: 'condition', Payment: 'payment', Other: 'other', 'Problem with an order': 'problem' };
-    const m = /^Support: (.*)$/.exec(title);
+    const keys: Record<string, string> = { 'Not arrived': 'not_arrived', 'Wrong card': 'wrong_card', Condition: 'condition', Payment: 'payment', Other: 'other', 'Problem with an order': 'problem', 'Listing reported': 'reported' };
+    const m = /^Support: (.*)$/.exec(title), rm = /^Listing removed: (.*)$/.exec(title);
     if (m) title = t.Support + ': ' + (keys[m[1]] ? t[keys[m[1]]] : m[1]);
+    else if (rm) title = t.removed + ': ' + rm[1];
     body = body.replace(/ · Order #(\d+)/, (_, n) => ' · ' + fill(t.Order, { 0: n })).replace(/ · Refund (€[\d.,]+)/, (_, a) => ' · ' + t.Refund + ' ' + a);
+  } else if (it.kind === 'search') {
+    const m = /^Found for "(.*)": (.*)$/.exec(title);
+    if (m) title = fill(t.found, { A: m[1], B: m[2] });
+    body = body.replace(/ at (€[\d.,]+)/, ' · $1');
   } else if (it.kind === 'follow') {
     const m = /^(.*) listed (a|\d+) new cards?$/.exec(title);
     if (m) title = m[2] === 'a' ? fill(t.fol1, { A: m[1] }) : fill(t.foln, { A: m[1], 0: m[2] });

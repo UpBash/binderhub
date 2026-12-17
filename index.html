@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Binderhub">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>try{var t=localStorage.getItem('bh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="js/i18n.js" data-v="20261217f"></script>
+<script src="js/i18n.js" data-v="20261217g"></script>
 <title>Binderhub · trading cards from sellers across Europe</title>
 <meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece. Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
 <style>
@@ -441,6 +441,17 @@ h3.sec .rate{margin-left:6px}
   #printArea .doc{width:auto;padding:0;box-shadow:none;page-break-after:always;break-after:page}
   #printArea .doc:last-child{page-break-after:auto;break-after:auto}
 }
+.cartop{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:6px 0 0;font-size:14px}.cartop .chk{margin:0;min-height:36px}
+.warnbox{border:1px solid #d9a400;background:light-dark(#fff8e1,#2a2410);border-radius:10px;padding:8px 12px;margin:8px 0 0;font-size:14px}.warnbox .chk{margin:4px 0 0;min-height:36px}
+.rep{font-size:13px;color:var(--mut);min-height:32px;margin-top:2px}
+.rads{border:0;padding:0;margin:8px 0}.rads legend{font-weight:600;margin-bottom:4px}.rads .chk{margin:2px 0}
+.blkb{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--soft);margin:10px 0 0}
+.ssl{list-style:none;padding:0;margin:8px 0 0}.ssl li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--ln)}
+.mfaq{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;margin:10px 0}.mfaq img{width:180px;height:180px;background:#fff;border-radius:8px;padding:6px}.mfaq code{word-break:break-all;font-size:14px}
+.cgl{display:grid;gap:14px;margin:18px 0}.cgr{display:grid;grid-template-columns:76px 1fr;gap:16px;align-items:start}.cgr p{margin:6px 0 0}
+.cgpic svg{width:76px;height:106px;display:block}
+.cgpic .b{fill:light-dark(#3b3b42,#5a5a62)}.cgpic .f{fill:#ece4cf}.cgpic .a{fill:#6f9cc4}.cgpic .w{fill:#fff}.cgpic .s{stroke:rgba(255,255,255,.9);stroke-width:.6}.cgpic .d{fill:rgba(0,0,0,.3);stroke:#fff;stroke-width:.4}.cgpic .c{stroke:#fff;stroke-width:1;fill:none}.cgpic .t{fill:var(--bg)}.cgpic .st2{fill:rgba(140,100,40,.45)}
+.bstar{font-size:13px;color:var(--mut)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -459,7 +470,7 @@ h3.sec .rate{margin-left:6px}
 <div class="search"><input type="search" id="cq" placeholder="Search any card or number" aria-label="Search cards" role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false" autocomplete="off"><button type="button" class="scanb" id="scanBtn" aria-label="Scan a card" title="Scan a card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg></button><div class="sugg hide" id="sugg" role="listbox" aria-label="Suggestions"></div></div>
 <nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards/popular" data-cat="popular">Most popular</a><a href="#cards/rising" data-cat="rising">Rising this week</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/upcoming" data-cat="upcoming">Upcoming</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/listed" data-cat="listed">Just listed</a><a href="#cards/all" data-cat="">Full Cardlist</a></nav>
 <h1 id="cT">Loading…</h1>
-<div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="deckBtn" class="hide">Decks</button><button id="stapleBtn" class="hide" aria-pressed="false">Staples</button><button id="bulkBtn">Sell several</button><button id="fBtn">Sort and more</button><button id="clrBtn" class="hide">Clear</button></div>
+<div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="deckBtn" class="hide">Decks</button><button id="stapleBtn" class="hide" aria-pressed="false">Staples</button><button id="bulkBtn">Sell several</button><button id="fBtn">Sort and more</button><button id="clrBtn" class="hide">Clear</button><button id="saveQ" class="hide" title="Get a note when new cards for this search go on sale">🔔 Save search</button></div>
 <div class="chips" id="chips" role="group" aria-label="Quick filters"></div>
 <div class="bar hide" id="filters">
 <select id="cRar" aria-label="Rarity"></select>
@@ -621,6 +632,7 @@ h3.sec .rate{margin-left:6px}
 <ol class="steps">
 <li><h3>Make a free account</h3><div class="bar" id="sellS1"></div></li>
 <li><h3>Find a card and list it</h3><form class="sellq" id="sellF"><input type="search" id="sellQ" placeholder="Card name" aria-label="Card to sell"><button class="pri">Find</button></form><div class="bar" style="margin-top:10px"><button type="button" id="sellStack" class="scanl pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Scan a stack</button><button type="button" id="sellScan" class="scanl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Scan a card</button></div></li>
+<li><h3>Check the condition</h3><div class="bar"><a class="btn" href="#info/conditions">Condition guide</a></div></li>
 <li><h3>Many cards? Import them</h3><div class="bar"><a class="btn" href="#import">Import CSV</a></div></li>
 <li><h3>Ship and get paid</h3><div class="bar"><a class="btn" href="#fees">What you keep</a></div></li>
 </ol>
@@ -660,20 +672,25 @@ h3.sec .rate{margin-left:6px}
 </article>
 <article data-p="terms">
 <h1>Terms of use</h1>
-<p class="st">Last updated 15 December 2026</p>
+<p class="st">Last updated 17 December 2026</p>
 <h2>1. What Binderhub is</h2>
 <p>Binderhub is a platform where sellers offer trading cards and buyers buy them. The sale contract is between buyer and seller. Binderhub is not the seller of the cards listed by its members.</p>
 <h2>2. Your account</h2>
 <ul><li>You must be at least 16 years old, or have permission from a parent or guardian.</li>
 <li>Give true details, keep your password safe and keep one account per person.</li>
-<li>We may suspend accounts that break these terms, sell counterfeit cards or treat other members badly.</li></ul>
+<li>We may suspend accounts that break these terms, sell counterfeit cards or treat other members badly.</li>
+<li>You can block a member. They can no longer buy from you, make you offers or send you messages, and their cards are hidden from you. Orders you already have still need to be completed.</li>
+<li>Report listings that look fake, wrong or unfair. We check reports and may remove a listing. Do not report listings just to hurt a competitor.</li></ul>
 <h2>3. Selling</h2>
 <ul><li>Only list cards you own and can ship. Describe their condition, language and version honestly.</li>
 <li>Counterfeits, proxies and reprints sold as originals are not allowed.</li>
 <li>Ship within the time you promise and with the method the buyer paid for.</li>
+<li>Grade your cards honestly, as the condition guide describes. Sellers may rate buyers once a parcel is on its way.</li>
 <li>If you sell as a business, you must follow consumer law, including the buyer’s 14-day right of withdrawal in the EU, and show your business details to buyers.</li></ul>
 <h2>4. Buying</h2>
 <ul><li>An order is a binding offer to buy. Pay as agreed and confirm when the cards arrive.</li>
+<li>Parcels worth more than €25 go tracked. If a seller cannot send tracked to your country and you choose to buy untracked anyway, a parcel lost in the post is your risk.</li>
+<li>A new order from a seller whose parcel to you has not been sent yet joins that parcel, and you pay only the difference in postage.</li>
 <li>If something is wrong, write to the seller first. You can report a problem with a parcel up to 60 days after it was sent. The seller has 3 days to answer; if you cannot agree, Binderhub decides on the refund.</li></ul>
 <h2>5. Prices and fees</h2>
 <p id="tmFees"></p>
@@ -690,8 +707,9 @@ h3.sec .rate{margin-left:6px}
 <p>We collect as little as we can, use it only to run the marketplace and never sell it.</p>
 <h2>What we keep</h2>
 <ul><li><b>Your account:</b> email address, username, password (stored scrambled, never readable), and the country and postage rates you set.</li>
-<li><b>What you do on the marketplace:</b> listings, orders, wishlist, ratings and notifications. Other members see your username, country, ratings and listings; a seller sees the delivery details of orders placed with them.</li>
+<li><b>What you do on the marketplace:</b> listings, orders, wishlist, saved searches, ratings, the members you block, the listings you report and notifications. The members you block and the listings you report stay private. Ratings that sellers give buyers show on the buyer’s profile, like seller ratings. Other members see your username, country, ratings and listings; a seller sees the delivery details of orders placed with them.</li>
 <li><b>Your postal address:</b> kept privately. A copy goes on each order you place, so that seller can send it and print a label; invoices for your parcels show it too. Sellers who add invoice details have them printed on the invoices buyers download.</li>
+<li><b>Two-step sign-in:</b> if you turn it on, we keep the secret that links your authenticator app to your account. The codes themselves are made on your phone.</li>
 <li><b>In your browser:</b> your sign-in, cart, theme and delivery country, stored on your device (local storage). We use no advertising or tracking cookies.</li></ul>
 <h2>Who helps us run it</h2>
 <ul><li>Supabase stores accounts and marketplace data.</li>
@@ -703,6 +721,27 @@ h3.sec .rate{margin-left:6px}
 <li>Card pictures load from the card data sites (Scryfall, YGOPRODeck, the Pokémon TCG API and the One Piece Card Game site), which see your IP address like any website.</li></ul>
 <h2>Your rights</h2>
 <p>Under the GDPR you can ask to see, correct, export or delete your data, and complain to your data protection authority. You can change most details yourself in Account → Settings. For anything else, see <a href="#info/contact">Contact</a>. We keep order records as long as tax and consumer law require, and delete the rest when you close your account.</p>
+</article>
+<article data-p="conditions">
+<h1>Condition guide</h1>
+<p>Every card on Binderhub has one of seven conditions. Sellers choose it when they list a card; buyers can filter by it. The drawings show the kind of wear to expect.</p>
+<div class="cgl">
+<div class="cgr"><div class="cgpic" data-cgl="0" aria-hidden="true"></div><div><h3><span class="tag" translate="no">MT</span> <span translate="no">Mint</span></h3><p>Straight from the pack and never played. No marks at all, even under a bright lamp: sharp corners, clean edges, a glossy surface on both sides.</p></div></div>
+<div class="cgr"><div class="cgpic" data-cgl="1" aria-hidden="true"></div><div><h3><span class="tag" translate="no">NM</span> <span translate="no">Near Mint</span></h3><p>Looks unplayed. At most one or two tiny white specks on an edge or corner that you only find when you look for them. No scratches, bends or dents.</p></div></div>
+<div class="cgr"><div class="cgpic" data-cgl="2" aria-hidden="true"></div><div><h3><span class="tag" translate="no">EX</span> <span translate="no">Excellent</span></h3><p>Lightly played. A few small white spots on the corners or edges, or a faint scratch that shows only when light falls across the card. It still lies flat.</p></div></div>
+<div class="cgr"><div class="cgpic" data-cgl="3" aria-hidden="true"></div><div><h3><span class="tag" translate="no">GD</span> <span translate="no">Good</span></h3><p>Played with care. White wear on several corners and along the edges, and light scratches on the surface. No creases or bends.</p></div></div>
+<div class="cgr"><div class="cgpic" data-cgl="4" aria-hidden="true"></div><div><h3><span class="tag" translate="no">LP</span> <span translate="no">Light Played</span></h3><p>Played a lot. Wear along most edges, scratches you see at once and perhaps a small dent. Still no deep crease.</p></div></div>
+<div class="cgr"><div class="cgpic" data-cgl="5" aria-hidden="true"></div><div><h3><span class="tag" translate="no">PL</span> <span translate="no">Played</span></h3><p>Heavy wear: rough edges, many scratches, a bend or a crease, a little dirt. Still in one piece and easy to read.</p></div></div>
+<div class="cgr"><div class="cgpic" data-cgl="6" aria-hidden="true"></div><div><h3><span class="tag" translate="no">PO</span> <span translate="no">Poor</span></h3><p>Badly damaged: deep creases, tears, water damage, writing or missing pieces. Fine for play in sleeves or to fill a binder.</p></div></div>
+</div>
+<h2>How to check a card</h2>
+<ul><li>Hold it under a bright lamp and tilt it slowly. Scratches and dents show up in the reflection.</li>
+<li>Look at the back as well. White spots on the corners and edges show there first.</li>
+<li>Bend nothing to test it. A card that does not lie flat has a bend.</li>
+<li>If a card sits between two conditions, choose the lower one.</li>
+<li>For Good and below, add a photo of the worst spot. Buyers trust what they can see.</li></ul>
+<h2>When a card arrives worse than described</h2>
+<p>Write to the seller with Message on the order. If you cannot agree, press Report a problem within 60 days of shipping and we decide on a refund.</p>
 </article>
 </section>
 
@@ -716,7 +755,7 @@ h3.sec .rate{margin-left:6px}
 <h1>Dashboard</h1>
 <p class="note" id="admNote">How the marketplace is doing. Only you can see this page.</p>
 <div class="per" role="group" aria-label="Period"><button data-d="7">7 days</button><button data-d="30" class="on">30 days</button><button data-d="90">90 days</button><button data-d="365">1 year</button></div>
-<div id="admSup"></div><div id="admProb"></div>
+<div id="admSup"></div><div id="admProb"></div><div id="admRep"></div>
 <div id="admBody"><p class="note">Loading…</p></div>
 </section>
 
@@ -725,7 +764,7 @@ h3.sec .rate{margin-left:6px}
 <div><a class="logo" href="#cards" style="color:var(--ink);padding:0"><i></i><span>Binderhub</span></a><p style="margin:8px 0 0">Trading cards from sellers across Europe.</p><button type="button" class="sm hide" id="getApp" style="margin-top:12px">Install the app</button><p class="st hide" id="getAppIos" style="margin:8px 0 0;max-width:260px">On iPhone: tap Share, then “Add to Home Screen”.</p></div>
 <div><h3>Marketplace</h3><a href="#cards/popular">Browse cards</a><a href="#cards/new">New releases</a><a href="#cart/deck">Buy a deck</a><a href="#cart">Cart</a></div>
 <div><h3>Selling</h3><a href="#sell">Start selling</a><a href="#import">Import CSV</a><a href="#fees">Fees</a><a href="#api">Seller API</a></div>
-<div><h3>Binderhub</h3><a href="#info/about">About</a><a href="#info/contact">Contact</a><a href="#info/terms">Terms</a><a href="#info/privacy">Privacy</a><a href="#info/imprint">Imprint</a></div>
+<div><h3>Binderhub</h3><a href="#info/about">About</a><a href="#info/contact">Contact</a><a href="#info/terms">Terms</a><a href="#info/privacy">Privacy</a><a href="#info/imprint">Imprint</a><a href="#info/conditions">Condition guide</a></div>
 <div class="langw"><label for="langSel">Language</label> <select id="langSel" class="langsel"></select></div>
 <p class="fine">Card names and pictures belong to their publishers. Binderhub is not affiliated with Konami, Nintendo, The Pokémon Company, Wizards of the Coast or Bandai.</p>
 </div></footer>
@@ -773,6 +812,29 @@ h3.sec .rate{margin-left:6px}
 <p class="st" id="rateWhat"></p><div class="stars" id="rateStars" role="radiogroup" aria-label="Stars"><button type="button" role="radio" aria-checked="false" data-star="1" aria-label="1 star">★</button><button type="button" role="radio" aria-checked="false" data-star="2" aria-label="2 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="3" aria-label="3 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="4" aria-label="4 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="5" aria-label="5 stars">★</button></div>
 <label for="rateC">Comment (optional)</label><textarea id="rateC" class="plain" maxlength="500" placeholder="Packing, speed, condition as described…"></textarea>
 <p class="msg" id="rateMsg" role="status"></p><div class="bar" style="margin-top:12px"><button class="pri" type="submit">Save rating</button></div></form></div>
+<div class="dlg hide" id="sqDlg" style="z-index:45" role="dialog" aria-modal="true" aria-labelledby="sqT"><form class="dbox sheet" id="sqF"><div class="dh"><h2 id="sqT">Save this search</h2><button class="sm" type="button" data-close="sqDlg">Close</button></div>
+<p class="st">We tell you when a new card for <b id="sqWhat" translate="no"></b> goes on sale. Change the search on the cards page to save a different one.</p>
+<div class="addf"><div><label for="sqMax">Price up to (€)</label><input id="sqMax" type="number" step="0.01" min="0" placeholder="Any"></div>
+<div><label for="sqCond">Condition at least</label><select id="sqCond"><option value="">Any</option></select></div>
+<div><label for="sqLang">Language</label><select id="sqLang"><option value="">Any</option></select></div>
+<div id="sqFeW"><label class="chk" style="min-height:44px;margin:0"><input type="checkbox" id="sqFe"> Only 1st Edition</label></div></div>
+<p class="msg" id="sqMsg" role="status"></p><div class="bar" style="margin-top:12px"><button class="pri" type="submit">Save search</button><a class="btn" href="#account/wishlist" data-close="sqDlg">My saved searches</a></div></form></div>
+<div class="dlg hide" id="repDlg" style="z-index:45" role="dialog" aria-modal="true" aria-labelledby="repT"><form class="dbox sheet" id="repF"><div class="dh"><h2 id="repT">Report this listing</h2><button class="sm" type="button" data-close="repDlg">Close</button></div>
+<p class="st" id="repWhat"></p>
+<fieldset class="rads"><legend>What is wrong?</legend>
+<label class="chk"><input type="radio" name="repR" value="fake"> Fake or counterfeit card</label>
+<label class="chk"><input type="radio" name="repR" value="wrong_card"> Wrong card, set or picture</label>
+<label class="chk"><input type="radio" name="repR" value="photo"> The photo does not match the condition</label>
+<label class="chk"><input type="radio" name="repR" value="price"> The price looks like a scam</label>
+<label class="chk"><input type="radio" name="repR" value="offensive"> Offensive text or photo</label>
+<label class="chk"><input type="radio" name="repR" value="other"> Something else</label></fieldset>
+<label for="repB">Details (needed for Something else)</label><textarea id="repB" class="plain" maxlength="1000"></textarea>
+<p class="st">The seller does not see who reported the listing.</p>
+<p class="msg" id="repMsg" role="status"></p><div class="bar" style="margin-top:12px"><button class="pri" type="submit">Send report</button></div></form></div>
+<div class="dlg hide" id="mfaDlg" style="z-index:60" role="dialog" aria-modal="true" aria-labelledby="mfaT"><form class="dbox sheet" id="mfaF"><div class="dh"><h2 id="mfaT">Two-step sign-in</h2></div>
+<p>Open your authenticator app and type the 6-digit code for Binderhub.</p>
+<label for="mfaC">Code</label><input id="mfaC" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" style="width:100%">
+<p class="msg" id="mfaMsg" role="status"></p><div class="bar" style="margin-top:12px"><button class="pri" type="submit">Continue</button><button type="button" id="mfaOut">Sign out</button></div></form></div>
 <div class="dlg hide" id="deckDlg" role="dialog" aria-modal="true" aria-labelledby="deckT"><div class="dbox sheet"><div class="dh"><h2 id="deckT">Decks</h2><button class="sm" id="deckClose">Close</button></div>
 <input type="search" id="dq" placeholder="Find a deck or engine" aria-label="Find a deck" style="width:100%;margin-top:12px"><div class="slist" id="dlist"></div></div></div>
 <div class="dlg hide" id="setsDlg" role="dialog" aria-modal="true" aria-labelledby="setsT"><div class="dbox sheet"><div class="dh"><h2 id="setsT">Sets</h2><button class="sm" id="setsClose">Close</button></div>
@@ -958,7 +1020,7 @@ $('#deckClose').onclick=()=>$('#deckDlg').classList.add('hide');
 $('#deckDlg').addEventListener('click',e=>{if(e.target.id==='deckDlg')$('#deckDlg').classList.add('hide')});
 $('#stapleBtn').onclick=()=>{STAPLE=!STAPLE;shown=PAGE;runQuery();scrollTo({top:0})};
 $('#clrBtn').onclick=()=>{DECK=null;STAPLE=false;PB='';FO=false;AO=false;$('#cRar').value='';shown=PAGE;runQuery()};
-let RCH=[],PB='',FO=false,AO=false,FOWAIT=false,foRun=0;
+let RCH=[],PB='',FO=false,AO=false,FOWAIT=false,foRun=0,QX=null;
 const PBANDS={u1:[0,1],b1:[1,10],b10:[10,50],b50:[50,1e9]},PBL={u1:'Under €1',b1:'€1–10',b10:'€10–50',b50:'€50+'};
 function paintChips(d){const box=$('#chips');if(!box)return;const rar=$('#cRar').value,on=x=>`aria-pressed="${x?'true':'false'}"`;
   box.innerHTML=`<button type="button" data-fo ${on(FO)}>${FOWAIT&&FO?'…':'For sale'}</button><button type="button" data-ao ${on(AO)}>${FOWAIT&&AO?'…':'Accepts offers'}</button>`
@@ -967,6 +1029,14 @@ function paintChips(d){const box=$('#chips');if(!box)return;const rar=$('#cRar')
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.hasAttribute('data-fo'))FO=!FO;else if(b.hasAttribute('data-ao'))AO=!AO;else if(b.dataset.pb)PB=PB===b.dataset.pb?'':b.dataset.pb;else if(b.dataset.rc!=null){const r=$('#cRar');r.value=r.value===b.dataset.rc?'':b.dataset.rc}
   shown=PAGE;runQuery()});
+/* card names in other languages (data/<game>/names-<lang>.json, made by tools/build_names.py): a search in the
+   language the site is shown in also finds the English card. Loaded the first time someone searches. */
+const FN_LANGS={yugioh:['de','fr','it'],magic:['de','fr','it','es']},FNR={},FNP={};
+const fold=t=>t.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const namesLang=g=>{const l=(document.documentElement.lang||'en').slice(0,2);return (FN_LANGS[g]||[]).includes(l)?l:null};
+function foreignHits(g,q){const l=namesLang(g);if(!l||q.length<3)return null;const k=g+'-'+l;
+  if(!FNR[k]){if(!FNP[k])FNP[k]=fetch(`data/${g}/names-${l}.json`).then(r=>r.ok?r.json():{}).catch(()=>({})).then(o=>{FNR[k]=Object.entries(o).map(([f,e])=>[fold(f),e]);if(g===G&&cq.value.trim())runQuery()});return null}
+  const tk=fold(q).split(/\s+/).filter(Boolean),out=new Set();for(const [f,e] of FNR[k])if(tk.every(x=>f.includes(x)))out.add(e);return out.size?out:null}
 function runQuery(){
   const d=CAT[G];if(!d){if(cq.value.trim()){$('#cN').textContent=`Loading all ${GN[G][1]} cards for search… ${LP[G]||0}%`;loadGame(G)}return}view=d;
   const q=cq.value.trim().toLowerCase(),rar=$('#cRar').value,vr=$('#cVar').value,so=$('#cSort').value;
@@ -974,7 +1044,7 @@ function runQuery(){
   const okF=c=>(!vr||(vr==='*'?c[4]:vr==='-'?!c[4]:c[4].split(' · ').includes(vr)))
     &&(DECK==null||(d.nameTags&&d.nameTags[c[8]].includes(DECK)))&&(!STAPLE||d.stapleSet.has(c[8]));
   const narrow=DECK!=null||STAPLE,today=localDate();
-  if(q){ensureIdx(d);const tk=q.split(/\s+/);for(let i=0;i<d.cards.length;i++){const h=d.hay[i];if(tk.every(x=>h.includes(x))&&okF(d.cards[i]))idx.push(i)}}
+  if(q){ensureIdx(d);const tk=q.split(/\s+/),fx=foreignHits(G,q);QX=fx;for(let i=0;i<d.cards.length;i++){const h=d.hay[i];if((tk.every(x=>h.includes(x))||(fx&&fx.has(d.cards[i][0])))&&okF(d.cards[i]))idx.push(i)}}
   else if(narrow){/* one card per name: its newest regular, released printing */
     const art=i=>{const sp=d.spr&&d.spr.sets[d.cards[i][1]];return sp&&!sp.m.has(d.rk[i])?'1':'0'};
     const best=new Map(),sc=i=>{const c=d.cards[i],dt=d.sets[c[1]][2]||'';return art(i)+(c[4]?'0':'1')+(dt&&dt>today?'0':'1')+dt};
@@ -1004,7 +1074,7 @@ function runQuery(){
   const nl=[DECK!=null?d.tags[DECK]:'',STAPLE?d.stapleLabel:''].filter(Boolean).join(' · ');
   $('#cT').textContent=q?`Results for “${cq.value.trim()}”${nl?' in '+nl:''}`:narrow?nl:s[1];
   $('#cN').textContent=q?`${idx.length.toLocaleString(LOC)} results in all sets`:narrow?`${idx.length.toLocaleString(LOC)} ${idx.length===1?'card':'cards'} · one printing of each, open a card for all`:`${s[0]} · ${idx.length} cards${s[2]?' · '+new Date(s[2]+'T12:00').toLocaleDateString(LOC,{month:'short',year:'numeric'}):''}`;
-  $('#setBtn').textContent=q||narrow?'Browse sets':'Change set';setDeckUI(d);
+  $('#setBtn').textContent=q||narrow?'Browse sets':'Change set';setDeckUI(d);$('#saveQ').classList.toggle('hide',!q||q.length<2);
   renderGrid();
 }
 function artHTML(d,i,big){
@@ -1054,7 +1124,8 @@ let SG=[],SGi=-1,sgT;
 function sgPick(d,q){ensureIdx(d);const nm=q.toLowerCase(),tk=nm.split(/\s+/),best=new Map(),today=localDate();
   const art=i=>{const sp=d.spr&&d.spr.sets[d.cards[i][1]];return sp&&!sp.m.has(d.rk[i])||(imgOK===true&&d.cards[i][5])?'1':'0'};
   const sc=i=>{const c=d.cards[i],dt=d.sets[c[1]][2]||'';return art(i)+(c[4]?'0':'1')+(dt&&dt>today?'0':'1')+dt};
-  for(let i=0;i<d.cards.length;i++){if(!tk.every(x=>d.hay[i].includes(x)))continue;const n=d.cards[i][8],b=best.get(n);if(b==null||sc(i)>sc(b))best.set(n,i)}
+  const fx=foreignHits(d.key,q);
+  for(let i=0;i<d.cards.length;i++){if(!tk.every(x=>d.hay[i].includes(x))&&!(fx&&fx.has(d.cards[i][0])))continue;const n=d.cards[i][8],b=best.get(n);if(b==null||sc(i)>sc(b))best.set(n,i)}
   const rank=i=>{const n=d.cards[i][0].toLowerCase();return n===nm?0:n.startsWith(nm)?1:n.split(/[\s,'-]+/).some(w=>w.startsWith(tk[0]))?2:3};
   return [...best.values()].sort((a,b)=>rank(a)-rank(b)||(d.cards[b][6]??-1)-(d.cards[a][6]??-1)||d.cards[a][0].localeCompare(d.cards[b][0])).slice(0,8)}
 function hideSugg(){$('#sugg').classList.add('hide');cq.setAttribute('aria-expanded','false');cq.removeAttribute('aria-activedescendant');SGi=-1}
@@ -1210,7 +1281,7 @@ function openCard(g,i){
 <p class="note" id="hNote"></p>
 <h3 class="sec" id="offH">For sale</h3><div id="offers"><p class="st">Loading offers…</p></div>
 <h3 class="sec">Sell this card</h3>
-<div class="addf"><div><label for="aCond">Condition</label><select id="aCond">${CONDS.map(x=>`<option ${x==='NM'?'selected':''}>${x}</option>`).join('')}</select></div>
+<div class="addf"><div><label for="aCond">Condition <a href="#info/conditions" data-cg>Guide</a></label><select id="aCond">${CONDS.map(x=>`<option ${x==='NM'?'selected':''}>${x}</option>`).join('')}</select></div>
 <div><label for="aLang">Language</label><select id="aLang">${BH.LANGS.map(x=>`<option>${x}</option>`).join('')}</select></div>
 <div><label for="aQty">Quantity</label><input id="aQty" type="number" min="1" value="1"></div>
 <div><label for="aPrice">Price (€)</label><input id="aPrice" type="number" step="0.01" min="0" value="${(refEUR(d,c[6])??'')}"></div>
@@ -1378,7 +1449,7 @@ function renderOrders(){
   if(!ME){$('#pick').classList.add('hide');$('#board').innerHTML=`<div class="empty" style="grid-column:1/-1"><h3>Sign in to see your orders</h3><button class="pri" data-auth="signin">Sign in</button></div>`;kpis();return}
   if(!SALES.length){$('#board').innerHTML=`<div class="empty" style="grid-column:1/-1"><h3>No orders yet</h3></div>`;kpis();return}
   $('#board').innerHTML=COLS.map(([k,t])=>{const os=SALES.filter(o=>o.status===k);
-    return `<div><div class="colh"><h3>${t}</h3><span>${os.length}</span></div>${os.slice(0,100).map(o=>`<div class="ocard" data-o="${o.id}"><div class="dh"><b>${o.quantity}× <button class="lk" data-card="${esc(o.game)}|${esc(o.card_key)}">${esc(o.card_name)}</button></b><b>${eur(o.total)}</b></div>${+o.shipping?`<div class="st">+ ${eur(o.shipping)} postage · ${esc(o.ship_method||'')}</div>`:''}<div class="st">${cardLine(o)}</div><div style="margin-top:4px">${vers(o)}</div><div class="st" style="margin-top:4px">#${o.id} · ${when(o.created_at)} · buyer ${esc(o.buyer?.username||'—')}${o.ship_to?' · ship to '+esc(cname(o.ship_to)):o.buyer?.country?' ('+esc(o.buyer.country)+')':''}</div>${PAYOUT[o.payout]?`<div class="st">${PAYOUT[o.payout]}</div>`:''}${trkLine(o)}${(p=>p?probLine(p,'seller'):'')(k!=='placed'&&probOf(o,SALES))}${+o.refunded?`<div class="st">Refunded ${eur(o.refunded)}</div>`:''}${`<div class="bar">${k==='placed'?`<button class="sm pri" data-os="shipped">Mark shipped</button><button class="sm" data-prt="${o.id}">Print label</button><button class="sm" data-os="cancelled">Cancel</button>`:''}${k==='shipped'?`<button class="sm" data-trk="${o.id}">${o.tracking_number?'Edit tracking':'Add tracking'}</button>`:''}${k!=='placed'?`<button class="sm" data-inv="${o.id}">Invoice</button>`:''}${msgBtn(o,SALES)}<button class="sm" data-sup="${o.id}">Contact support</button></div>`}</div>`).join('')}</div>`}).join('');
+    return `<div><div class="colh"><h3>${t}</h3><span>${os.length}</span></div>${os.slice(0,100).map(o=>`<div class="ocard" data-o="${o.id}"><div class="dh"><b>${o.quantity}× <button class="lk" data-card="${esc(o.game)}|${esc(o.card_key)}">${esc(o.card_name)}</button></b><b>${eur(o.total)}</b></div>${+o.shipping?`<div class="st">+ ${eur(o.shipping)} postage · ${esc(o.ship_method||'')}</div>`:''}${o.ship_untracked_ok?'<div class="st">Untracked at the buyer’s own risk</div>':''}<div class="st">${cardLine(o)}</div><div style="margin-top:4px">${vers(o)}</div><div class="st" style="margin-top:4px">#${o.id} · ${when(o.created_at)} · buyer <button class="lk" data-seller="${esc(o.buyer_id)}" translate="no">${esc(o.buyer?.username||'—')}</button>${bchip(o.buyer_id)}${o.ship_to?' · ship to '+esc(cname(o.ship_to)):o.buyer?.country?' ('+esc(o.buyer.country)+')':''}</div>${PAYOUT[o.payout]?`<div class="st">${PAYOUT[o.payout]}</div>`:''}${trkLine(o)}${(p=>p?probLine(p,'seller'):'')(k!=='placed'&&probOf(o,SALES))}${+o.refunded?`<div class="st">Refunded ${eur(o.refunded)}</div>`:''}${`<div class="bar">${k==='placed'?`<button class="sm pri" data-os="shipped">Mark shipped</button><button class="sm" data-prt="${o.id}">Print label</button><button class="sm" data-os="cancelled">Cancel</button>`:''}${k==='shipped'?`<button class="sm" data-trk="${o.id}">${o.tracking_number?'Edit tracking':'Add tracking'}</button>`:''}${k!=='placed'?`<button class="sm" data-inv="${o.id}">Invoice</button>`:''}${(k==='shipped'||k==='received')&&BH.rateBuyer&&parcelOrders(o,SALES)[0].id===o.id?`<button class="sm" data-rb="${o.id}">${BREV.has(o.id)?`<span>Buyer</span> ${'★'.repeat(BREV.get(o.id).stars)}`:'Rate buyer'}</button>`:''}${msgBtn(o,SALES)}<button class="sm" data-sup="${o.id}">Contact support</button></div>`}</div>`).join('')}</div>`}).join('');
   kpis();
 }
 $('#pickBtn').onclick=()=>{const m={};SALES.filter(o=>o.status==='placed').forEach(o=>{const k=o.game+o.set_code+' '+o.number+o.condition+o.foil;m[k]=m[k]||{...o,q:0};m[k].q+=o.quantity});
@@ -1523,7 +1594,8 @@ function needAuth(why,then){if(ME)return true;afterAuth=then||null;openAuth('sig
 let rP=null;
 function refreshMe(){return rP||(rP=(async()=>{
   FOLLOWING=null;
-  if(!BH.user()){PROFILE=null;WISH=new Map();SALES=[];return}
+  if(!BH.user()){PROFILE=null;WISH=new Map();SALES=[];BLOCKED=new Set();return}
+  if(BH.blocks)BH.blocks().then(b=>{BLOCKED=new Set((b||[]).map(x=>x.blocked_id))}).catch(()=>{});
   try{const [p,w,s]=await Promise.all([BH.profile(),BH.wishlist(),BH.sales()]);PROFILE=p;WISH=new Map(w.map(x=>[x.game+'|'+x.card_key,x]));SALES=s;
     if(BH.mailPrefs){const L=(window.BHI18N&&BHI18N.lang)||'en';BH.mailPrefs().then(mp=>{if(mp&&mp.lang!==L)return BH.saveMailPrefs({lang:L})}).catch(()=>{})}}
   catch(e){toast(e.message,false)}
@@ -1532,6 +1604,8 @@ function renderMe(){
   ME=BH.user();const a=$('#acct');a.textContent=ME?(PROFILE?PROFILE.username:'Account'):'Sign in';$('#bAcct').textContent=ME?'Account':'Sign in';$('#hero').classList.toggle('hide',!heroOn()||curView()!=='cards'||CATG!=='popular');if(curView()==='sell')renderSell();
   $('#bellw').classList.toggle('hide',!ME);$('#payTab').classList.toggle('hide',!BH.payments);if(ME)pollNotes();else{clearTimeout(nT);NOTES=[];paintBell();closeNotes()}
   if(PENDMSG&&ME){const id=PENDMSG;PENDMSG=0;openMsg(id,true)}
+  if(PENDFIND&&ME){const id=PENDFIND;PENDFIND=0;openFind(id)}
+  if(ME)mfaGate();
   checkAdmin();renderOrders();renderKeys();if(curView()==='account')renderAccount();if(curView()==='cart'&&!location.hash.includes('/deck'))renderCart();if(dc){setWishBtn();loadOffers()}
 }
 BH.init((ev,u,changed)=>{ME=u;if(ev==='PASSWORD_RECOVERY')openAuth('newpass');if(changed)refreshMe();else renderMe()})
@@ -1591,10 +1665,11 @@ $('#shipF').addEventListener('submit',async e=>{e.preventDefault();if(!SHIP)retu
 document.addEventListener('click',e=>{const b=e.target.closest('[data-trk]');if(b)openShip(+b.dataset.trk,true)});
 const sellerDlg=$('#sellerDlg'),closeSeller=()=>sellerDlg.classList.add('hide');
 async function openSeller(id){const box=$('#sellerBody');$('#sellerT').textContent='Seller';box.innerHTML='<p class="st">Loading…</p>';sellerDlg.classList.remove('hide');$('#sellerClose').focus();
-  try{const [p,st,rv]=await Promise.all([BH.sellerProfile(id),BH.sellerStats([id]),BH.sellerReviews(id)]),x=st[id]||{};
+  try{const [p,st,rv,bst]=await Promise.all([BH.sellerProfile(id),BH.sellerStats([id]),BH.sellerReviews(id),BH.buyerStats?BH.buyerStats([id]).catch(()=>({})):{}]),x=st[id]||{},bx=bst[id]||{};
     $('#sellerT').textContent=p.username;
     box.innerHTML=`<p class="st">${[p.country,'Member since '+new Date(p.created_at).toLocaleDateString(LOC,{month:'long',year:'numeric'})].filter(Boolean).map(esc).join(' · ')}</p>${p.bio?`<p>${esc(p.bio)}</p>`:''}
-<div class="bar" style="margin:4px 0 14px"><a class="btn" href="#seller/${esc(p.username)}" data-shoplink>Open shop</a></div>
+${bx.ratings?`<p class="st">As a buyer: ★ ${(+bx.rating).toFixed(1)} · ${bx.ratings} ${bx.ratings===1?'rating':'ratings'} from sellers</p>`:''}
+<div class="bar" style="margin:4px 0 14px"><a class="btn" href="#seller/${esc(p.username)}" data-shoplink>Open shop</a>${ME&&ME.id!==p.id?`<button class="sm" data-blk="${esc(p.id)}">${BLOCKED.has(p.id)?'Unblock':'Block'}</button>`:''}</div>
 <div class="kpis"><div><small>Rating</small><strong>${x.ratings?'★ '+x.rating.toFixed(1):'—'}</strong></div><div><small>Ratings</small><strong>${x.ratings||0}</strong></div><div><small>Completed sales</small><strong>${x.sales||0}</strong></div>${x.shipped?`<div><small>Usually ships in</small><strong>${Math.max(1,Math.round(x.ship_days))===1?'1 day':Math.round(x.ship_days)+' days'}</strong></div>`:''}</div>
 ${TRUSTED(x)||FAST(x)?`<div class="badges">${TRUSTED(x)?'<div><span class="badge">✓ Trusted seller</span><span class="st">20+ completed sales, rated 4.8 or higher</span></div>':''}${FAST(x)?'<div><span class="badge fast">⚡ Ships fast</span><span class="st">Usually ships within 2 days</span></div>':''}</div>`:''}
 ${rv.length?rv.map(r=>`<div class="rv"><div><b>${'★'.repeat(r.stars)}</b><span class="st">${'★'.repeat(5-r.stars)}</span> <span class="st">${esc(r.buyer?.username||'—')} · ${when(r.created_at)}${r.card_name?' · '+esc(r.card_name):''}</span></div>${r.comment?`<div style="margin-top:4px">${esc(r.comment)}</div>`:''}</div>`).join(''):'<p class="st">No ratings yet. Buyers rate a seller once their cards arrive.</p>'}`}
@@ -1603,11 +1678,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-seller]');
 $('#sellerClose').onclick=closeSeller;$('#sellerBody').addEventListener('click',e=>{if(e.target.closest('[data-shoplink]'))closeSeller()});sellerDlg.addEventListener('click',e=>{if(e.target===sellerDlg)closeSeller()});
 let RATE=null,PURCH=[];
 function paintStars(){$$('#rateStars button').forEach(b=>{const n=+b.dataset.star;b.classList.toggle('on',n<=RATE.stars);b.setAttribute('aria-checked',n===RATE.stars)})}
-function openRate(o){RATE={id:o.id,stars:o.review?.stars||0};$('#rateWhat').textContent=`${o.quantity}× ${o.card_name} from ${o.seller?.username||'the seller'}`;$('#rateC').value=o.review?.comment||'';$('#rateMsg').textContent='';paintStars();$('#rateDlg').classList.remove('hide');$('#rateStars button').focus()}
+function openRate(o){RATE={id:o.id,stars:o.review?.stars||0};$('#rateT').textContent='Rate the seller';$('#rateC').placeholder='Packing, speed, condition as described…';$('#rateWhat').textContent=`${o.quantity}× ${o.card_name} from ${o.seller?.username||'the seller'}`;$('#rateC').value=o.review?.comment||'';$('#rateMsg').textContent='';paintStars();$('#rateDlg').classList.remove('hide');$('#rateStars button').focus()}
 const closeRate=()=>{$('#rateDlg').classList.add('hide');RATE=null};
 $('#rateStars').onclick=e=>{const b=e.target.closest('[data-star]');if(b&&RATE){RATE.stars=+b.dataset.star;paintStars();$('#rateMsg').textContent=''}};
 $('#rateClose').onclick=closeRate;$('#rateDlg').addEventListener('click',e=>{if(e.target.id==='rateDlg')closeRate()});
 $('#rateF').onsubmit=async e=>{e.preventDefault();const m=$('#rateMsg');m.className='msg';if(!RATE.stars){m.textContent='Choose 1 to 5 stars';return}
+  if(RATE.kind==='buyer'){try{await BH.rateBuyer(RATE.id,RATE.stars,$('#rateC').value.trim());closeRate();toast('Thanks, your rating is saved',false);await loadBuyers();renderOrders()}catch(err){m.textContent=err.message}return}
   try{await BH.leaveReview(RATE.id,RATE.stars,$('#rateC').value.trim());closeRate();toast('Thanks, your rating is saved',false);renderAccount()}catch(err){m.textContent=err.message}};
 
 /* sign in, sign up, reset */
@@ -1753,7 +1829,7 @@ async function fillPrints(g){const cells=[...$$('#dbox [data-pk]')],ks=cells.map
 async function loadOffers(){
   if(!dc)return;const {g,i}=dc,box=$('#offers');if(!box)return;
   try{
-    const ls=await BH.cardListings(g,ck(CAT[g],i));if(!dc||dc.g!==g||dc.i!==i)return;
+    const ls=(await BH.cardListings(g,ck(CAT[g],i))).filter(l=>!BLOCKED.has(l.seller_id));if(!dc||dc.g!==g||dc.i!==i)return;
     const st=ls.length?await BH.sellerStats(ls.map(l=>l.seller_id)).catch(()=>({})):{};if(!dc||dc.g!==g||dc.i!==i)return;
     const D=ls.length?await shipD().catch(()=>null):null;if(D)await shipProfs(ls.map(l=>l.seller_id)).catch(()=>{});if(!dc||dc.g!==g||dc.i!==i)return;
     OFFERS=new Map(ls.map(l=>[l.id,{...l,game:g}]));
@@ -1764,7 +1840,7 @@ async function loadOffers(){
     const anyAO=ls.some(l=>l.accepts_offers!==false&&!(ME&&l.seller_id===ME.id)),xfs=[['first_ed','1st Edition'],['signed','Signed'],['altered','Altered']].filter(([k])=>ls.some(l=>l[k]));
     XF=new Set([...XF].filter(k=>xfs.some(x=>x[0]===k)));
     box.classList.toggle('aof',AOF&&anyAO);
-    box.innerHTML=ls.length?setBar+(D?shipBar('offTo','Postage to',D,''):'')+(anyAO||xfs.length?`<div class="chips" style="margin:0 0 6px">${anyAO?`<button type="button" id="aoF" aria-pressed="${AOF}">Accepts offers</button>`:''}${xfs.map(([k,t])=>`<button type="button" data-xf="${k}" aria-pressed="${XF.has(k)}">${t}</button>`).join('')}</div>`:'')+`<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Condition</th><th class="num">Available</th><th class="num">Price</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr data-l="${l.id}" data-ao="${l.accepts_offers!==false?1:0}" data-fl="${['first_ed','signed','altered'].filter(k=>l[k]).join(' ')}"><td><button class="lk" data-seller="${esc(l.seller_id)}"><b>${esc(l.seller?.username||'—')}</b></button>${shipCell(l,D)}<div>${rateChip(st[l.seller_id])}</div></td><td>${vers(l)}${phBtn(l,'data-phl')}</td><td class="num">${l.quantity}</td><td class="num"><b>${eur(l.price)}</b></td><td>${ME&&l.seller_id===ME.id?'<span class="st">Your listing</span>':`<span class="buy">${l.quantity>1?`<input class="ed q" type="number" min="1" max="${l.quantity}" value="1" aria-label="Quantity to buy">`:''}<button class="sm pri" data-buy="${l.id}" data-p="${l.price}">Buy</button><button class="sm" data-cart="${l.id}">Add to cart</button>${l.accepts_offers!==false?`<button class="sm" data-bid="${l.id}">Make offer</button>`:''}</span>`}</td></tr>`).join('')}</tbody></table></div>`
+    box.innerHTML=ls.length?setBar+(D?shipBar('offTo','Postage to',D,''):'')+(anyAO||xfs.length?`<div class="chips" style="margin:0 0 6px">${anyAO?`<button type="button" id="aoF" aria-pressed="${AOF}">Accepts offers</button>`:''}${xfs.map(([k,t])=>`<button type="button" data-xf="${k}" aria-pressed="${XF.has(k)}">${t}</button>`).join('')}</div>`:'')+`<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Condition</th><th class="num">Available</th><th class="num">Price</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr data-l="${l.id}" data-ao="${l.accepts_offers!==false?1:0}" data-fl="${['first_ed','signed','altered'].filter(k=>l[k]).join(' ')}"><td><button class="lk" data-seller="${esc(l.seller_id)}"><b>${esc(l.seller?.username||'—')}</b></button>${shipCell(l,D)}<div>${rateChip(st[l.seller_id])}</div></td><td>${vers(l)}${phBtn(l,'data-phl')}</td><td class="num">${l.quantity}</td><td class="num"><b>${eur(l.price)}</b></td><td>${ME&&l.seller_id===ME.id?'<span class="st">Your listing</span>':`<span class="buy">${l.quantity>1?`<input class="ed q" type="number" min="1" max="${l.quantity}" value="1" aria-label="Quantity to buy">`:''}<button class="sm pri" data-buy="${l.id}" data-p="${l.price}">Buy</button><button class="sm" data-cart="${l.id}">Add to cart</button>${l.accepts_offers!==false?`<button class="sm" data-bid="${l.id}">Make offer</button>`:''}</span><button class="lk rep" data-rep="${l.id}">Report</button>`}</td></tr>`).join('')}</tbody></table></div><p class="st"><a href="#info/conditions" data-cg>What the conditions mean</a></p>`
       :'';
     if($('#offH'))$('#offH').classList.toggle('hide',!ls.length);applyXF();
   }catch(e){box.innerHTML=`<p class="dn">${esc(e.message)}</p>`}
@@ -1811,7 +1887,7 @@ function shipTo(){let c='';try{c=localStorage.getItem('bh-ship-to')||''}catch(e)
 function countrySel(id,val,D,live){return `<select id="${id}" ${live?'data-shipto':''}><option value="">Choose a country…</option>${BHShip.countryGroups(D).map(([lab,cs])=>`<optgroup label="${esc(lab)}">${cs.map(([c,n])=>`<option value="${c}" ${c===val?'selected':''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select>`}
 function shipBar(id,label,D,hint){const c=ME&&PROFILE&&PROFILE.country_code;
   return `<div class="shipbar${id==='offTo'?' st':''}">${c?`<span>${label} <b>${esc(cname(c))}</b></span><span class="st">· your country, set in Account → Settings</span>`:`<label for="${id}">${label}</label>${countrySel(id,shipTo(),D,true)}${!shipTo()&&hint?`<span class="st">${hint}</span>`:''}`}</div>`}
-const quoteFor=(sid,cards,value)=>BHShip.quote(SHIPDV,SHIPP[sid]||{},shipTo(),cards,+(+value).toFixed(2));
+const quoteFor=(sid,cards,value,tracked)=>BHShip.quote(SHIPDV,SHIPP[sid]||{},shipTo(),cards,+(+value).toFixed(2),!!tracked);
 function shipCell(l,D){const p=SHIPP[l.seller_id]||{},to=shipTo();
   const from=p.country?` <span class="st">${esc(cname(p.country))}</span>`:l.seller?.country?` <span class="st">${esc(l.seller.country)}</span>`:'';
   if(!D||!to||(ME&&l.seller_id===ME.id))return from;const q=quoteFor(l.seller_id,1,l.price);
@@ -1853,7 +1929,15 @@ $('#dbox').addEventListener('click',e=>{
   if(b){const l=OFFERS.get(+b.dataset.cart);if(!l)return;const qi=b.parentElement.querySelector('input'),qty=Math.max(1,Math.round(+(qi?qi.value:1)||1));toast(cartMsg(addToCart(l,qty),l,qty),false);return}
   if(e.target.closest('#cartSet')&&PLAN){let r='ok';PLAN.forEach(([id,q])=>{const l=OFFERS.get(id);if(l){const x=addToCart(l,q);if(x!=='ok')r=x}});toast(r==='full'?cartMsg(r):`Added a playset (${PLAY[dc.g]}×) to your cart`,false)}
 });
-let cartTok=0;const cartItem=x=>({listing_id:x.id,qty:x.qty,...(x.offer?{offer_id:x.offer}:{})});
+let cartTok=0;const cartItem=x=>({listing_id:x.id,qty:x.qty,...(x.offer?{offer_id:x.offer}:{}),...(COPT[x.seller_id]?.tr?{tracked:true}:{}),...(COPT[x.seller_id]?.un?{untracked_ok:true}:{})});
+// per seller in the cart: send tracked (tr), or untracked at the buyer's own risk (un)
+let COPT={};try{COPT=JSON.parse(sessionStorage.getItem('bh-cart-opt'))||{}}catch(e){}
+const saveCopt=()=>{try{sessionStorage.setItem('bh-cart-opt',JSON.stringify(COPT))}catch(e){}};
+// a parcel from this seller that is not sent yet (the same rule as the database): new cards join it, postage is only topped up
+function openParcel(sid,to,buys){const xs=(buys||[]).filter(o=>o.seller_id===sid&&o.status==='placed'&&o.ship_group&&o.ship_to===to&&Date.parse(o.created_at)>Date.now()-14*864e5);
+  const g=xs.find(o=>!(buys||[]).some(x=>x.ship_group===o.ship_group&&!['placed','cancelled'].includes(x.status)));if(!g)return null;
+  const os=(buys||[]).filter(o=>o.ship_group===g.ship_group&&o.status!=='cancelled');
+  return {id:Math.min(...os.map(o=>o.id)),cards:os.reduce((a,o)=>a+o.quantity,0),value:os.reduce((a,o)=>a+ +o.total,0),paid:os.reduce((a,o)=>a+ +(o.shipping||0),0),tracked:os.some(o=>o.ship_tracked)}}
 async function renderCart(){
   const box=$('#cartBody');paintCartN();
   if(!CART.length){box.innerHTML=`<div class="empty"><h3>Your cart is empty</h3><a href="#cart/deck">Buy a deck</a></div>`;return}
@@ -1871,24 +1955,34 @@ async function renderCart(){
   saveCart();
   const groups=new Map();CART.forEach(x=>{if(!groups.has(x.seller_id))groups.set(x.seller_id,[]);groups.get(x.seller_id).push(x)});
   let D=null;
-  [st,D]=await Promise.all([BH.sellerStats([...groups.keys()]).catch(()=>({})),shipD().catch(()=>null),shipProfs([...groups.keys()]).catch(()=>{})]);if(tok!==cartTok)return;
-  const to=shipTo(),gq=new Map();let post=0,blocked=0;
+  let buys=[];
+  [st,D,,buys]=await Promise.all([BH.sellerStats([...groups.keys()]).catch(()=>({})),shipD().catch(()=>null),shipProfs([...groups.keys()]).catch(()=>{}),ME?BH.purchases().catch(()=>[]):[]]);if(tok!==cartTok)return;
+  const to=shipTo(),gq=new Map();let post=0,blocked=0,risk=0;
   for(const [sid,xs] of groups){const ok=xs.filter(x=>!x.gone);if(!ok.length)continue;
-    const cards=ok.reduce((a,x)=>a+x.qty,0),value=ok.reduce((a,x)=>a+x.price*x.qty,0);
-    const q=!D?{error:'Postage could not be loaded'}:!to?{error:'Choose where to ship'}:quoteFor(sid,cards,value);
+    const op=to?openParcel(sid,to,buys):null,o=COPT[sid]||{};
+    const cards=ok.reduce((a,x)=>a+x.qty,0)+(op?op.cards:0),value=ok.reduce((a,x)=>a+x.price*x.qty,0)+(op?op.value:0);
+    const q=!D?{error:'Postage could not be loaded'}:!to?{error:'Choose where to ship'}:quoteFor(sid,cards,value,o.tr||(op&&op.tracked));
+    const plain=!q.error&&!q.tracked&&q.can_track?quoteFor(sid,cards,value,true):null;
     let fo=null;try{fo=BHShip.clean((SHIPP[sid]||{}).shipping).free_over}catch(e){}
-    gq.set(sid,{q,value,fo});if(q.error)blocked++;else post+=q.cost}
-  const postTxt=g=>{if(!g)return '';const {q,value,fo}=g;if(q.error)return ` · <span class="dn post">${esc(q.error)}</span>`;
-    return ` · <span class="post">postage <b>${q.free?'free':eur(q.cost)}</b> <span class="st">(${esc(q.name)}${q.tracked?', tracked':''})</span></span>${q.warn==='untracked'?' <span class="st">· no tracked option for this order</span>':''}${fo&&!q.free&&value<fo?` <span class="up">· add ${eur(fo-value)} for free postage</span>`:''}`};
+    const cost=q.error?0:+Math.max(q.cost-(op?op.paid:0),0).toFixed(2),must=!q.error&&q.warn==='untracked'&&q.need;
+    gq.set(sid,{q,value,fo,op,cost,must,plain,paid:op?op.paid:0});if(q.error)blocked++;else{post+=cost;if(must&&!o.un)risk++}}
+  const postTxt=(sid,g)=>{if(!g)return '';const {q,value,fo,op,cost,must,plain,paid}=g;if(q.error)return ` · <span class="dn post">${esc(q.error)}</span>`;
+    return ` · <span class="post">${op?'extra postage':'postage'} <b>${q.free||!cost?'free':eur(cost)}</b> <span class="st">(${esc(q.name)}${q.tracked?', tracked':''})</span></span>${fo&&!q.free&&value<fo?` <span class="up">· add ${eur(fo-value)} for free postage</span>`:''}`
+      +(op?`<div class="cartop st"><span class="up">📦 Goes in your open parcel from this seller (order #${op.id}): one box, so you pay only the difference in postage.</span></div>`:'')
+      +(plain&&plain.cost>q.cost&&!(COPT[sid]||{}).un?`<div class="cartop"><label class="chk"><input type="checkbox" data-ctr="${esc(sid)}"> Send tracked <span class="st">(+ ${eur(plain.cost-q.cost)}, ${esc(plain.name)})</span></label></div>`:'')
+      +((COPT[sid]||{}).tr&&q.tracked?`<div class="cartop"><label class="chk"><input type="checkbox" data-ctr="${esc(sid)}" checked> Send tracked</label></div>`:'')
+      +(must?`<div class="cartop warnbox"><b>Parcels worth more than ${eur(q.limit)} go tracked, but this seller has no tracked postage to your country.</b><label class="chk"><input type="checkbox" data-cun="${esc(sid)}" ${(COPT[sid]||{}).un?'checked':''}> Send untracked at my own risk</label><span class="st">If it gets lost, there is no tracking to prove it was sent.</span></div>`:'')};
   const ok=CART.filter(x=>!x.gone),tot=ok.reduce((a,x)=>a+x.price*x.qty,0),n=ok.reduce((a,x)=>a+x.qty,0),sel=new Set(ok.map(x=>x.seller_id)).size,all=tot+post;
   box.innerHTML=(D?shipBar('shipTo','Ship to',D,'Choose your country to see the postage'):'')
     +(notes.length?`<div class="changed" role="status"><b>Changed since you added them</b>${notes.slice(0,20).map(t=>`<div class="st">${esc(t)}</div>`).join('')}</div>`:'')
-    +[...groups].map(([sid,xs])=>`<h3 class="sec"><button class="lk" data-seller="${esc(sid)}">${esc(xs[0].seller)}</button>${rateChip(st[sid])} <span class="st">· ${eur(xs.filter(x=>!x.gone).reduce((a,x)=>a+x.price*x.qty,0))}</span>${postTxt(gq.get(sid))}</h3>
+    +[...groups].map(([sid,xs])=>`<h3 class="sec"><button class="lk" data-seller="${esc(sid)}">${esc(xs[0].seller)}</button>${rateChip(st[sid])} <span class="st">· ${eur(xs.filter(x=>!x.gone).reduce((a,x)=>a+x.price*x.qty,0))}</span>${postTxt(sid,gq.get(sid))}</h3>
 <div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th><th></th></tr></thead><tbody>${xs.map(x=>`<tr data-ci="${x.id}"><td>${cardCell(x)}${x.gone?'<div><span class="dn">No longer for sale</span></div>':''}</td><td>${vers(x)}</td><td class="num">${x.gone?'—':x.offer?x.qty:`<input class="ed q" type="number" min="1" max="${x.avail}" value="${x.qty}" data-cq aria-label="Quantity">`}</td><td class="num">${eur(x.price)}${x.offer?'<div class="st up">Your offer</div>':''}</td><td class="num"><b>${x.gone?'—':eur(x.price*x.qty)}</b></td><td><button class="sm" data-crm="${x.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>`).join('')
-    +`<div class="total"><div><small class="st">${n} card${n===1?'':'s'} from ${sel} seller${sel===1?'':'s'} · cards ${eur(tot)}${blocked?'':` + postage ${eur(post)}`}</small><strong>${blocked?eur(tot)+' + postage':eur(all)}</strong></div><div class="bar" style="margin:0">${CART.some(x=>x.gone)?'<button id="cartClean">Remove unavailable</button>':''}<button id="cartEmpty">Empty cart</button><button class="pri" id="cartGo" ${n&&!blocked?'':'disabled'}>${BH.payments?`Pay ${eur(all)} by card`:`Buy all · ${eur(all)}`}</button></div></div>
-<p class="note">${blocked?'Some sellers cannot quote postage yet (see above). Remove their cards or choose another country to buy. ':''}${BH.payments?'One card payment for everything. Each seller ships their part and is paid once you confirm it arrived.':BH.mode==='demo'?'Demo mode: no money changes hands.':'Each seller arranges payment with you.'} Each seller sends one parcel. Postage comes from the seller's postal rates and settings, for about 2 g a card plus packaging.</p>`;
+    +`<div class="total"><div><small class="st">${n} card${n===1?'':'s'} from ${sel} seller${sel===1?'':'s'} · cards ${eur(tot)}${blocked?'':` + postage ${eur(post)}`}</small><strong>${blocked?eur(tot)+' + postage':eur(all)}</strong></div><div class="bar" style="margin:0">${CART.some(x=>x.gone)?'<button id="cartClean">Remove unavailable</button>':''}<button id="cartEmpty">Empty cart</button><button class="pri" id="cartGo" ${n&&!blocked&&!risk?'':'disabled'}>${BH.payments?`Pay ${eur(all)} by card`:`Buy all · ${eur(all)}`}</button></div></div>
+<p class="note">${blocked?'<span>Some sellers cannot quote postage yet (see above). Remove their cards or choose another country to buy.</span> ':''}${risk?'<span>Choose tracked or untracked postage for each parcel marked above.</span> ':''}${BH.payments?'One card payment for everything. Each seller ships their part and is paid once you confirm it arrived.':BH.mode==='demo'?'Demo mode: no money changes hands.':'Each seller arranges payment with you.'} Each seller sends one parcel. Postage comes from the seller's postal rates and settings, for about 2 g a card plus packaging.</p>`;
 }
-$('#cartBody').addEventListener('change',e=>{const t=e.target;if(!t.matches('[data-cq]'))return;const x=CART.find(y=>y.id===+t.closest('[data-ci]').dataset.ci);if(!x)return;
+$('#cartBody').addEventListener('change',e=>{const t=e.target;
+  if(t.matches('[data-ctr],[data-cun]')){const sid=t.dataset.ctr||t.dataset.cun,o=COPT[sid]=COPT[sid]||{};if(t.dataset.ctr)o.tr=t.checked;else o.un=t.checked;saveCopt();renderCart();return}
+  if(!t.matches('[data-cq]'))return;const x=CART.find(y=>y.id===+t.closest('[data-ci]').dataset.ci);if(!x)return;
   x.qty=Math.max(1,Math.min(x.avail||1,Math.round(+t.value)||1));saveCart();renderCart()});
 $('#cartBody').addEventListener('click',async e=>{
   const rm=e.target.closest('[data-crm]');if(rm){CART=CART.filter(x=>x.id!==+rm.dataset.crm);saveCart();renderCart();return}
@@ -1903,8 +1997,8 @@ $('#cartBody').addEventListener('click',async e=>{
   if(!await ensureCountry()){renderCart();return}
   if(BH.payments){try{const r=await BH.checkout(items.map(cartItem));CART=CART.filter(x=>!items.includes(x));saveCart();toast('Opening secure checkout…',false);location.href=r.url}catch(x){toast(x.message,false);renderCart()}return}
   // every card or none, so a cart never ends up half bought
-  try{const r=await BH.buyCart(items.map(cartItem));CART=CART.filter(x=>!items.includes(x));saveCart();
-    toast(`Bought ${items.length} listing${items.length===1?'':'s'}${r.shipping?`, postage ${eur(r.shipping)}`:''}. See Account → Purchases`,false);location.hash='account/purchases'}
+  try{const r=await BH.buyCart(items.map(cartItem));CART=CART.filter(x=>!items.includes(x));saveCart();COPT={};saveCopt();
+    toast(`Bought ${items.length} listing${items.length===1?'':'s'}${r.shipping?`, postage ${eur(r.shipping)}`:''}${r.joined&&r.joined.length?`. Added to your open parcel from ${r.joined.join(', ')}`:''}. See Account → Purchases`,false);location.hash='account/purchases'}
   catch(err){toast(err.message,false);renderCart()}
 });
 
@@ -2197,16 +2291,16 @@ async function renderShop(name){const tok=++shopTok,box=$('#shopBody');
       SHOP={name:String(name),p,x:st[p.id]||{},L,games,g:'',q:'',fc}}
     catch(e){if(tok===shopTok)box.innerHTML=`<p class="dn">${esc(e.message)}</p>`;return}}
   paintShop();shipD().then(()=>shipProfs([SHOP.p.id])).then(()=>{if(tok===shopTok)paintShopShip()}).catch(()=>{})}
-function paintShop(){const {p,x,L,games}=SHOP,mine=ME&&ME.id===p.id;
+function paintShop(){const {p,x,L,games}=SHOP,mine=ME&&ME.id===p.id,blk=!mine&&BLOCKED.has(p.id);
   $('#shopBody').innerHTML=`<div class="sh"><div><h1 translate="no">${esc(p.username)}</h1>
 <div class="meta">${rateChip(x)}${x.sales?`<span class="st">${x.sales} ${x.sales===1?'sale':'sales'}</span>`:''}${SHOP.fc?`<span class="st">${SHOP.fc} ${SHOP.fc===1?'follower':'followers'}</span>`:''}<span class="st">${[p.country,'Member since '+new Date(p.created_at).toLocaleDateString(LOC,{month:'long',year:'numeric'})].filter(Boolean).map(esc).join(' · ')}</span></div>
 <p class="st" id="shopShip" style="margin:6px 0 0"></p>${awayNow(p)?`<div class="awayb" style="margin:10px 0 0"><b>On holiday</b><span class="st">${p.away_until?`Back on <span>${dayLbl(p.away_until)}</span>`:'Cards are hidden until the seller is back'}</span></div>`:''}${p.bio?`<p style="margin:10px 0 0;max-width:40em">${esc(p.bio)}</p>`:''}</div>
-<div class="bar" style="margin:0">${mine?'':`<button class="sm${isFol(p.id)?'':' pri'}" id="shopFol" aria-pressed="${isFol(p.id)}">${isFol(p.id)?'✓ Following':'Follow'}</button>`}<button class="sm" data-seller="${esc(p.id)}">Ratings</button><button class="sm" id="shopShare">Share</button>${mine?'<a class="btn sm" href="#account/listings">Edit listings</a>':''}</div></div>
-${L.length?`<div class="ctl2">${games.length>1?`<div class="chips" id="shopG" role="group" aria-label="Game"><button data-sg="" aria-pressed="true">All</button>${games.map(g=>`<button data-sg="${g}" aria-pressed="false">${esc(GN[g][1])}</button>`).join('')}</div>`:''}<div class="chips"><button type="button" id="shopAO" aria-pressed="${SHOP.ao?'true':'false'}">Accepts offers</button></div><input type="search" id="shopQ" placeholder="Card name" aria-label="Search this shop"></div>
+<div class="bar" style="margin:0">${mine?'':`<button class="sm${isFol(p.id)?'':' pri'}" id="shopFol" aria-pressed="${isFol(p.id)}">${isFol(p.id)?'✓ Following':'Follow'}</button>`}<button class="sm" data-seller="${esc(p.id)}">Ratings</button><button class="sm" id="shopShare">Share</button>${mine||!ME?'':`<button class="sm" data-blk="${esc(p.id)}">${blk?'Unblock':'Block'}</button>`}${mine?'<a class="btn sm" href="#account/listings">Edit listings</a>':''}</div></div>
+${blk?'<div class="blkb"><b>You blocked this member</b><span class="st">You do not see their cards, and they cannot buy from you, make you offers or write to you.</span></div>':L.length?`<div class="ctl2">${games.length>1?`<div class="chips" id="shopG" role="group" aria-label="Game"><button data-sg="" aria-pressed="true">All</button>${games.map(g=>`<button data-sg="${g}" aria-pressed="false">${esc(GN[g][1])}</button>`).join('')}</div>`:''}<div class="chips"><button type="button" id="shopAO" aria-pressed="${SHOP.ao?'true':'false'}">Accepts offers</button></div><input type="search" id="shopQ" placeholder="Card name" aria-label="Search this shop"></div>
 <p class="st" id="shopN"></p><div class="grid" id="shopGrid"></div><p class="note">Postage not included</p>`:`<div class="empty"><h3>${awayNow(p)&&!mine?'This seller is on holiday':'No cards for sale'}</h3>${mine||isFol(p.id)?'':'<p class="st" style="max-width:none;margin:0 auto">Follow the shop to hear when new cards arrive.</p>'}</div>`}`;
   $('#shopShare').onclick=shareShop;
   if($('#shopFol'))$('#shopFol').onclick=()=>{if(needAuth('Sign in to follow shops.'))toggleFollow(p)};
-  if(L.length){$('#shopQ').value=SHOP.q;$('#shopAO').onclick=e=>{SHOP.ao=!SHOP.ao;e.currentTarget.setAttribute('aria-pressed',SHOP.ao);paintShopGrid()};$('#shopQ').oninput=e=>{SHOP.q=e.target.value;paintShopGrid()};
+  if(L.length&&!blk){$('#shopQ').value=SHOP.q;$('#shopAO').onclick=e=>{SHOP.ao=!SHOP.ao;e.currentTarget.setAttribute('aria-pressed',SHOP.ao);paintShopGrid()};$('#shopQ').oninput=e=>{SHOP.q=e.target.value;paintShopGrid()};
     const sg=$('#shopG');if(sg)sg.onclick=e=>{const b=e.target.closest('[data-sg]');if(!b)return;SHOP.g=b.dataset.sg;sg.querySelectorAll('[data-sg]').forEach(x=>{const on=x===b;x.setAttribute('aria-pressed',on)});paintShopGrid()};
     paintShopGrid()}
   paintShopShip()}
@@ -2290,7 +2384,8 @@ async function renderAccount(){
 <div class="bar" style="margin-top:10px"><button class="pri" type="submit" id="wlGo">Find the cheapest</button><button type="button" id="wlShare">Share my wishlist</button></div></form><div id="wlOut"></div>`:''}
 ${ws.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th class="num">Trend</th><th class="num">Lowest offer</th><th class="num">Alert under €</th><th></th></tr></thead><tbody>${ws.map(w=>{const lo=low[w.game+'|'+w.card_key];return `<tr data-wg="${esc(w.game)}" data-wk="${esc(w.card_key)}"><td>${cardCell(w)}${w.version?`<div><span class="tag v">${esc(w.version)}</span></div>`:''}</td><td class="num">${(r=>r!=null?eur(r):'<span class="st">—</span>')(refOf({g:w.game,k:w.card_key}))}</td><td class="num">${lo!=null?`<b>${eur(lo)}</b>${w.max_price&&lo<=w.max_price?'<br><span class="up">Within your price</span>':''}`:'<span class="st">No offers yet</span>'}</td><td class="num"><input class="ed" type="number" step="0.01" min="0" value="${w.max_price??''}" placeholder="—" data-wf="max_price" aria-label="Alert under this price"></td><td><button class="sm" data-wrm="1">Remove</button></td></tr>`}).join('')}</tbody></table></div>`
         :`<div class="empty"><h3>Your wishlist is empty</h3></div>`}
-<h3 class="sec" style="margin-top:32px">Shops you follow</h3>${fl.length?`<ul class="flw">${fl.map(f=>`<li><span><a href="#seller/${esc(f.seller?.username||'')}" translate="no">${esc(f.seller?.username||'—')}</a>${awayNow(f.seller)?' <span class="tag">On holiday</span>':''}</span><button class="sm" data-unf="${esc(f.seller_id)}">Unfollow</button></li>`).join('')}</ul>`:'<p class="st">Follow a shop from its page to hear when it lists new cards.</p>'}`);
+<div id="ssBox"></div><h3 class="sec" style="margin-top:32px">Shops you follow</h3>${fl.length?`<ul class="flw">${fl.map(f=>`<li><span><a href="#seller/${esc(f.seller?.username||'')}" translate="no">${esc(f.seller?.username||'—')}</a>${awayNow(f.seller)?' <span class="tag">On holiday</span>':''}</span><button class="sm" data-unf="${esc(f.seller_id)}">Unfollow</button></li>`).join('')}</ul>`:'<p class="st">Follow a shop from its page to hear when it lists new cards.</p>'}`);
+      paintSearches(tok);
       if(tok!==acTok||!$('#wlF'))return;
       const wlRead=()=>{WL={g:$('#wlG')?$('#wlG').value:WL.g,p:$('#wlP').value,n:+$('#wlN').value,c:+$('#wlC').value,max:$('#wlMax').checked}};
       $('#wlF').onsubmit=e=>{e.preventDefault();wlRead();runWish()};
@@ -2316,17 +2411,18 @@ ${ws.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><t
 <form id="adf" class="adrf hide" style="margin-top:28px"><h3>Postal address</h3><p class="st" style="margin:0">Sellers you buy from see it on their orders. You need it to buy.</p><div id="adfBody"></div><p class="msg" id="adfMsg" role="status"></p><div class="bar" style="margin-top:12px"><button class="pri" type="submit">Save address</button></div></form></div>
 <div><h3>Sign-in</h3><label>Email</label><div>${esc(ME.email||'')}</div>
 <form id="pwf"><label for="pPass">New password</label><input id="pPass" type="password" autocomplete="new-password" placeholder="At least 8 characters" style="width:100%"><p class="msg" id="pwMsg" role="status"></p><div class="bar" style="margin-top:12px"><button type="submit">Change password</button></div></form>
-<div id="mailBox"></div>
+<div id="mfaBox"></div><div id="mailBox"></div><div id="blkBox"></div>
 <div class="bar" style="margin-top:28px"><button id="signOut">Sign out</button></div>${BH.mode==='demo'?'<p class="note">Demo mode: this account lives in this browser only.</p>':''}</div></div>`);
       if(tok!==acTok)return;
       if(BH.emails&&BH.mailPrefs)BH.mailPrefs().then(mp=>{if(!mp||tok!==acTok||!$('#mailBox'))return;
-        $('#mailBox').innerHTML=`<h3 style="margin-top:28px">Emails</h3><label class="chk"><input type="checkbox" data-mp="email_alerts" ${mp.email_alerts?'checked':''}> Price alerts and wishlist</label><label class="chk"><input type="checkbox" data-mp="email_orders" ${mp.email_orders?'checked':''}> Orders, offers and messages</label>${mp.email_digest!=null?`<label class="chk"><input type="checkbox" data-mp="email_digest" ${mp.email_digest?'checked':''}> Weekly email: your wishlist, shops you follow and your sales</label><div class="bar" style="margin-top:6px"><button type="button" class="sm" id="dgPrev">Preview this week's email</button></div><div id="dgOut" class="hide" style="margin-top:8px"></div>`:''}${BH.mode==='demo'?'<p class="note">Demo mode: no emails are sent.</p>':''}`;
+        $('#mailBox').innerHTML=`<h3 style="margin-top:28px">Emails</h3><label class="chk"><input type="checkbox" data-mp="email_alerts" ${mp.email_alerts?'checked':''}> Price alerts, wishlist and saved searches</label><label class="chk"><input type="checkbox" data-mp="email_orders" ${mp.email_orders?'checked':''}> Orders, offers and messages</label>${mp.email_digest!=null?`<label class="chk"><input type="checkbox" data-mp="email_digest" ${mp.email_digest?'checked':''}> Weekly email: your wishlist, shops you follow and your sales</label><div class="bar" style="margin-top:6px"><button type="button" class="sm" id="dgPrev">Preview this week's email</button></div><div id="dgOut" class="hide" style="margin-top:8px"></div>`:''}${BH.mode==='demo'?'<p class="note">Demo mode: no emails are sent.</p>':''}`;
         if($('#dgPrev'))$('#dgPrev').onclick=async()=>{const o=$('#dgOut');o.classList.remove('hide');o.innerHTML='<p class="st">Loading…</p>';try{o.innerHTML=digestHTML(await BH.digestPreview())}catch(err){o.innerHTML=`<p class="dn">${esc(err.message)}</p>`}}}).catch(()=>{});
+      paintMfa(tok);paintBlocks(tok);
       myAddr(true).then(a=>{if(a===undefined||tok!==acTok||!$('#adf'))return;$('#adfBody').innerHTML=adrFields(a||null,true);$('#adf').classList.remove('hide');
         $('#adf').onsubmit=async e=>{e.preventDefault();const m=$('#adfMsg');try{ADDR={u:ME.id,v:await BH.saveAddress(adrRead(true))};m.className='msg okm';m.textContent='Saved'}catch(err){m.className='msg';m.textContent=err.message}}}).catch(()=>{});
       $('#pf').onsubmit=async e=>{e.preventDefault();const m=$('#pMsg');try{const cc=D?$('#pCountry').value||null:undefined;PROFILE=await BH.saveProfile({username:$('#pUser').value.trim(),...(D?{country_code:cc,country:cc?cname(cc):null}:{}),bio:$('#pBio').value.trim()||null});if(ME)delete SHIPP[ME.id];m.className='msg okm';m.textContent='Saved';$('#acct').textContent=PROFILE.username;$('#acName').textContent=PROFILE.username;setMeta()}catch(err){m.className='msg';m.textContent=err.message}};
       $('#pwf').onsubmit=async e=>{e.preventDefault();const m=$('#pwMsg');try{await BH.setPassword($('#pPass').value);$('#pPass').value='';m.className='msg okm';m.textContent='Password changed'}catch(err){m.className='msg';m.textContent=err.message}};
-      $('#signOut').onclick=async()=>{await BH.signOut().catch(()=>{});ME=null;PROFILE=null;WISH=new Map();SALES=[];FOLLOWING=null;ADDR={u:null,v:null};PROBS=[];renderMe();toast('Signed out',false)};
+      $('#signOut').onclick=doSignOut;
     }
   }catch(e){put(`<p class="dn">${esc(e.message)}</p>`)}
 }
@@ -2580,7 +2676,7 @@ function renderSell(){
   const u=$('#sellUp');if(u)u.onclick=e=>{e.preventDefault();openAuth('signup','Make a free account to sell your cards.')};
   $('#sellMine').innerHTML=ME?'Already selling? See <a href="#stock">your stock</a> and <a href="#orders">your orders</a>.':''}
 $('#sellF').onsubmit=e=>{e.preventDefault();const v=$('#sellQ').value.trim();location.hash='cards/all';cq.value=v;cq.dispatchEvent(new Event('input'));setTimeout(()=>cq.focus(),50)};
-function renderInfo(sub){const pg=['about','contact','imprint','terms','privacy'].includes(sub)?sub:'about';
+function renderInfo(sub){const pg=['about','contact','imprint','terms','privacy','conditions'].includes(sub)?sub:'about';
   $$('#v-info article').forEach(a=>a.classList.toggle('hide',a.dataset.p!==pg));
   const mail=SITE.email?`<a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a>`:'';
   $('#ctBody').innerHTML=mail?`Write to us at ${mail}. We usually answer within two working days.`:'A contact address will be published here soon.';
@@ -2638,12 +2734,12 @@ async function paintSupport(){const el=$('#admSup');if(!el)return;
   :`<p class="note">${SUPST==='open'?'No open requests.':'No requests yet.'}</p>`)}
 document.addEventListener('click',async e=>{const f=e.target.closest('[data-supst]');if(f){SUPST=f.dataset.supst;paintSupport();return}
   const b=e.target.closest('[data-supset]');if(!b)return;b.disabled=true;try{await BH.adminSetSupport(b.dataset.supset,b.dataset.to);toast(b.dataset.to==='closed'?'Request closed':'Request reopened',false)}catch(err){toast(err.message,false)}paintSupport()});
-async function renderAdmin(){const box=$('#admBody'),t=++admTok;$('#admSup').innerHTML='';$('#admProb').innerHTML='';
+async function renderAdmin(){const box=$('#admBody'),t=++admTok;$('#admSup').innerHTML='';$('#admProb').innerHTML='';$('#admRep').innerHTML='';
   if(!ME){box.innerHTML='<p>Sign in with the owner account to see the dashboard.</p><p><button id="admIn">Sign in</button></p>';$('#admIn').onclick=()=>openAuth('signin');return}
   if(ADMIN&&ADMIN.u===ME.id&&ADMIN.ok===false){box.innerHTML='<p>Only the site owner can see this page.</p>';return}
   box.innerHTML='<p class="note">Loading…</p>';
   let s;try{s=await BH.adminStats(admDays)}catch(e){if(t===admTok)box.innerHTML=`<p>${esc(e.message)}</p>`;return}
-  if(t!==admTok)return;paintSupport();paintProblems();const T=s.totals,gn=g=>(GAMES.find(x=>x[0]===g)||[0,g])[1];
+  if(t!==admTok)return;paintSupport();paintProblems();paintReports();const T=s.totals,gn=g=>(GAMES.find(x=>x[0]===g)||[0,g])[1];
   $('#admNote').textContent=(BH.mode==='demo'?'Demo mode: these numbers come from the listings and orders saved in this browser. ':'')+`Since ${admDay(s.since,1)}. Only you can see this page.`;
   const pl=(n,w)=>`${admNum(n)} ${w}${+n===1?'':'s'}`,cw=admW=box.clientWidth,W=Math.round(cw>=872?(cw-32)/2:cw);
   const k=(l,v,sub)=>`<div><small>${l}</small><strong>${v}</strong>${sub?`<small>${sub}</small>`:''}</div>`;
@@ -2710,7 +2806,84 @@ async function openShared(g,c){
 /* ---------- routing ---------- */
 const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees','admin','sell','info','seller','stats'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
+/* ---------- round 9: blocks, reports, saved searches, buyer ratings, two-step sign-in, condition guide ---------- */
+let BLOCKED=new Set(),PENDFIND=0,REP=null,BSTATS={},BREV=new Map(),REPST='open',MFAU=null;
+async function doSignOut(){await BH.signOut().catch(()=>{});ME=null;PROFILE=null;WISH=new Map();SALES=[];FOLLOWING=null;ADDR={u:null,v:null};PROBS=[];BLOCKED=new Set();MFAU=null;$('#mfaDlg').classList.add('hide');renderMe();toast('Signed out',false)}
+document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c){$('#'+c.dataset.close).classList.add('hide');return}if(e.target.closest('[data-cg]')&&dc)closeCard()});
+['sqDlg','repDlg'].forEach(id=>$('#'+id).addEventListener('click',e=>{if(e.target.id===id)$('#'+id).classList.add('hide')}));
+/* buyers: ratings from sellers */
+const bchip=id=>{const b=BSTATS[id];return b&&b.ratings?` <span class="bstar" title="Rating as a buyer">★ ${(+b.rating).toFixed(1)}</span>`:''};
+async function loadBuyers(){if(!BH.buyerStats||!ME)return;const [st,gv]=await Promise.all([BH.buyerStats(SALES.map(o=>o.buyer_id)).catch(()=>({})),BH.buyerReviewsGiven().catch(()=>[])]);BSTATS=st||{};BREV=new Map((gv||[]).map(r=>[r.order_id,r]))}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rb]');if(!b)return;const o=SALES.find(x=>x.id===+b.dataset.rb);if(!o)return;const g=BREV.get(o.id);
+  RATE={id:o.id,stars:g?g.stars:0,kind:'buyer'};$('#rateT').textContent='Rate the buyer';$('#rateWhat').textContent=`${o.buyer?.username||'The buyer'} · order #${o.id}`;$('#rateC').value=g&&g.comment||'';$('#rateC').placeholder='Payment, messages, how easy the sale was…';$('#rateMsg').textContent='';paintStars();$('#rateDlg').classList.remove('hide');$('#rateStars button').focus()});
+/* blocking a member */
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-blk]');if(!b)return;const id=b.dataset.blk,on=BLOCKED.has(id);
+  if(!needAuth('Sign in to block members.'))return;
+  if(!on&&!b.dataset.c){b.dataset.c=1;b.textContent='Confirm block';setTimeout(()=>{if(b.isConnected&&b.dataset.c){delete b.dataset.c;b.textContent='Block'}},5000);return}
+  b.disabled=true;
+  try{if(on){await BH.unblock(id);BLOCKED.delete(id);toast('Unblocked',false)}else{await BH.block(id);BLOCKED.add(id);toast('Blocked. They can no longer buy from you, make offers or write to you',false)}}catch(err){toast(err.message,false)}
+  b.disabled=false;
+  if(!sellerDlg.classList.contains('hide'))openSeller(id);
+  if(curView()==='seller'&&SHOP)paintShop();
+  if(curView()==='account'&&acTab==='settings')paintBlocks(acTok);
+  if(dc)loadOffers()});
+async function paintBlocks(tok){const el=$('#blkBox');if(!el||!BH.blocks)return;let bs;try{bs=await BH.blocks()}catch(e){return}if(bs===undefined||tok!==acTok||!$('#blkBox'))return;BLOCKED=new Set(bs.map(b=>b.blocked_id));
+  $('#blkBox').innerHTML=`<h3 style="margin-top:28px">Blocked members</h3>`+(bs.length?`<ul class="ssl">${bs.map(b=>`<li><span translate="no">${esc(b.member?.username||'—')}</span><button class="sm" data-blk="${esc(b.blocked_id)}">Unblock</button></li>`).join('')}</ul>`:'<p class="st">To block a member, open their shop or ratings and press Block.</p>')}
+/* reporting a listing */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rep]');if(!b)return;if(!needAuth('Sign in to report a listing.'))return;const l=OFFERS.get(+b.dataset.rep);REP=+b.dataset.rep;
+  $('#repWhat').textContent=l?`${l.card_name} · ${l.condition} · ${eur(l.price)} · ${l.seller?.username||''}`:'';$$('#repF input[name=repR]').forEach(x=>x.checked=false);$('#repB').value='';$('#repMsg').textContent='';$('#repDlg').classList.remove('hide');$('#repF input').focus()});
+$('#repF').onsubmit=async e=>{e.preventDefault();const m=$('#repMsg');m.className='msg';const c=$('#repF input[name=repR]:checked');
+  try{await BH.reportListing(REP,c?c.value:'',$('#repB').value);$('#repDlg').classList.add('hide');toast('Thanks. We will look at this listing',false)}catch(err){m.textContent=err.message}};
+const RREASON={fake:'Fake or counterfeit card',wrong_card:'Wrong card, set or picture',photo:'The photo does not match the condition',price:'The price looks like a scam',offensive:'Offensive text or photo',other:'Something else'};
+async function paintReports(){const el=$('#admRep');if(!el||!BH.adminReports)return;let rs;try{rs=await BH.adminReports(REPST)}catch(e){el.innerHTML='';return}if(!rs){el.innerHTML='';return}
+  el.innerHTML=`<h2>Reported listings</h2><div class="chips" role="group" aria-label="Show"><button type="button" data-rpst="open" aria-pressed="${REPST==='open'}">Open</button><button type="button" data-rpst="all" aria-pressed="${REPST==='all'}">All</button></div>`+
+  (rs.length?rs.map(x=>`<div class="admp" data-rl="${x.listing_id}"><div class="dh" style="flex-wrap:wrap;gap:6px"><b translate="no">${esc(x.card_name||'')}</b><span><span class="tag">${x.status==='open'?'Open':x.status==='removed'?'Removed':'Dismissed'}</span> <span class="st">${when(x.last)}</span></span></div>
+<p class="st" style="margin:4px 0">${[x.set_name,x.condition,x.language].filter(Boolean).map(esc).join(' · ')} · ${eur(x.price)} · <span>Seller</span> <a href="#seller/${esc(x.seller||'')}" translate="no">${esc(x.seller||'')}</a>${x.listing_status&&x.listing_status!=='active'?` · <span class="tag">${x.listing_status==='removed'?'Removed':'Not on sale'}</span>`:''}</p>
+${x.photos&&x.photos.length?`<div class="pphs">${x.photos.map(f=>`<a href="${esc(BH.photoUrl(f))}" target="_blank" rel="noopener"><img src="${esc(BH.photoUrl(f,true))}" alt="Photo"></a>`).join('')}</div>`:''}
+${x.reports.map(r=>`<div class="st" style="margin-top:6px"><b>${RREASON[r.reason]||esc(r.reason)}</b> · <span translate="no">${esc(r.by||'')}</span> · ${when(r.at)}${r.body?`<p class="supq">${esc(r.body)}</p>`:''}</div>`).join('')}
+<div class="bar" style="margin-top:8px">${x.status==='open'?`<input data-rn placeholder="Note to the seller (optional)" maxlength="300" aria-label="Note to the seller" style="flex:1 1 220px"><button class="sm pri" data-rdec="1">Remove listing</button><button class="sm" data-rdec="0">Dismiss</button>`:''}${x.game&&x.card_key?`<button class="sm" data-card="${esc(x.game)}|${esc(x.card_key)}">Open card</button>`:''}</div></div>`).join(''):'<p class="st">No reported listings.</p>')}
+$('#admRep').addEventListener('click',async e=>{const t=e.target.closest('[data-rpst]');if(t){REPST=t.dataset.rpst;paintReports();return}
+  const d=e.target.closest('[data-rdec]');if(!d)return;const box=d.closest('[data-rl]'),rm=d.dataset.rdec==='1';
+  if(rm&&!d.dataset.c){d.dataset.c=1;d.textContent='Confirm remove';return}
+  d.disabled=true;try{await BH.adminDecideReport(+box.dataset.rl,rm,(box.querySelector('[data-rn]')||{}).value||'');toast(rm?'Listing removed. The seller has been told':'Reports dismissed',false)}catch(err){toast(err.message,false)}paintReports()});
+/* saved searches */
+$('#saveQ').onclick=()=>{const q=cq.value.trim();if(q.length<2)return;if(!needAuth('Sign in to save searches.'))return;
+  $('#sqWhat').textContent=q;$('#sqCond').innerHTML='<option value="">Any</option>'+CONDS.map(c=>`<option>${c}</option>`).join('');$('#sqLang').innerHTML='<option value="">Any</option>'+BH.LANGS.map(c=>`<option>${esc(c)}</option>`).join('');
+  $('#sqFeW').classList.toggle('hide',!(G==='yugioh'||G==='pokemon'));$('#sqFe').checked=false;$('#sqMax').value='';$('#sqMsg').textContent='';$('#sqDlg').classList.remove('hide');$('#sqMax').focus()};
+$('#sqF').onsubmit=async e=>{e.preventDefault();const m=$('#sqMsg');m.className='msg';
+  try{await BH.saveSearch({game:G,q:cq.value.trim(),names:[...(QX||[])],max_price:$('#sqMax').value,min_cond:$('#sqCond').value,lang:$('#sqLang').value,first_ed:!$('#sqFeW').classList.contains('hide')&&$('#sqFe').checked});
+    $('#sqDlg').classList.add('hide');toast('Search saved. We will tell you when new cards for it go on sale',false)}catch(err){m.textContent=err.message}};
+async function paintSearches(tok){const el=$('#ssBox');if(!el||!BH.savedSearches)return;let ss;try{ss=await BH.savedSearches()}catch(e){return}if(ss===undefined||tok!==acTok||!$('#ssBox'))return;
+  $('#ssBox').innerHTML=`<h3 class="sec" style="margin-top:32px">Saved searches</h3>`+(ss.length?`<ul class="ssl">${ss.map(x=>`<li><span><a href="#find/${x.id}"><b translate="no">“${esc(x.q)}”</b></a> <span class="st">${esc(GN[x.game]?GN[x.game][1]:x.game)}${x.max_price?' · ≤ '+eur(x.max_price):''}${x.min_cond?' · '+esc(x.min_cond)+'+':''}${x.lang?' · '+esc(x.lang):''}${x.first_ed?' · 1st Edition':''}</span></span><button class="sm" data-ssdel="${x.id}">Delete</button></li>`).join('')}</ul>`:'<p class="st">Search for a card on the cards page and press Save search. We tell you when new cards for it go on sale.</p>')}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-ssdel]');if(!b)return;b.disabled=true;try{await BH.deleteSearch(+b.dataset.ssdel);toast('Search deleted',false)}catch(err){toast(err.message,false)}paintSearches(acTok)});
+async function openFind(id){let ss=[];try{ss=await BH.savedSearches()||[]}catch(e){}const x=ss.find(s=>s.id===+id);if(!x){toast('This saved search was deleted',false);return}
+  if(x.game!==G&&GN[x.game]){const b=$(`#games [data-gm="${x.game}"]`);if(b)b.click()}
+  cq.value=x.q;if(location.hash!=='#cards/all')location.hash='#cards/all';shown=PAGE;runQuery()}
+/* two-step sign-in */
+async function mfaGate(){if(!BH.mfaStatus||!ME||MFAU===ME.id)return;MFAU=ME.id;
+  try{const st=await BH.mfaStatus();if(st&&st.needCode&&ME){$('#mfaC').value='';$('#mfaMsg').textContent='';$('#mfaDlg').classList.remove('hide');setTimeout(()=>$('#mfaC').focus(),0)}}catch(e){}}
+$('#mfaF').onsubmit=async e=>{e.preventDefault();const m=$('#mfaMsg');m.className='msg';try{await BH.mfaCode($('#mfaC').value);$('#mfaDlg').classList.add('hide');toast('Signed in',false);refreshMe()}catch(err){m.textContent=err.message}};
+$('#mfaOut').onclick=doSignOut;
+async function paintMfa(tok){const el=$('#mfaBox');if(!el||!BH.mfaStatus)return;let st;try{st=await BH.mfaStatus()}catch(e){return}if(tok!==acTok||!$('#mfaBox'))return;
+  $('#mfaBox').innerHTML=`<h3 style="margin-top:28px">Two-step sign-in</h3>`+(st.on?`<p class="st"><span class="badge">✓ On</span> Signing in also asks for a code from your authenticator app.</p><form id="mfaOffF"><label for="mfaOffC">To turn it off, type a code from your app</label><div class="row"><input id="mfaOffC" inputmode="numeric" autocomplete="one-time-code" maxlength="7"><button class="sm" type="submit">Turn off</button></div></form><p class="msg" id="mfaSetMsg" role="status"></p>`
+    :`<p class="st">Ask for a code from an authenticator app on your phone as well as your password, so nobody else can sign in with it.</p><div class="bar"><button class="sm" id="mfaOn" type="button">Turn on</button></div><div id="mfaEn"></div><p class="msg" id="mfaSetMsg" role="status"></p>`);
+  if($('#mfaOn'))$('#mfaOn').onclick=async()=>{const m=$('#mfaSetMsg');m.textContent='';try{const f=await BH.mfaEnroll();$('#mfaOn').disabled=true;
+    $('#mfaEn').innerHTML=`<p>Scan this code with an authenticator app, such as Google Authenticator, Microsoft Authenticator or 2FAS.</p><div class="mfaq">${f.qr?`<img src="${esc(f.qr)}" alt="QR code for your authenticator app">`:''}<div><span class="st">Or type this key</span><br><code translate="no">${esc(f.secret)}</code><br><a href="${esc(f.uri)}">Open in an app on this device</a></div></div><form id="mfaVf"><label for="mfaVc">Then type the 6-digit code it shows</label><div class="row"><input id="mfaVc" inputmode="numeric" autocomplete="one-time-code" maxlength="7"><button class="pri sm" type="submit">Turn on</button></div></form>`;
+    $('#mfaVf').onsubmit=async e=>{e.preventDefault();try{await BH.mfaVerify(f.id,$('#mfaVc').value);toast('Two-step sign-in is on',false);paintMfa(acTok)}catch(err){m.className='msg';m.textContent=err.message}};$('#mfaVc').focus()}catch(err){m.className='msg';m.textContent=err.message}};
+  if($('#mfaOffF'))$('#mfaOffF').onsubmit=async e=>{e.preventDefault();const m=$('#mfaSetMsg');try{await BH.mfaDisable($('#mfaOffC').value);toast('Two-step sign-in is off',false);paintMfa(acTok)}catch(err){m.className='msg';m.textContent=err.message}}}
+/* condition guide drawings: the same card with more wear at each step */
+function cgSvg(n){let k=n*97+13;const rnd=()=>(k=(k*16807)%2147483647)/2147483647,W=60,H=84;let o='';
+  const corner=[[3,3],[W-3,3],[3,H-3],[W-3,H-3]],cn=[0,1,2,4,4,4,4][n],cs=[0,1.2,1.8,2.4,3,3.6,4.2][n];
+  for(let i=0;i<cn;i++){const [x,y]=corner[(i*3+n)%4];o+=`<circle cx="${x}" cy="${y}" r="${cs}" class="w"/>`}
+  for(let i=0;i<[0,0,2,4,7,11,15][n];i++){const t=rnd(),side=Math.floor(rnd()*4),l=2+rnd()*(n+1)*1.2;const [x,y,w,h]=side===0?[6+t*(W-12),0.2,l,1.4]:side===1?[6+t*(W-12),H-1.6,l,1.4]:side===2?[0.2,6+t*(H-12),1.4,l]:[W-1.6,6+t*(H-12),1.4,l];o+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" class="w"/>`}
+  for(let i=0;i<[0,0,1,2,4,6,9][n];i++){const x=8+rnd()*44,y=10+rnd()*64,a=rnd()*Math.PI,l=6+rnd()*10;o+=`<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x+Math.cos(a)*l).toFixed(1)}" y2="${(y+Math.sin(a)*l).toFixed(1)}" class="s"/>`}
+  if(n>=4)o+=`<circle cx="44" cy="30" r="${n===4?1.6:2.2}" class="d"/>`;
+  if(n>=5)o+=`<path d="M0 ${n===5?58:50} L${W} ${n===5?52:40}" class="c"/>`;
+  if(n>=6)o+=`<path d="M14 0 L22 ${H}" class="c"/><path d="M${W} 70 l-6 2 l6 3z" class="t"/><ellipse cx="20" cy="64" rx="9" ry="6" class="st2"/>`;
+  return `<svg viewBox="-1 -1 62 86" role="img"><rect x="0" y="0" width="${W}" height="${H}" rx="3" class="b"/><rect x="5" y="5" width="50" height="12" rx="1" class="f"/><rect x="5" y="20" width="50" height="34" rx="1" class="a"/><rect x="5" y="57" width="50" height="22" rx="1" class="f"/>${o}</svg>`}
+function paintGuide(){$$('#v-info [data-cgl]').forEach(el=>{if(!el.firstChild)el.innerHTML=cgSvg(+el.dataset.cgl)})}
 function route(){const lm=location.hash.match(/^#list\/([a-z]+)\/([zt][A-Za-z0-9_-]+)$/);if(lm){history.replaceState(null,'',location.pathname+location.search+'#cart/deck');openShared(lm[1],lm[2])}
+  const fm=location.hash.match(/^#find\/(\d+)$/);if(fm){history.replaceState(null,'',location.pathname+location.search+'#cards/all');if(ME)openFind(+fm[1]);else PENDFIND=+fm[1]}
   const mm=location.hash.match(/^#msg\/(\d+)$/);if(mm){history.replaceState(null,'',location.pathname+location.search+'#account/purchases');PENDMSG=+mm[1]}
   const cm=location.hash.match(/^#card\/([a-z]+)\/(.+)$/);if(cm){history.replaceState(null,'',location.pathname+location.search+'#cards');let k=cm[2];try{k=decodeURIComponent(k)}catch(e){}openByKey(cm[1]+'|'+k)}
   const v=curView(),sub=location.hash.slice(1).split('/')[1];
@@ -2718,13 +2891,13 @@ function route(){const lm=location.hash.match(/^#list\/([a-z]+)\/([zt][A-Za-z0-9
   if(v==='cart'){const deck=sub==='deck';$$('#cartTabs a').forEach(a=>a.classList.toggle('on',a.hash===(deck?'#cart/deck':'#cart')));$('#cartBody').classList.toggle('hide',deck);$('#deckBody').classList.toggle('hide',!deck);if(deck)fillDeckGames();else renderCart()}
   $('#cartL').classList.toggle('on',v==='cart');$('#hero').classList.toggle('hide',!heroOn()||CATG!=='popular');
   if(v==='account'){acTab=['purchases','listings','wishlist','offers','shipping','settings','tools',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}
-  if(v==='orders'&&ME)Promise.all([BH.sales(),loadUnread(),loadProbs()]).then(([x])=>{SALES=x;renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',(innerWidth<=480&&['stock','orders'].includes(v)));$('#more2').open=false;paintCartN();
+  if(v==='orders'&&ME)Promise.all([BH.sales(),loadUnread(),loadProbs()]).then(async([x])=>{SALES=x;await loadBuyers();renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',(innerWidth<=480&&['stock','orders'].includes(v)));$('#more2').open=false;paintCartN();
   if(v==='admin')renderAdmin();
   if(v==='stats')renderStats();
   if(PENDMSG&&ME){const id=PENDMSG;PENDMSG=0;openMsg(id,true)}
   if(BULK&&(v!=='cards'||CATG))endBulk();
   if(v==='sell')renderSell();
-  if(v==='info')renderInfo(sub);
+  if(v==='info'){renderInfo(sub);if(sub==='conditions')paintGuide()}
   if(v==='seller'){let n=sub||'';try{n=decodeURIComponent(n)}catch(e){}SHOP=null;renderShop(n)}
   if(['sell','info','seller'].includes(v))scrollTo(0,0);
   $$('#bnav a').forEach(a=>a.classList.toggle('on',a.dataset.v===(TOOLV.includes(v)?'account':v)));$('#nav a.sellb').classList.toggle('on',v==='sell');
@@ -2858,7 +3031,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&MSG){closeMsg();return}
   if(e.key==='Escape'&&$('#more2').open){$('#more2').open=false;$('#more2 summary').focus();return}
   if(e.key==='Escape'&&PV){closeViewer();return}if(e.key==='Escape'&&PE){closeEditor();return}
-  if(e.key==='Escape'){if(!$('#notes').classList.contains('hide')){closeNotes();$('#bell').focus();return}if(!$('#rateDlg').classList.contains('hide')){closeRate();return}if(!sellerDlg.classList.contains('hide')){closeSeller();return}if(!$('#authDlg').classList.contains('hide')){closeAuth();return}if(!$('#deckDlg').classList.contains('hide')){$('#deckDlg').classList.add('hide');return}if(dc){closeCard();return}$('#setsDlg').classList.add('hide')}
+  if(e.key==='Escape'){for(const id of ['repDlg','sqDlg'])if(!$('#'+id).classList.contains('hide')){$('#'+id).classList.add('hide');return}if(!$('#notes').classList.contains('hide')){closeNotes();$('#bell').focus();return}if(!$('#rateDlg').classList.contains('hide')){closeRate();return}if(!sellerDlg.classList.contains('hide')){closeSeller();return}if(!$('#authDlg').classList.contains('hide')){closeAuth();return}if(!$('#deckDlg').classList.contains('hide')){$('#deckDlg').classList.add('hide');return}if(dc){closeCard();return}$('#setsDlg').classList.add('hide')}
   const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if(e.key==='/'&&!typing){e.preventDefault();const v=location.hash.slice(1);if(v==='stock')$('#q').focus();else{location.hash='cards/all';cq.focus()}}
   if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!typing){e.preventDefault();undo()}
