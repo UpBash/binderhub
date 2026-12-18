@@ -413,6 +413,15 @@ Listings. Buyers see it under the condition in the offers. Column `listings.note
 countries. The offers then show only what fits, with a “My preferences” switch and “N offers are hidden … Show all”.
 Kept in this browser and, when signed in, in table `buy_prefs` (private to the member).
 
+## Motion, touch and speed
+
+Pages, tabs, categories, sets and games fade in. Filters, menus, folded sections and suggestions slide open, and
+dialogs pop in. When the device asks for less motion (Reduce motion), all of this is switched off. On touch screens
+the small text buttons (Change set, Sort and more, Back, the theme switch) have bigger tap areas. On phones the
+filters sit in a neat grid, and chip rows that scroll fade at the edge. A dialog locks the page behind it and gives
+focus back to the button that opened it. The search index for a game is built in small pieces while the page is idle,
+so opening a big game such as Magic no longer freezes the page.
+
 ## Card scanner
 
 The camera button in the search box, and “Scan a card” on the Sell page, open the scanner. Point the camera at a
