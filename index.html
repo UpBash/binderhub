@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Binderhub">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>try{var t=localStorage.getItem('bh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="js/i18n.js" data-v="20261218a"></script>
+<script src="js/i18n.js" data-v="20261218b"></script>
 <title>Binderhub · trading cards from sellers across Europe</title>
 <meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece. Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
 <style>
@@ -472,6 +472,22 @@ h3.sec .rate{margin-left:6px}
 .lotrow{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
 .lotc{display:flex;gap:10px;align-items:center;text-align:left;min-width:220px;max-width:280px;padding:8px;border-radius:12px;font-weight:400}.lotc img,.lotc .lotimg{width:48px;height:48px;border-radius:8px;object-fit:cover;flex:none;background:var(--soft)}.lotc b{display:block;overflow-wrap:anywhere}
 @media (max-width:640px){.lotv{grid-template-columns:1fr}}
+/* round 11: listing notes, offers controls, buying preferences, stores and events */
+.lnote{font-size:13px;color:var(--mut);font-style:italic;margin-top:4px;max-width:26em;overflow-wrap:anywhere}
+.lnin{width:100%;max-width:240px;margin-top:6px;font-size:13px}
+.offctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin:0 0 6px}.offctl .chips{margin:0}
+.offsel{display:flex;flex-wrap:wrap;gap:8px}.offsel select{max-width:100%}
+.offhid{margin:0 0 6px}
+.bpf .chips{margin:4px 0 0}.bpf select{max-width:100%}
+.stores{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:14px}
+.store{display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:14px 16px;border:1px solid var(--ln);border-radius:14px;min-width:0}
+.evp{white-space:pre-line;overflow-wrap:anywhere;margin:4px 0 0}
+.evh{margin:22px 0 6px;font-size:15px;text-transform:capitalize}
+.ev{display:flex;gap:14px;padding:10px 0;border-top:1px solid var(--ln)}.evt{flex:none;width:52px;font-weight:700;font-variant-numeric:tabular-nums}.evb{min-width:0;flex:1}
+.evx{white-space:pre-line;overflow-wrap:anywhere;margin:6px 0 0;font-size:14px}.evb .sm{margin-top:8px}
+.shopev{margin:10px 0 0;max-width:40em}.shopev summary{cursor:pointer;font-weight:600}
+.evf{margin-top:8px}#evF textarea,#evF #evP{width:100%}
+#evBox details{margin-top:12px}#evBox summary{cursor:pointer;font-weight:600}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -480,7 +496,7 @@ h3.sec .rate{margin-left:6px}
 <a class="logo" href="#cards" aria-label="Binderhub"><i></i><span>Binderhub</span></a>
 <div id="games" class="seg" role="group" aria-label="Card game"></div>
 <nav id="nav"><a href="#cards">Cards</a><a href="#sell" class="sellb">Sell</a><a href="#stock" class="wide">Stock</a><a href="#orders" class="wide">Orders</a>
-<details class="more" id="more2"><summary>More</summary><div><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><label class="mlang"><span>Language</span><select id="langSel2" class="langsel" aria-label="Language"></select></label><span class="mlang mth"><span>Theme</span><span class="th3" role="group" aria-label="Theme"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">Light</button><button type="button" data-th="dark">Dark</button></span></span></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
+<details class="more" id="more2"><summary>More</summary><div><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><a href="#stores">Stores and events</a><label class="mlang"><span>Language</span><select id="langSel2" class="langsel" aria-label="Language"></select></label><span class="mlang mth"><span>Theme</span><span class="th3" role="group" aria-label="Theme"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">Light</button><button type="button" data-th="dark">Dark</button></span></span></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
 </div></header>
 <main>
 <section id="v-cards">
@@ -667,6 +683,10 @@ h3.sec .rate{margin-left:6px}
 <label class="chk"><input type="checkbox" id="bbFoil"> Foil</label><label class="chk"><input type="checkbox" id="bbAO" checked> Accept offers</label></div>
 <div class="bb3"><p class="st" id="bbNote"></p><button class="sm" id="bbOpt" aria-expanded="false" aria-controls="bulkBar">Options</button><button class="pri" id="bbGo" disabled>List cards</button></div></div></div>
 
+<section id="v-stores" class="hide"><h1>Stores and events</h1>
+<nav class="tabs" id="sfTabs" aria-label="Stores and events"><a href="#stores">Stores</a><a href="#stores/events">Events</a></nav>
+<div id="sfBody"></div></section>
+
 <section id="v-seller" class="hide shop"><div id="shopBody"></div></section>
 
 <section id="v-info" class="hide doc">
@@ -783,7 +803,7 @@ h3.sec .rate{margin-left:6px}
 </main>
 <footer class="foot"><div class="in">
 <div><a class="logo" href="#cards" style="color:var(--ink);padding:0"><i></i><span>Binderhub</span></a><p style="margin:8px 0 0">Trading cards from sellers across Europe.</p><button type="button" class="sm hide" id="getApp" style="margin-top:12px">Install the app</button><p class="st hide" id="getAppIos" style="margin:8px 0 0;max-width:260px">On iPhone: tap Share, then “Add to Home Screen”.</p></div>
-<div><h3>Marketplace</h3><a href="#cards/popular">Browse cards</a><a href="#cards/new">New releases</a><a href="#cart/deck">Buy a deck</a><a href="#cart">Cart</a></div>
+<div><h3>Marketplace</h3><a href="#cards/popular">Browse cards</a><a href="#cards/new">New releases</a><a href="#cart/deck">Buy a deck</a><a href="#cart">Cart</a><a href="#stores">Stores and events</a></div>
 <div><h3>Selling</h3><a href="#sell">Start selling</a><a href="#import">Import CSV</a><a href="#fees">Fees</a><a href="#api">Seller API</a></div>
 <div><h3>Binderhub</h3><a href="#info/about">About</a><a href="#info/contact">Contact</a><a href="#info/terms">Terms</a><a href="#info/privacy">Privacy</a><a href="#info/imprint">Imprint</a><a href="#info/conditions">Condition guide</a></div>
 <div class="langw"><label for="langSel">Language</label> <select id="langSel" class="langsel"></select></div>
@@ -1331,6 +1351,7 @@ ${g==='yugioh'||g==='pokemon'?'<div><label class="chk" style="min-height:44px;ma
 <div><label class="chk" style="min-height:44px;margin:0" title="Painted or changed by hand"><input type="checkbox" id="aAltered"> Altered</label></div>
 <div><label class="chk" style="min-height:44px;margin:0" title="Buyers can offer a lower price; you accept or decline"><input type="checkbox" id="aAO" checked> Accept offers</label></div>
 </div>
+<div style="margin-top:10px"><label for="aNote">Note for buyers <span class="st">(optional)</span></label><input id="aNote" maxlength="200" placeholder="e.g. tiny scratch on the back"></div>
 <div id="aPhW" class="hide" style="margin-top:10px"><label>Photos</label><div class="phs" id="aPh"></div></div>
 ${BH.payments&&PROFILE&&!PROFILE.payouts_enabled?'<p class="note">Buyers pay by card. <a href="#account/payouts" id="pSetup">Set up payouts</a> so they can buy your listings.</p>':''}
 ${ME&&PROFILE&&!PROFILE.country_code?'<p class="note"><a href="#account/shipping" id="pShip">Set your postage</a> so buyers can order.</p>':''}
@@ -1359,12 +1380,12 @@ ${prints.length>1?`<div class="prow" role="list" aria-label="Printings">${strip.
     if(!needAuth('Sign in to sell cards.',()=>dc&&dc.g===g&&dc.i===i&&$('#aSell').click()))return;
     const qty=Math.max(1,Math.round(+$('#aQty').value||1)),price=+(+$('#aPrice').value||0).toFixed(2);
     if(!(price>=0.02)){toast('Set a price first',false);$('#aPrice').focus();return}
-    const b=$('#aSell'),bs=$('#aSellSet'),row={...cardRow(g,d,i),condition:$('#aCond').value,language:$('#aLang').value,foil:$('#aFoil').checked,first_ed:!!($('#aFirst')&&$('#aFirst').checked),signed:$('#aSigned').checked,altered:$('#aAltered').checked,accepts_offers:$('#aAO').checked,price,quantity:qty},photos=[];
+    const b=$('#aSell'),bs=$('#aSellSet'),row={...cardRow(g,d,i),condition:$('#aCond').value,language:$('#aLang').value,foil:$('#aFoil').checked,first_ed:!!($('#aFirst')&&$('#aFirst').checked),signed:$('#aSigned').checked,altered:$('#aAltered').checked,accepts_offers:$('#aAO').checked,note:$('#aNote').value,price,quantity:qty},photos=[];
     b.disabled=bs.disabled=true;
     try{
       if(NEWPH.length){b.textContent='Uploading photos…';for(const x of NEWPH)photos.push(await BH.uploadPhoto(x.img))}
       await BH.addListing({...row,...(photos.length?{photos}:{})});
-      toast(`Listed ${qty}× ${c[0]} at ${eur(price)}`,false);
+      toast(`Listed ${qty}× ${c[0]} at ${eur(price)}`,false);$('#aNote').value='';
       if(dc&&dc.g===g&&dc.i===i){NEWPH.forEach(x=>URL.revokeObjectURL(x.url));NEWPH=[];if($('#aPh'))paintPh('#aPh',NEWPH)}
       loadOffers();
     }catch(e){if(photos.length)BH.deletePhotos(photos);toast(e.message,false)}
@@ -1871,13 +1892,28 @@ async function fillFrom(g,k){const o=offerOf(g,k)!==undefined?offerOf(g,k):await
 async function fillPrints(g){const cells=[...$$('#dbox [data-pk]')],ks=cells.map(c=>c.dataset.pk).filter(k=>offerOf(g,k)===undefined);
   if(ks.length){const r=await BH.offerSummary(g,ks).catch(()=>null);if(!r)return;const m=OFF[g]||(OFF[g]=new Map()),t=Date.now();ks.forEach(k=>m.set(k,{v:r[k]||null,t}))}
   cells.forEach(c=>{if(!c.isConnected)return;const o=offerOf(g,c.dataset.pk);c.innerHTML=o?`<b>${fmt(o.min,'EUR')}</b>`:'<span class="st">—</span>'})}
-async function loadOffers(){
+/* offers: sorting, ships-from filter and the buyer's own preferences (lowest condition, card languages, seller countries) */
+let OFFC=null,OSORT='',OFROM='',PREFON=true,PREFS=null,PREFU=null;
+try{PREFS=JSON.parse(localStorage.getItem('bh-prefs'))||null}catch(e){}
+const hasPrefs=()=>!!(PREFS&&(PREFS.cond||(PREFS.langs||[]).length||(PREFS.from||[]).length));
+async function syncPrefs(){if(!ME||PREFU===ME.id)return;PREFU=ME.id;const p=await BH.buyPrefs().catch(()=>null);if(p){PREFS=p;try{localStorage.setItem('bh-prefs',JSON.stringify(p))}catch(e){}}}
+const prefOk=(l,from)=>{const P=PREFS||{};return (!P.cond||CONDS.indexOf(l.condition)<=CONDS.indexOf(P.cond))&&(!(P.langs||[]).length||P.langs.includes(l.language))&&(!(P.from||[]).length||P.from.includes(from))};
+async function loadOffers(keep){
   if(!dc)return;const {g,i}=dc,box=$('#offers');if(!box)return;
   try{
-    const ls=(await BH.cardListings(g,ck(CAT[g],i))).filter(l=>!BLOCKED.has(l.seller_id));if(!dc||dc.g!==g||dc.i!==i)return;
-    const st=ls.length?await BH.sellerStats(ls.map(l=>l.seller_id)).catch(()=>({})):{};if(!dc||dc.g!==g||dc.i!==i)return;
+    const key=g+'|'+i;let ls,st;
+    if(keep&&OFFC&&OFFC.key===key){({ls,st}=OFFC)}
+    else{ls=(await BH.cardListings(g,ck(CAT[g],i))).filter(l=>!BLOCKED.has(l.seller_id));if(!dc||dc.g!==g||dc.i!==i)return;
+      st=ls.length?await BH.sellerStats(ls.map(l=>l.seller_id)).catch(()=>({})):{};if(!dc||dc.g!==g||dc.i!==i)return;OFFC={key,ls,st}}
+    await syncPrefs();
     const D=ls.length?await shipD().catch(()=>null):null;if(D)await shipProfs(ls.map(l=>l.seller_id)).catch(()=>{});if(!dc||dc.g!==g||dc.i!==i)return;
     OFFERS=new Map(ls.map(l=>[l.id,{...l,game:g}]));
+    const all=ls,to=shipTo(),fromOf=l=>(SHIPP[l.seller_id]||{}).country||null,froms=[...new Set(all.map(fromOf).filter(Boolean))].sort((a,b)=>cname(a).localeCompare(cname(b)));
+    if(OFROM&&!froms.includes(OFROM))OFROM='';
+    const totOf=l=>{if(!D||!to||(ME&&l.seller_id===ME.id))return +l.price;const q=quoteFor(l.seller_id,1,l.price);return q.error?Infinity:+l.price+q.cost};
+    const pf=hasPrefs()&&PREFON;ls=all.filter(l=>(!pf||prefOk(l,fromOf(l)))&&(!OFROM||fromOf(l)===OFROM));
+    const hid=all.filter(l=>hasPrefs()&&PREFON&&!prefOk(l,fromOf(l))).length;
+    const shown=OSORT==='tot'&&D&&to?ls.map(l=>[totOf(l),l]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]):ls;
     const N=PLAY[g],plan=[];let need=N,tot=0;
     for(const l of ls){if(!need)break;if(ME&&l.seller_id===ME.id)continue;const q=Math.min(need,l.quantity);plan.push([l.id,q,+l.price]);need-=q;tot+=q*l.price}
     PLAN=need?null:plan;
@@ -1885,11 +1921,17 @@ async function loadOffers(){
     const anyAO=ls.some(l=>l.accepts_offers!==false&&!(ME&&l.seller_id===ME.id)),xfs=[['first_ed','1st Edition'],['signed','Signed'],['altered','Altered']].filter(([k])=>ls.some(l=>l[k]));
     XF=new Set([...XF].filter(k=>xfs.some(x=>x[0]===k)));
     box.classList.toggle('aof',AOF&&anyAO);
-    box.innerHTML=ls.length?setBar+(D?shipBar('offTo','Postage to',D,''):'')+(anyAO||xfs.length?`<div class="chips" style="margin:0 0 6px">${anyAO?`<button type="button" id="aoF" aria-pressed="${AOF}">Accepts offers</button>`:''}${xfs.map(([k,t])=>`<button type="button" data-xf="${k}" aria-pressed="${XF.has(k)}">${t}</button>`).join('')}</div>`:'')+`<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Condition</th><th class="num">Available</th><th class="num">Price</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr data-l="${l.id}" data-ao="${l.accepts_offers!==false?1:0}" data-fl="${['first_ed','signed','altered'].filter(k=>l[k]).join(' ')}"><td><button class="lk" data-seller="${esc(l.seller_id)}"><b>${esc(l.seller?.username||'—')}</b></button>${proTags(l.seller)}${shipCell(l,D)}<div>${rateChip(st[l.seller_id])}</div></td><td>${vers(l)}${phBtn(l,'data-phl')}</td><td class="num">${l.quantity}</td><td class="num"><b>${eur(l.price)}</b></td><td>${ME&&l.seller_id===ME.id?'<span class="st">Your listing</span>':`<span class="buy">${l.quantity>1?`<input class="ed q" type="number" min="1" max="${l.quantity}" value="1" aria-label="Quantity to buy">`:''}<button class="sm pri" data-buy="${l.id}" data-p="${l.price}">Buy</button><button class="sm" data-cart="${l.id}">Add to cart</button>${l.accepts_offers!==false?`<button class="sm" data-bid="${l.id}">Make offer</button>`:''}</span><button class="lk rep" data-rep="${l.id}">Report</button>`}</td></tr>`).join('')}</tbody></table></div><p class="st"><a href="#info/conditions" data-cg>What the conditions mean</a></p>`
+    const ctl=(D&&to&&all.length>1?`<select id="offSort" aria-label="Sort offers"><option value="">Lowest price</option><option value="tot" ${OSORT==='tot'?'selected':''}>Lowest price with postage</option></select>`:'')
+      +(froms.length>1?`<select id="offFrom" aria-label="Ships from"><option value="">Ships from any country</option>${froms.map(c=>`<option value="${c}" ${c===OFROM?'selected':''}>${esc(cname(c))}</option>`).join('')}</select>`:'');
+    const chips=(hasPrefs()?`<button type="button" data-pfon aria-pressed="${PREFON}" title="Your buying preferences, set in Account → Settings">My preferences</button>`:'')+(anyAO?`<button type="button" id="aoF" aria-pressed="${AOF}">Accepts offers</button>`:'')+xfs.map(([k,t])=>`<button type="button" data-xf="${k}" aria-pressed="${XF.has(k)}">${t}</button>`).join('');
+    const hidTxt=hid?`<p class="st offhid"><span>${hid===1?'1 offer is hidden by your preferences.':`${hid} offers are hidden by your preferences.`}</span> <button class="lk" type="button" data-pfon>Show all</button></p>`:'';
+    box.innerHTML=all.length?setBar+(D?shipBar('offTo','Postage to',D,''):'')+(chips||ctl?`<div class="offctl">${chips?`<div class="chips">${chips}</div>`:''}${ctl?`<div class="offsel">${ctl}</div>`:''}</div>`:'')+hidTxt+(!shown.length?'<p class="st">No offers match. Change the filters above.</p>':`<div class="scroll"><table class="stack"><thead><tr><th>Seller</th><th>Condition</th><th class="num">Available</th><th class="num">Price</th><th></th></tr></thead><tbody>${shown.map(l=>`<tr data-l="${l.id}" data-ao="${l.accepts_offers!==false?1:0}" data-fl="${['first_ed','signed','altered'].filter(k=>l[k]).join(' ')}"><td><button class="lk" data-seller="${esc(l.seller_id)}"><b>${esc(l.seller?.username||'—')}</b></button>${proTags(l.seller)}${shipCell(l,D)}<div>${rateChip(st[l.seller_id])}</div></td><td>${vers(l)}${l.note?`<div class="lnote" translate="no">${esc(l.note)}</div>`:''}${phBtn(l,'data-phl')}</td><td class="num">${l.quantity}</td><td class="num"><b>${eur(l.price)}</b></td><td>${ME&&l.seller_id===ME.id?'<span class="st">Your listing</span>':`<span class="buy">${l.quantity>1?`<input class="ed q" type="number" min="1" max="${l.quantity}" value="1" aria-label="Quantity to buy">`:''}<button class="sm pri" data-buy="${l.id}" data-p="${l.price}">Buy</button><button class="sm" data-cart="${l.id}">Add to cart</button>${l.accepts_offers!==false?`<button class="sm" data-bid="${l.id}">Make offer</button>`:''}</span><button class="lk rep" data-rep="${l.id}">Report</button>`}</td></tr>`).join('')}</tbody></table></div>`)+`<p class="st"><a href="#info/conditions" data-cg>What the conditions mean</a></p>`
       :'';
-    if($('#offH'))$('#offH').classList.toggle('hide',!ls.length);applyXF();
+    if($('#offH'))$('#offH').classList.toggle('hide',!all.length);applyXF();
   }catch(e){box.innerHTML=`<p class="dn">${esc(e.message)}</p>`}
 }
+$('#dbox').addEventListener('change',e=>{const t=e.target;if(t.id==='offSort'){OSORT=t.value;loadOffers(true)}else if(t.id==='offFrom'){OFROM=t.value;loadOffers(true)}});
+$('#dbox').addEventListener('click',e=>{if(e.target.closest('[data-pfon]')){PREFON=!PREFON;loadOffers(true)}});
 $('#dbox').addEventListener('click',async e=>{
   const s=e.target.closest('#buySet');if(!s||!dc||!PLAN)return;const {g,i}=dc,N=PLAY[g];
   if(!needAuth('Sign in to buy cards.',()=>{if(dc&&dc.g===g&&dc.i===i)loadOffers()}))return;
@@ -2347,7 +2389,7 @@ async function renderShop(name){const tok=++shopTok,box=$('#shopBody');
 function paintShop(){const {p,x,L,games}=SHOP,mine=ME&&ME.id===p.id,blk=!mine&&BLOCKED.has(p.id);
   $('#shopBody').innerHTML=`<div class="sh"><div><h1 translate="no">${esc(p.username)}</h1>
 <div class="meta">${rateChip(x)}${proTags(p)}${x.sales?`<span class="st">${x.sales} ${x.sales===1?'sale':'sales'}</span>`:''}${SHOP.fc?`<span class="st">${SHOP.fc} ${SHOP.fc===1?'follower':'followers'}</span>`:''}<span class="st">${[p.country,'Member since '+new Date(p.created_at).toLocaleDateString(LOC,{month:'long',year:'numeric'})].filter(Boolean).map(esc).join(' · ')}</span></div>
-<p class="st" id="shopShip" style="margin:6px 0 0"></p>${awayNow(p)?`<div class="awayb" style="margin:10px 0 0"><b>On holiday</b><span class="st">${p.away_until?`Back on <span>${dayLbl(p.away_until)}</span>`:'Cards are hidden until the seller is back'}</span></div>`:''}${p.bio?`<p style="margin:10px 0 0;max-width:40em">${esc(p.bio)}</p>`:''}${pkLine(p)}</div>
+<p class="st" id="shopShip" style="margin:6px 0 0"></p><div id="shopEv"></div>${awayNow(p)?`<div class="awayb" style="margin:10px 0 0"><b>On holiday</b><span class="st">${p.away_until?`Back on <span>${dayLbl(p.away_until)}</span>`:'Cards are hidden until the seller is back'}</span></div>`:''}${p.bio?`<p style="margin:10px 0 0;max-width:40em">${esc(p.bio)}</p>`:''}${pkLine(p)}</div>
 <div class="bar" style="margin:0">${mine?'':`<button class="sm${isFol(p.id)?'':' pri'}" id="shopFol" aria-pressed="${isFol(p.id)}">${isFol(p.id)?'✓ Following':'Follow'}</button>`}<button class="sm" data-seller="${esc(p.id)}">Ratings</button><button class="sm" id="shopShare">Share</button>${mine||!ME?'':`<button class="sm" data-blk="${esc(p.id)}">${blk?'Unblock':'Block'}</button>`}${mine?'<a class="btn sm" href="#account/listings">Edit listings</a>':''}</div></div>
 ${blk?'<div class="blkb"><b>You blocked this member</b><span class="st">You do not see their cards, and they cannot buy from you, make you offers or write to you.</span></div>':L.length?`<div class="ctl2">${games.length>1?`<div class="chips" id="shopG" role="group" aria-label="Game"><button data-sg="" aria-pressed="true">All</button>${games.map(g=>`<button data-sg="${g}" aria-pressed="false">${esc(GN[g][1])}</button>`).join('')}</div>`:''}<div class="chips"><button type="button" id="shopAO" aria-pressed="${SHOP.ao?'true':'false'}">Accepts offers</button></div><input type="search" id="shopQ" placeholder="Card name" aria-label="Search this shop"></div>
 <p class="st" id="shopN"></p><div class="grid" id="shopGrid"></div><p class="note">Postage not included</p>`:`<div class="empty"><h3>${awayNow(p)&&!mine?'This seller is on holiday':'No cards for sale'}</h3>${mine||isFol(p.id)?'':'<p class="st" style="max-width:none;margin:0 auto">Follow the shop to hear when new cards arrive.</p>'}</div>`}`;
@@ -2356,7 +2398,8 @@ ${blk?'<div class="blkb"><b>You blocked this member</b><span class="st">You do n
   if(L.length&&!blk){$('#shopQ').value=SHOP.q;$('#shopAO').onclick=e=>{SHOP.ao=!SHOP.ao;e.currentTarget.setAttribute('aria-pressed',SHOP.ao);paintShopGrid()};$('#shopQ').oninput=e=>{SHOP.q=e.target.value;paintShopGrid()};
     const sg=$('#shopG');if(sg)sg.onclick=e=>{const b=e.target.closest('[data-sg]');if(!b)return;SHOP.g=b.dataset.sg;sg.querySelectorAll('[data-sg]').forEach(x=>{const on=x===b;x.setAttribute('aria-pressed',on)});paintShopGrid()};
     paintShopGrid()}
-  paintShopShip()}
+  paintShopShip();
+  if(p.pro)BH.events(p.id).then(es=>{if(SHOP&&SHOP.p.id===p.id&&$('#shopEv')&&es.length)$('#shopEv').innerHTML=`<details class="shopev"><summary>🗓 <span>${es.length===1?'1 upcoming event':`${es.length} upcoming events`}</span></summary>${evList(es.slice(0,5),false)}${es.length>5?'<a href="#stores/events">All events</a>':''}</details>`}).catch(()=>{})}
 function paintShopShip(){const el=$('#shopShip');if(!el||!SHOP||!SHIPDV||!(SHOP.p.id in SHIPP))return;const to=shipTo();
   if(!to||(ME&&ME.id===SHOP.p.id)){el.textContent='';return}const q=quoteFor(SHOP.p.id,1,1);
   el.innerHTML=q.error?`<span class="dn">${esc(q.error)}</span>`:`Postage to ${esc(cname(to))}: ${q.free?'free':`from ${eur(q.cost)}`}`}
@@ -2412,7 +2455,7 @@ async function renderAccount(){
     }else if(tab==='listings'){
       const [ls,pok]=await Promise.all([BH.myListings(),phReady()]),act=ls.filter(l=>l.quantity>0);MYL=new Map(ls.map(l=>[l.id,l]));
       put(ls.length?`<div class="kpis"><div><small>Active listings</small><strong>${act.length}</strong></div><div><small>Cards for sale</small><strong>${act.reduce((a,l)=>a+l.quantity,0)}</strong></div><div><small>Listed value</small><strong>${eur(act.reduce((a,l)=>a+l.price*l.quantity,0))}</strong></div></div>
-<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th class="num">Qty</th><th class="num">Price €</th><th>Offers</th>${pok?'<th>Photos</th>':''}<th></th></tr></thead><tbody>${ls.map(l=>`<tr data-lid="${l.id}"><td>${cardCell(l)}${l.quantity?'':'<div><span class="dn">Sold out</span></div>'}</td><td>${vers(l)}</td><td class="num"><input class="ed q" type="number" min="0" max="9999" value="${l.quantity}" data-lf="quantity" aria-label="Quantity"></td><td class="num"><input class="ed" type="number" step="0.01" min="0.02" value="${(+l.price).toFixed(2)}" data-lf="price" aria-label="Price"></td><td><label class="chk" style="margin:0"><input type="checkbox" data-lf="accepts_offers" ${l.accepts_offers!==false?'checked':''}> Accept</label></td>${pok?`<td>${l.photos&&l.photos.length?phBtn(l,'data-phe').replace('<div>','<div style="margin-top:-6px">'):`<button class="sm" data-phe="${l.id}">+ Photos</button>`}</td>`:''}<td><button class="sm" data-rm="${l.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>`
+<div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th class="num">Qty</th><th class="num">Price €</th><th>Offers</th>${pok?'<th>Photos</th>':''}<th></th></tr></thead><tbody>${ls.map(l=>`<tr data-lid="${l.id}"><td>${cardCell(l)}${l.quantity?'':'<div><span class="dn">Sold out</span></div>'}</td><td>${vers(l)}<div><input class="ed lnin" maxlength="200" value="${esc(l.note||'')}" data-lf="note" placeholder="Note for buyers" aria-label="Note for buyers"></div></td><td class="num"><input class="ed q" type="number" min="0" max="9999" value="${l.quantity}" data-lf="quantity" aria-label="Quantity"></td><td class="num"><input class="ed" type="number" step="0.01" min="0.02" value="${(+l.price).toFixed(2)}" data-lf="price" aria-label="Price"></td><td><label class="chk" style="margin:0"><input type="checkbox" data-lf="accepts_offers" ${l.accepts_offers!==false?'checked':''}> Accept</label></td>${pok?`<td>${l.photos&&l.photos.length?phBtn(l,'data-phe').replace('<div>','<div style="margin-top:-6px">'):`<button class="sm" data-phe="${l.id}">+ Photos</button>`}</td>`:''}<td><button class="sm" data-rm="${l.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>`
         :`<div class="empty"><h3>Nothing for sale yet</h3></div>`);
     }else if(tab==='offers'){
       const bs=await BH.myOffers();if(tok!==acTok)return;BIDS=new Map(bs.map(b=>[b.id,b]));
@@ -2453,7 +2496,7 @@ ${ws.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><t
       $('#payGo').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const r=await BH.connectPayouts();location.href=r.url}catch(err){toast(err.message,false);b.disabled=false}};
     }else if(tab==='shipping'){
       const D=await shipD();if(tok!==acTok)return;PROFILE=await BH.profile();if(tok!==acTok)return;
-      put(shipForm(D)+pickupBox());if(tok===acTok){wireShip(D);wirePickup()}
+      put(shipForm(D)+pickupBox()+(PROFILE&&PROFILE.pro?'<div class="pkbox" id="evBox"></div>':''));if(tok===acTok){wireShip(D);wirePickup();paintMyEvents(tok)}
     }else{
       const D=await shipD().catch(()=>null);if(tok!==acTok)return;
       put(`<div class="two" style="margin-top:0"><div><form id="pf"><h3>Profile</h3>
@@ -2461,6 +2504,7 @@ ${ws.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><t
 <label for="pCountry">Country you live in</label>${D?countrySel('pCountry',PROFILE?.country_code||'',D,false):`<input id="pCountry" disabled value="${esc(PROFILE?.country||'')}" style="width:100%">`}
 <label for="pBio">About you</label><textarea id="pBio" class="plain" maxlength="300">${esc(PROFILE?.bio||'')}</textarea>
 <p class="msg" id="pMsg" role="status"></p><div class="bar" style="margin-top:12px"><button class="pri" type="submit">Save profile</button></div></form>
+<form id="bpF" class="bpf hide" style="margin-top:28px"></form>
 <form id="adf" class="adrf hide" style="margin-top:28px"><h3>Postal address</h3><p class="st" style="margin:0">Sellers you buy from see it on their orders. You need it to buy.</p><div id="adfBody"></div><p class="msg" id="adfMsg" role="status"></p><div class="bar" style="margin-top:12px"><button class="pri" type="submit">Save address</button></div></form></div>
 <div><h3>Sign-in</h3><label>Email</label><div>${esc(ME.email||'')}</div>
 <form id="pwf"><label for="pPass">New password</label><input id="pPass" type="password" autocomplete="new-password" placeholder="At least 8 characters" style="width:100%"><p class="msg" id="pwMsg" role="status"></p><div class="bar" style="margin-top:12px"><button type="submit">Change password</button></div></form>
@@ -2470,7 +2514,7 @@ ${ws.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><t
       if(BH.emails&&BH.mailPrefs)BH.mailPrefs().then(mp=>{if(!mp||tok!==acTok||!$('#mailBox'))return;
         $('#mailBox').innerHTML=`<h3 style="margin-top:28px">Emails</h3><label class="chk"><input type="checkbox" data-mp="email_alerts" ${mp.email_alerts?'checked':''}> Price alerts, wishlist and saved searches</label><label class="chk"><input type="checkbox" data-mp="email_orders" ${mp.email_orders?'checked':''}> Orders, offers and messages</label>${mp.email_digest!=null?`<label class="chk"><input type="checkbox" data-mp="email_digest" ${mp.email_digest?'checked':''}> Weekly email: your wishlist, shops you follow and your sales</label><div class="bar" style="margin-top:6px"><button type="button" class="sm" id="dgPrev">Preview this week's email</button></div><div id="dgOut" class="hide" style="margin-top:8px"></div>`:''}${BH.mode==='demo'?'<p class="note">Demo mode: no emails are sent.</p>':''}`;
         if($('#dgPrev'))$('#dgPrev').onclick=async()=>{const o=$('#dgOut');o.classList.remove('hide');o.innerHTML='<p class="st">Loading…</p>';try{o.innerHTML=digestHTML(await BH.digestPreview())}catch(err){o.innerHTML=`<p class="dn">${esc(err.message)}</p>`}}}).catch(()=>{});
-      paintMfa(tok);paintBlocks(tok);
+      paintMfa(tok);paintBlocks(tok);paintPrefs(tok);
       myAddr(true).then(a=>{if(a===undefined||tok!==acTok||!$('#adf'))return;$('#adfBody').innerHTML=adrFields(a||null,true);$('#adf').classList.remove('hide');
         $('#adf').onsubmit=async e=>{e.preventDefault();const m=$('#adfMsg');try{ADDR={u:ME.id,v:await BH.saveAddress(adrRead(true))};m.className='msg okm';m.textContent='Saved'}catch(err){m.className='msg';m.textContent=err.message}}}).catch(()=>{});
       $('#pf').onsubmit=async e=>{e.preventDefault();const m=$('#pMsg');try{const cc=D?$('#pCountry').value||null:undefined;PROFILE=await BH.saveProfile({username:$('#pUser').value.trim(),...(D?{country_code:cc,country:cc?cname(cc):null}:{}),bio:$('#pBio').value.trim()||null});if(ME)delete SHIPP[ME.id];m.className='msg okm';m.textContent='Saved';$('#acct').textContent=PROFILE.username;$('#acName').textContent=PROFILE.username;setMeta()}catch(err){m.className='msg';m.textContent=err.message}};
@@ -2481,7 +2525,7 @@ ${ws.length?`<div class="scroll"><table class="stack"><thead><tr><th>Card</th><t
 }
 $('#acBody').addEventListener('change',async e=>{
   const t=e.target;
-  if(t.dataset.lf){const id=+t.closest('[data-lid]').dataset.lid,v=t.dataset.lf==='accepts_offers'?t.checked:t.dataset.lf==='price'?+(+t.value).toFixed(2):Math.round(+t.value);
+  if(t.dataset.lf){const id=+t.closest('[data-lid]').dataset.lid,v=t.dataset.lf==='accepts_offers'?t.checked:t.dataset.lf==='note'?t.value:t.dataset.lf==='price'?+(+t.value).toFixed(2):Math.round(+t.value);
     try{await BH.updateListing(id,{[t.dataset.lf]:v});toast('Listing updated',false)}catch(err){toast(err.message,false)}renderAccount()}
   if(t.dataset.mp){try{await BH.saveMailPrefs({[t.dataset.mp]:t.checked});toast('Saved',false)}catch(err){t.checked=!t.checked;toast(err.message,false)}return}
   if(t.dataset.wf){const tr=t.closest('[data-wk]'),v=t.value===''?null:+(+t.value).toFixed(2);
@@ -2773,6 +2817,52 @@ $('#lotF').onsubmit=async e=>{e.preventDefault();const b=$('#lotGo'),m=$('#lotMs
     LOTPH.forEach(x=>URL.revokeObjectURL(x.url));LOTPH=[];$('#lotDlg').classList.add('hide');toast('Your lot is for sale',false);openLot(l.id)}
   catch(err){m.textContent=err.message}finally{b.disabled=false;b.textContent='List the lot'}};
 
+/* ---------- stores with pickup, and events at stores (tournaments, release days, trade nights) ---------- */
+const EVK={tournament:'Tournament',release:'Release event',trade:'Trade night',other:'Event'};
+const evDay=t=>new Date(t).toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'}),evTime=t=>new Date(t).toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'});
+const evPlace=e=>e.place||e.seller?.pickup_info||'';
+function evRow(e,shop,mine){return `<div class="ev"><div class="evt" translate="no">${evTime(e.starts_at)}</div><div class="evb"><div><b translate="no">${esc(e.title)}</b> <span class="tag">${EVK[e.kind]||'Event'}</span>${e.game?` <span class="st" translate="no">${esc(GN[e.game]?.[1]||'')}</span>`:''}</div>
+${shop?`<div class="st"><a href="#seller/${esc(e.seller?.username||'')}" translate="no">${esc(e.seller?.username||'')}</a>${e.seller?.country_code?` · <span>${esc(cname(e.seller.country_code))}</span>`:''}</div>`:''}
+${evPlace(e)?`<div class="st evp" translate="no">${esc(evPlace(e))}</div>`:''}${e.fee!=null||e.seats?`<div class="st">${e.fee!=null?(+e.fee?`<span>Entry ${eur(e.fee)}</span>`:'<span>Free entry</span>'):''}${e.fee!=null&&e.seats?' · ':''}${e.seats?`<span>${e.seats} seats</span>`:''}</div>`:''}
+${e.details?`<p class="evx" translate="no">${esc(e.details)}</p>`:''}${mine?`<button class="sm" data-evrm="${e.id}">Remove</button>`:''}</div></div>`}
+function evList(es,shop,mine){let day='',h='';for(const e of es){const d=evDay(e.starts_at);if(d!==day){day=d;h+=`<h3 class="evh" translate="no">${esc(d)}</h3>`}h+=evRow(e,shop,mine)}return h}
+let STOK=0,STF={c:null,g:'',q:''};
+async function renderStores(ev){const tok=++STOK,box=$('#sfBody');$$('#sfTabs a').forEach(a=>a.classList.toggle('on',a.hash===(ev?'#stores/events':'#stores')));
+  if(!box.innerHTML)box.innerHTML='<p class="st">Loading…</p>';
+  let ss=[],es=[];try{[ss,es]=await Promise.all([BH.stores(),BH.events(),shipD().catch(()=>null)])}catch(e){box.innerHTML=`<p class="dn">${esc(e.message)}</p>`;return}if(tok!==STOK)return;
+  const ccOf=x=>x.country_code||x.seller?.country_code||'',list=ev?es:ss,cs=[...new Set(list.map(ccOf).filter(Boolean))].sort((a,b)=>cname(a).localeCompare(cname(b)));
+  if(STF.c===null)STF.c=cs.includes(shipTo())?shipTo():'';if(STF.c&&!cs.includes(STF.c))STF.c='';
+  const games=[...new Set(es.map(e=>e.game).filter(Boolean))];
+  const ctl=`<div class="ctl2">${cs.length>1||STF.c?`<select id="sfC" aria-label="Country"><option value="">All countries</option>${cs.map(c=>`<option value="${c}" ${c===STF.c?'selected':''}>${esc(cname(c))}</option>`).join('')}</select>`:''}${ev&&games.length>1?`<select id="sfG" aria-label="Game"><option value="">All games</option>${games.map(g=>`<option value="${g}" ${g===STF.g?'selected':''}>${esc(GN[g][1])}</option>`).join('')}</select>`:''}${!ev&&ss.length>6?`<input type="search" id="sfQ" placeholder="Shop or town" aria-label="Search stores" value="${esc(STF.q)}">`:''}</div>`;
+  const paint=()=>{const t=STF.q.trim().toLowerCase();let h;
+    if(ev){const xs=es.filter(e=>(!STF.c||ccOf(e)===STF.c)&&(!STF.g||e.game===STF.g));
+      h=xs.length?evList(xs,true):`<div class="empty"><h3>No events coming up</h3><p class="st">Shops with store pickup post their tournaments, release events and trade nights here.</p></div>`}
+    else{const xs=ss.filter(x=>(!STF.c||ccOf(x)===STF.c)&&(!t||(x.username+' '+(x.pickup_info||'')).toLowerCase().includes(t)));const n=new Map();es.forEach(e=>n.set(e.seller_id,(n.get(e.seller_id)||0)+1));
+      h=xs.length?`<div class="stores">${xs.map(x=>`<div class="store"><div><a href="#seller/${esc(x.username)}" translate="no"><b>${esc(x.username)}</b></a> <span class="tag pk">🏬 Pickup</span>${x.country_code?`<div class="st">${esc(cname(x.country_code))}</div>`:''}<p class="st evp" translate="no">${esc(x.pickup_info||'')}</p></div><div class="bar" style="margin:0"><a class="btn sm" href="#seller/${esc(x.username)}">Open shop</a>${n.get(x.id)?`<a class="btn sm" href="#stores/events" data-stev="${esc(x.country_code||'')}">${n.get(x.id)===1?'1 event':n.get(x.id)+' events'}</a>`:''}</div></div>`).join('')}</div>`
+        :`<div class="empty"><h3>No stores here yet</h3><p class="st">Professional sellers can offer pickup under Account → Shipping.</p></div>`}
+    $('#sfList').innerHTML=h};
+  box.innerHTML=`<p class="st" style="margin-top:0">${ev?'Tournaments, release events and trade nights at shops on Binderhub.':'Shops where you can collect your order in person. Choose pickup in the cart.'}</p>`+ctl+'<div id="sfList"></div>';paint();
+  box.onchange=e=>{if(e.target.id==='sfC'){STF.c=e.target.value;paint()}else if(e.target.id==='sfG'){STF.g=e.target.value;paint()}};
+  box.oninput=e=>{if(e.target.id==='sfQ'){STF.q=e.target.value;paint()}};
+  box.onclick=e=>{const b=e.target.closest('[data-stev]');if(b)STF.c=b.dataset.stev}}
+async function paintMyEvents(tok){const el=$('#evBox');if(!el)return;let es=[];try{es=await BH.events(ME.id)}catch(e){}if(tok!==acTok||!$('#evBox'))return;
+  el.innerHTML=`<h3>🗓 Shop events</h3><p class="st">Tournaments, release events and trade nights at your store. They show in your shop and under Stores and events.</p>${es.length?evList(es,false,true):''}
+<details ${es.length?'':'open'}><summary>Add an event</summary><form id="evF" class="evf">
+<div class="lotf"><div class="w2"><label for="evT">Title</label><input id="evT" maxlength="100" placeholder="e.g. Friday locals"></div>
+<div><label for="evK">Kind</label><select id="evK">${Object.entries(EVK).map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></div>
+<div><label for="evG">Game</label><select id="evG"><option value="">Any game</option>${GAMES.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('')}</select></div>
+<div><label for="evW">Date and time</label><input id="evW" type="datetime-local"></div>
+<div><label for="evFee">Entry fee (€)</label><input id="evFee" type="number" min="0" max="1000" step="0.5" placeholder="Free"></div>
+<div><label for="evS">Seats</label><input id="evS" type="number" min="1" max="1000"></div></div>
+<label for="evP">Place <span class="st">(optional)</span></label><input id="evP" maxlength="300" placeholder="Leave empty to use your store address">
+<label for="evD">Details <span class="st">(optional)</span></label><textarea id="evD" rows="3" maxlength="1000" placeholder="Format, prizes, what to bring"></textarea>
+<p class="msg" id="evMsg" role="status"></p><div class="bar"><button class="pri">Add event</button></div></form></details>`;
+  $('#evF').onsubmit=async e=>{e.preventDefault();const m=$('#evMsg');m.className='msg';const w=$('#evW').value;if(!w){m.textContent='Choose the date and time';return}
+    try{await BH.addEvent({title:$('#evT').value,kind:$('#evK').value,game:$('#evG').value,starts_at:new Date(w).toISOString(),place:$('#evP').value,details:$('#evD').value,fee:$('#evFee').value,seats:$('#evS').value});toast('Event added',false);paintMyEvents(acTok)}
+    catch(err){m.textContent=err.message}};
+  el.onclick=async e=>{const b=e.target.closest('[data-evrm]');if(!b)return;if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirm';return}
+    try{await BH.removeEvent(+b.dataset.evrm);toast('Event removed',false)}catch(err){toast(err.message,false)}paintMyEvents(acTok)}}
+
 /* ---------- store pickup: professional sellers (business name and VAT number on file) let buyers collect at their shop ---------- */
 function pickupBox(){const P=PROFILE||{};
   return `<form class="pkbox" id="pkF"><h3>🏬 Store pickup</h3>${!P.pro?`<p class="st"><span>Store pickup is for professional sellers.</span> <span>Add your business name and VAT number to the invoice details in</span> <a href="#account/settings">Settings</a><span>, then come back here.</span></p>`
@@ -2927,7 +3017,7 @@ async function openShared(g,c){
   catch(e){toast('This list link is broken or incomplete',false)}}
 
 /* ---------- routing ---------- */
-const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees','admin','sell','info','seller','stats'];
+const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees','admin','sell','info','seller','stats','stores'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
 /* ---------- round 9: blocks, reports, saved searches, buyer ratings, two-step sign-in, condition guide ---------- */
 let BLOCKED=new Set(),PENDFIND=0,REP=null,BSTATS={},BREV=new Map(),REPST='open',MFAU=null;
@@ -2987,6 +3077,25 @@ async function mfaGate(){if(!BH.mfaStatus||!ME||MFAU===ME.id)return;MFAU=ME.id;
   try{const st=await BH.mfaStatus();if(st&&st.needCode&&ME){$('#mfaC').value='';$('#mfaMsg').textContent='';$('#mfaDlg').classList.remove('hide');setTimeout(()=>$('#mfaC').focus(),0)}}catch(e){}}
 $('#mfaF').onsubmit=async e=>{e.preventDefault();const m=$('#mfaMsg');m.className='msg';try{await BH.mfaCode($('#mfaC').value);$('#mfaDlg').classList.add('hide');toast('Signed in',false);refreshMe()}catch(err){m.textContent=err.message}};
 $('#mfaOut').onclick=doSignOut;
+/* buying preferences (Account → Settings): the offers for a card show only what fits */
+let BPF=null;
+async function paintPrefs(tok){const f=$('#bpF');if(!f)return;await syncPrefs();const D=await shipD().catch(()=>null);if(tok!==acTok||!$('#bpF'))return;
+  const P=PREFS||{};BPF={cond:P.cond||'',langs:[...(P.langs||[])],from:[...(P.from||[])]};paintBpf(D);f.classList.remove('hide');
+  f.onclick=e=>{const l=e.target.closest('[data-bpl]');if(l){const x=l.dataset.bpl,i=BPF.langs.indexOf(x);i<0?BPF.langs.push(x):BPF.langs.splice(i,1);l.setAttribute('aria-pressed',i<0);return}
+    const x=e.target.closest('[data-bpx]');if(x){BPF.from=BPF.from.filter(c=>c!==x.dataset.bpx);BPF.cond=$('#bpCond').value;paintBpf(D);return}
+    if(e.target.closest('#bpClr'))savePrefs({},D)};
+  f.onchange=e=>{if(e.target.id==='bpAdd'&&e.target.value){if(!BPF.from.includes(e.target.value)&&BPF.from.length<40)BPF.from.push(e.target.value);BPF.cond=$('#bpCond').value;paintBpf(D)}};
+  f.onsubmit=e=>{e.preventDefault();savePrefs({cond:$('#bpCond').value,langs:BPF.langs,from:BPF.from},D)}}
+async function savePrefs(p,D){const m=$('#bpMsg');
+  try{const v=ME?await BH.saveBuyPrefs(p):p;PREFS=v;try{localStorage.setItem('bh-prefs',JSON.stringify(v))}catch(e){}PREFON=true;OFFC=null;
+    BPF={cond:v.cond||'',langs:[...(v.langs||[])],from:[...(v.from||[])]};paintBpf(D);$('#bpMsg').className='msg okm';$('#bpMsg').textContent=hasPrefs()?'Saved. The offers now show what fits.':'Cleared. The offers show everything.'}
+  catch(err){m.className='msg';m.textContent=err.message}}
+function paintBpf(D){const P=BPF;
+  $('#bpF').innerHTML=`<h3>Buying preferences</h3><p class="st" style="margin:0">The offers for a card show only what fits. Switch it off there with “My preferences”.</p>
+<label for="bpCond">Lowest condition</label><select id="bpCond"><option value="">Any condition</option>${CONDS.map(c=>`<option value="${c}" ${c===P.cond?'selected':''}>${c} or better</option>`).join('')}</select>
+<label>Card languages <span class="st">(none chosen: any)</span></label><div class="chips">${BH.LANGS.map(x=>`<button type="button" data-bpl="${x}" aria-pressed="${P.langs.includes(x)}" translate="no">${x}</button>`).join('')}</div>
+<label for="bpAdd">Sellers in these countries <span class="st">(none chosen: any)</span></label>${P.from.length?`<div class="chips">${P.from.map(c=>`<button type="button" data-bpx="${c}" aria-label="Remove ${esc(cname(c))}"><span>${esc(cname(c))}</span> ×</button>`).join('')}</div>`:''}${D?countrySel('bpAdd','',D,false):''}
+<p class="msg" id="bpMsg" role="status"></p><div class="bar" style="margin-top:12px"><button class="pri" type="submit">Save preferences</button>${hasPrefs()?'<button type="button" id="bpClr">Clear</button>':''}</div>`}
 async function paintMfa(tok){const el=$('#mfaBox');if(!el||!BH.mfaStatus)return;let st;try{st=await BH.mfaStatus()}catch(e){return}if(tok!==acTok||!$('#mfaBox'))return;
   $('#mfaBox').innerHTML=`<h3 style="margin-top:28px">Two-step sign-in</h3>`+(st.on?`<p class="st"><span class="badge">✓ On</span> Signing in also asks for a code from your authenticator app.</p><form id="mfaOffF"><label for="mfaOffC">To turn it off, type a code from your app</label><div class="row"><input id="mfaOffC" inputmode="numeric" autocomplete="one-time-code" maxlength="7"><button class="sm" type="submit">Turn off</button></div></form><p class="msg" id="mfaSetMsg" role="status"></p>`
     :`<p class="st">Ask for a code from an authenticator app on your phone as well as your password, so nobody else can sign in with it.</p><div class="bar"><button class="sm" id="mfaOn" type="button">Turn on</button></div><div id="mfaEn"></div><p class="msg" id="mfaSetMsg" role="status"></p>`);
@@ -3018,6 +3127,7 @@ function route(){const lm=location.hash.match(/^#list\/([a-z]+)\/([zt][A-Za-z0-9
   if(v==='orders'&&ME)Promise.all([BH.sales(),loadUnread(),loadProbs()]).then(async([x])=>{SALES=x;await loadBuyers();renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',(innerWidth<=480&&['stock','orders'].includes(v)));$('#more2').open=false;paintCartN();
   if(v==='admin')renderAdmin();
   if(v==='stats')renderStats();
+  if(v==='stores')renderStores(sub==='events');
   if(PENDMSG&&ME){const id=PENDMSG;PENDMSG=0;openMsg(id,true)}
   if(BULK&&(v!=='cards'||CATG))endBulk();
   if(v==='sell')renderSell();

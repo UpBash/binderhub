@@ -118,6 +118,32 @@
   };
   const checkNote = n => { n = (n || '').trim(); if (n.length > 1000) fail('Keep it under 1,000 characters'); return n || null };
   const notYet = e => /schema cache|does not exist|Could not find|function|relation/i.test((e && e.message) || '');
+  // a seller's short note on a listing
+  const cleanLNote = n => { n = String(n || '').trim().replace(/\s+/g, ' '); if (n.length > 200) fail('Keep the note under 200 characters'); return n || null };
+  // events at a store: the same rules as public.shop_events in schema.sql
+  const EV_KINDS = ['tournament', 'release', 'trade', 'other'];
+  const cleanEvent = e => {
+    const title = String(e.title || '').trim().replace(/\s+/g, ' ');
+    if (title.length < 3 || title.length > 100) fail('Give the event a title of 3 to 100 letters');
+    if (!EV_KINDS.includes(e.kind)) fail('Choose what kind of event it is');
+    if (e.game && !['yugioh', 'pokemon', 'magic', 'onepiece'].includes(e.game)) fail('Choose the game');
+    const t = Date.parse(e.starts_at); if (!t) fail('Choose the date and time');
+    if (t < Date.now() - 36e5 || t > Date.now() + 366 * 864e5) fail('Choose a date within the next year');
+    const place = String(e.place || '').trim() || null, details = String(e.details || '').trim() || null;
+    if (place && place.length > 300) fail('Keep the place under 300 characters');
+    if (details && details.length > 1000) fail('Keep the details under 1000 characters');
+    const fee = e.fee === '' || e.fee == null ? null : +(+e.fee).toFixed(2); if (fee != null && !(fee >= 0 && fee <= 1000)) fail('The entry fee is 0 to 1000 euros');
+    const seats = e.seats === '' || e.seats == null ? null : +e.seats; if (seats != null && !(Number.isInteger(seats) && seats >= 1 && seats <= 1000)) fail('Seats: 1 to 1000');
+    return { title, kind: e.kind, game: e.game || null, starts_at: new Date(t).toISOString(), place, details, fee, seats };
+  };
+  // buying preferences: lowest condition, card languages, seller countries
+  const cleanPrefs = p => {
+    p = p || {}; const out = {};
+    if (p.cond) { if (!['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'].includes(p.cond)) fail('Choose a condition'); out.cond = p.cond }
+    if (p.langs && p.langs.length) out.langs = [...new Set(p.langs)].filter(x => /^[A-Z]{2,3}$/.test(x)).slice(0, 20);
+    if (p.from && p.from.length) out.from = [...new Set(p.from)].filter(x => /^[A-Z]{2}$/.test(x)).slice(0, 40);
+    return out;
+  };
   const checkListing = r => {
     if (!(r.price >= 0.02 && r.price <= 100000)) fail('Price must be between €0.02 and €100,000');
     if (!(Number.isInteger(r.quantity) && r.quantity >= 0 && r.quantity <= 9999)) fail('Quantity must be 0 to 9,999');
@@ -205,6 +231,20 @@
         const get = f => q(sb.from('listings').select('*, seller:profiles(' + f + ')').eq('game', game).eq('card_key', key).eq('status', 'active').gt('quantity', 0).order('price').limit(50));
         return get('username,country,pro,pickup').catch(e => { if (!noCol(e)) throw e; return get('username,country') });
       },
+      /* stores with pickup, events at stores, buying preferences */
+      async stores() {
+        try { return await q(sb.from('profiles').select('id,username,country,country_code,pickup_info,created_at').eq('pro', true).eq('pickup', true).order('username').limit(1000)) }
+        catch (e) { if (noCol(e)) return []; throw e }
+      },
+      async events(seller) {
+        let qq = sb.from('shop_events').select('*, seller:profiles(username,country,country_code,pickup_info)').gte('starts_at', new Date(Date.now() - 3 * 36e5).toISOString()).order('starts_at').limit(300);
+        if (seller) qq = qq.eq('seller_id', seller);
+        try { return await q(qq) } catch (e) { if (notYet(e)) return []; throw e }
+      },
+      async addEvent(e) { const row = { ...cleanEvent(e), seller_id: uid() }; try { return await q(sb.from('shop_events').insert(row).select().single()) } catch (x) { if (notYet(x)) fail('Events start with the next site update'); throw x } },
+      async removeEvent(id) { await q(sb.from('shop_events').delete().eq('id', id).eq('seller_id', uid())) },
+      async buyPrefs() { if (!me) return null; try { const r = await q(sb.from('buy_prefs').select('prefs').eq('user_id', uid()).maybeSingle()); return r ? r.prefs : null } catch (e) { return null } },
+      async saveBuyPrefs(p) { const prefs = cleanPrefs(p); try { await q(sb.from('buy_prefs').upsert({ user_id: uid(), prefs })) } catch (e) { if (!notYet(e)) throw e } return prefs },
       /* lots: newest first per game; the lots that list a card; one listing with its seller */
       async lots(game) {
         try { return await q(sb.from('listings').select('*, seller:profiles(username,country,pro,pickup)').eq('game', game).eq('lot', true).eq('status', 'active').gt('quantity', 0).order('created_at', { ascending: false }).limit(200)) }
@@ -249,8 +289,9 @@
       async myListings() { return q(sb.from('listings').select('*').eq('seller_id', uid()).neq('status', 'removed').order('created_at', { ascending: false }).limit(1000)) },
       async addListing(r) {
         const row = flagsOnly({ ...pick(r, LISTING_FIELDS), seller_id: uid() });
-        if (r.photos && r.photos.length) row.photos = r.photos;
-        checkListing(row); checkPhotos(row.photos); return q(sb.from('listings').insert(row).select().single());
+        if (r.photos && r.photos.length) row.photos = r.photos; const nt = cleanLNote(r.note); if (nt) row.note = nt;
+        checkListing(row); checkPhotos(row.photos);
+        return q(sb.from('listings').insert(row).select().single()).catch(e => { if (nt && noCol(e)) fail('Listing notes start with the next site update'); throw e });
       },
       // many listings in one go (bulk listing): checked first, then sent 100 at a time
       async addListings(rows) {
@@ -260,7 +301,11 @@
         let n = 0; for (let i = 0; i < all.length; i += 100) { await q(sb.from('listings').insert(all.slice(i, i + 100))); n += Math.min(100, all.length - i) }
         return n;
       },
-      async updateListing(id, p) { const row = pick(p, ['price', 'quantity', 'photos', 'accepts_offers']); checkListing({ price: 1, quantity: 1, ...row }); checkPhotos(row.photos); return q(sb.from('listings').update(row).eq('id', id).select().single()) },
+      async updateListing(id, p) {
+        const row = pick(p, ['price', 'quantity', 'photos', 'accepts_offers', 'note']); if ('note' in row) row.note = cleanLNote(row.note);
+        checkListing({ price: 1, quantity: 1, ...row }); checkPhotos(row.photos);
+        return q(sb.from('listings').update(row).eq('id', id).select().single()).catch(e => { if ('note' in row && noCol(e)) fail('Listing notes start with the next site update'); throw e });
+      },
       /* listing photos: the public bucket "listing-photos", each seller in their own folder, a small copy ("_t") next to each */
       photoUrl(p, small) {
         if (/^data:/.test(p)) return p;
@@ -605,6 +650,16 @@
         fresh(); return db.listings.filter(l => l.game === game && l.card_key === key && vis(l) && l.quantity > 0)
           .sort((a, b) => a.price - b.price).slice(0, 50).map(l => ({ ...l, seller: prof(l.seller_id) }));
       },
+      async stores() { fresh(); return db.users.filter(u => u.pickup && proOf(u.id)).map(u => ({ id: u.id, username: u.username, country: u.country || null, country_code: u.country_code || null, pickup_info: u.pickup_info || null, created_at: u.created_at })).sort((a, b) => a.username.localeCompare(b.username)) },
+      async events(seller) { fresh(); const from = Date.now() - 3 * 36e5; return (db.events || []).filter(e => Date.parse(e.starts_at) >= from && (!seller || e.seller_id === seller)).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).map(e => { const u = db.users.find(x => x.id === e.seller_id) || {}; return { ...e, seller: { username: u.username, country: u.country || null, country_code: u.country_code || null, pickup_info: u.pickup_info || null } } }) },
+      async addEvent(e) {
+        const row = cleanEvent(e); fresh(); const me_ = uid(); if (!proOf(me_)) fail('Events are for professional sellers: add your business name and VAT number to your invoice details first');
+        db.events = db.events || []; if (db.events.filter(x => x.seller_id === me_ && Date.parse(x.starts_at) > Date.now()).length >= 30) fail('Up to 30 upcoming events per shop');
+        const ev = { id: db.seq++, seller_id: me_, created_at: now(), ...row }; db.events.push(ev); save(); return ev;
+      },
+      async removeEvent(id) { fresh(); db.events = (db.events || []).filter(e => !(e.id === id && e.seller_id === uid())); save() },
+      async buyPrefs() { fresh(); const me_ = me && me.id; return me_ ? ((db.buyPrefs || {})[me_] || null) : null },
+      async saveBuyPrefs(p) { const prefs = cleanPrefs(p); fresh(); db.buyPrefs = db.buyPrefs || {}; db.buyPrefs[uid()] = prefs; save(); return prefs },
       async lots(game) { fresh(); return db.listings.filter(l => l.lot && l.game === game && vis(l) && l.quantity > 0).sort((a, b) => b.id - a.id).slice(0, 200).map(l => ({ ...l, seller: prof(l.seller_id) })) },
       async lotsWith(game, name) { fresh(); return db.listings.filter(l => l.lot && l.game === game && vis(l) && l.quantity > 0 && (l.lot_items || []).includes(name)).sort((a, b) => a.price - b.price).slice(0, 10) },
       async listing(id) { fresh(); const l = db.listings.find(x => (String(id).startsWith('lot:') ? x.card_key === id : x.id === +id) && (vis(x) || (me && x.seller_id === me.id))); return l ? { ...l, seller: prof(l.seller_id) } : null },
@@ -686,7 +741,7 @@
       },
       async myListings() { fresh(); return db.listings.filter(l => l.seller_id === uid() && l.status !== 'removed').sort((a, b) => b.id - a.id) },
       async addListing(r) {
-        const row = { ...pick(r, [...LISTING_FIELDS, 'photos']) }; checkListing(row); checkPhotos(row.photos); fresh();
+        const row = { ...pick(r, [...LISTING_FIELDS, 'photos']) }; checkListing(row); checkPhotos(row.photos); const nt = cleanLNote(r.note); if (nt) row.note = nt; fresh();
         flagsOnly({ ...row }); const l = { id: db.seq++, seller_id: uid(), status: 'active', created_at: now(), updated_at: now(), language: 'EN', foil: false, first_ed: false, signed: false, altered: false, photos: [], accepts_offers: true, ...row };
         db.listings.push(l); wishAlerts(l, null); searchAlerts(l, null); followAlerts([l]); save(); return l;
       },
@@ -696,7 +751,7 @@
         followAlerts(made); save(); return all.length;
       },
       async updateListing(id, p) {
-        const row = pick(p, ['price', 'quantity', 'photos', 'accepts_offers']); checkListing({ price: 1, quantity: 1, ...row }); checkPhotos(row.photos); fresh();
+        const row = pick(p, ['price', 'quantity', 'photos', 'accepts_offers', 'note']); if ('note' in row) row.note = cleanLNote(row.note); checkListing({ price: 1, quantity: 1, ...row }); checkPhotos(row.photos); fresh();
         const l = db.listings.find(x => x.id === id && x.seller_id === uid()) || fail('Listing not found');
         const old = { ...l }; Object.assign(l, row, { updated_at: now() }); wishAlerts(l, old); searchAlerts(l, old); save(); return l;
       },

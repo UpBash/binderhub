@@ -2477,3 +2477,78 @@ end $$;
 drop trigger if exists addresses_pro on public.addresses;
 create trigger addresses_pro after insert or update or delete on public.addresses for each row execute function public.address_pro();
 update public.profiles set pro = pro;
+
+-- =====================================================================
+-- Listing notes, shop events, buying preferences
+-- =====================================================================
+-- a short note on a listing, shown to buyers in the offers ("tiny scratch on the back")
+alter table public.listings add column if not exists note text check (note is null or length(note) <= 200);
+
+-- events at professional sellers' stores: tournaments, release days, trade nights. Public to read.
+create table if not exists public.shop_events (
+  id bigint generated always as identity primary key,
+  seller_id uuid not null references public.profiles(id) on delete cascade,
+  title text not null check (length(btrim(title)) between 3 and 100),
+  kind text not null default 'tournament' check (kind in ('tournament', 'release', 'trade', 'other')),
+  game text check (game in ('yugioh', 'pokemon', 'magic', 'onepiece')),
+  starts_at timestamptz not null,
+  place text check (place is null or length(place) <= 300),
+  details text check (details is null or length(details) <= 1000),
+  fee numeric(8,2) check (fee is null or (fee >= 0 and fee <= 1000)),
+  seats int check (seats is null or seats between 1 and 1000),
+  created_at timestamptz not null default now()
+);
+create index if not exists shop_events_when on public.shop_events (starts_at);
+create index if not exists shop_events_seller on public.shop_events (seller_id, starts_at);
+alter table public.shop_events enable row level security;
+drop policy if exists "events are public" on public.shop_events;
+create policy "events are public" on public.shop_events for select using (true);
+drop policy if exists "own events" on public.shop_events;
+create policy "own events" on public.shop_events for all to authenticated
+  using (seller_id = auth.uid()) with check (seller_id = auth.uid());
+do $$
+declare t text;
+begin
+  foreach t in array array['insert', 'update', 'delete'] loop
+    execute format('drop policy if exists "two-step sign-in %s" on public.shop_events', t);
+    execute format('create policy "two-step sign-in %s" on public.shop_events as restrictive for %s to authenticated %s ((select public.aal_ok()))',
+                   t, t, case when t = 'insert' then 'with check' else 'using' end);
+  end loop;
+end $$;
+grant select on public.shop_events to anon, authenticated;
+grant insert (seller_id, title, kind, game, starts_at, place, details, fee, seats) on public.shop_events to authenticated;
+grant update (title, kind, game, starts_at, place, details, fee, seats) on public.shop_events to authenticated;
+grant delete on public.shop_events to authenticated;
+
+create or replace function public.shop_event_ok() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.profiles p where p.id = new.seller_id and p.pro) then
+    raise exception 'Events are for professional sellers: add your business name and VAT number to your invoice details first';
+  end if;
+  new.title := btrim(new.title); new.place := nullif(btrim(new.place), ''); new.details := nullif(btrim(new.details), '');
+  if new.starts_at < now() - interval '1 hour' or new.starts_at > now() + interval '1 year' then
+    raise exception 'Choose a date within the next year';
+  end if;
+  if tg_op = 'INSERT' and (select count(*) from public.shop_events e where e.seller_id = new.seller_id and e.starts_at > now()) >= 30 then
+    raise exception 'Up to 30 upcoming events per shop';
+  end if;
+  return new;
+end $$;
+drop trigger if exists shop_events_ok on public.shop_events;
+create trigger shop_events_ok before insert or update on public.shop_events for each row execute function public.shop_event_ok();
+
+-- what a buyer usually wants in the offers: lowest condition, card languages, seller countries. Private.
+create table if not exists public.buy_prefs (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  prefs jsonb not null default '{}' check (jsonb_typeof(prefs) = 'object' and length(prefs::text) <= 2000),
+  updated_at timestamptz not null default now()
+);
+alter table public.buy_prefs enable row level security;
+drop policy if exists "own buying preferences" on public.buy_prefs;
+create policy "own buying preferences" on public.buy_prefs for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+revoke all on public.buy_prefs from anon;
+grant select, insert, update, delete on public.buy_prefs to authenticated;
+drop trigger if exists buy_prefs_touch on public.buy_prefs;
+create trigger buy_prefs_touch before update on public.buy_prefs for each row execute function public.touch();

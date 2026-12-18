@@ -395,6 +395,24 @@ card's window shows “Also in lots” when a lot lists that card. Buy, cart, of
 Postage counts every card of the lot. Lots are listings with `lot = true`, `lot_cards`, `lot_items`, `lot_note` and a
 `card_key` that starts with `lot:`; they stay out of “Most popular” and price trends.
 
+## Stores and events, offers sorting, listing notes, buying preferences
+
+**Stores and events** (`#stores`, linked from the footer and the More menu, not from the main pages). “Stores” lists
+the shops that offer pickup, by country, with their address and opening hours. “Events” lists tournaments, release
+events and trade nights at those shops, by day, with game, entry fee and seats. Professional sellers add and remove
+their events under Account → Shipping (up to 30 upcoming, within the next year). A shop page shows its upcoming events
+folded under one line. Table `shop_events` (public to read; only professional sellers write their own).
+
+**Offers: lowest price with postage, ships from.** Above a card's offers: sort by price or by price plus postage to
+your country, and show only sellers in one country.
+
+**Listing notes.** Sellers add a short note (up to 200 characters) when they list a card, and edit it under Account →
+Listings. Buyers see it under the condition in the offers. Column `listings.note`.
+
+**Buying preferences.** Account → Settings → Buying preferences: lowest condition, card languages and seller
+countries. The offers then show only what fits, with a “My preferences” switch and “N offers are hidden … Show all”.
+Kept in this browser and, when signed in, in table `buy_prefs` (private to the member).
+
 ## Card scanner
 
 The camera button in the search box, and “Scan a card” on the Sell page, open the scanner. Point the camera at a
