@@ -22,8 +22,28 @@
   };
   // shipping settings are checked by the same rules as the database (js/shipping.js)
   const cleanShipping = v => v == null ? null : window.BHShip.clean(v);
-  const PROFILE_FIELDS = ['username', 'country', 'bio', 'country_code', 'shipping', 'away', 'away_until'];
-  const PUBLIC_PROFILE_OLD = 'id,username,country,bio,created_at', PUBLIC_PROFILE = PUBLIC_PROFILE_OLD + ',away,away_until';
+  const PROFILE_FIELDS = ['username', 'country', 'bio', 'country_code', 'shipping', 'away', 'away_until', 'pickup', 'pickup_info'];
+  const PUBLIC_PROFILE_OLD = 'id,username,country,bio,created_at', PUBLIC_PROFILE_R9 = PUBLIC_PROFILE_OLD + ',away,away_until', PUBLIC_PROFILE = PUBLIC_PROFILE_R9 + ',pro,pickup,pickup_info';
+  // a column the database does not have yet (binderhub_setup.sql not run again)
+  const noCol = e => /column|away|pickup|schema cache/i.test((e && e.message) || '');
+  /* store pickup (professional sellers) and lots: the same rules as schema.sql */
+  const checkPickup = p => {
+    if (p.pickup_info !== undefined) { p.pickup_info = String(p.pickup_info || '').trim() || null; if (p.pickup_info && p.pickup_info.length > 500) fail('Keep the store details under 500 characters') }
+    if (p.pickup === true && !p.pickup_info) fail('Write your store address and opening hours');
+  };
+  const cleanLot = r => {
+    const title = String(r.card_name || '').trim().replace(/\s+/g, ' ');
+    if (title.length < 3 || title.length > 120) fail('Give the lot a title of 3 to 120 letters');
+    const n = +r.lot_cards; if (!(Number.isInteger(n) && n >= 2 && n <= 5000)) fail('A lot holds 2 to 5000 cards');
+    const items = [...new Set((Array.isArray(r.lot_items) ? r.lot_items : String(r.lot_items || '').split(/\r?\n/)).map(x => String(x).trim().replace(/^\d+\s*[x×]?\s+/i, '')).filter(Boolean))];
+    if (items.length > 300) fail('List up to 300 cards'); if (items.some(x => x.length > 200)) fail('A card name is too long');
+    const note = String(r.lot_note || '').trim() || null; if (note && note.length > 2000) fail('Keep the description under 2000 characters');
+    if (!['yugioh', 'pokemon', 'magic', 'onepiece'].includes(r.game)) fail('Choose the game');
+    if (!(r.photos || []).length) fail('Add at least one photo of the lot');
+    const row = { game: r.game, card_key: 'lot:' + crypto.randomUUID().replace(/-/g, '').slice(0, 16), card_name: title, condition: r.condition || 'EX', language: r.language || 'EN',
+      price: +(+r.price).toFixed(2), quantity: +r.quantity || 1, accepts_offers: r.accepts_offers !== false, photos: r.photos, lot: true, lot_cards: n, lot_items: items, lot_note: note };
+    checkListing(row); return row;
+  };
   const TOPICS = ['not_arrived', 'wrong_card', 'condition', 'payment', 'other'];
   const checkSupport = (topic, body) => {
     if (!TOPICS.includes(topic)) fail('Choose what it is about');
@@ -47,7 +67,7 @@
   const shipFromFile = () => shipFile || (shipFile = fetch('data/shipping.json').then(r => { if (!r.ok) throw 0; return r.json() })
     .catch(() => { shipFile = null; fail('Could not load the postage table. Check your connection and try again') }));
   const checkPhotos = p => { if (p !== undefined && !(Array.isArray(p) && p.length <= 4 && p.every(x => typeof x === 'string'))) fail('Up to 4 photos a listing') };
-  const items_ = items => items.map(i => ({ listing_id: +i.listing_id, qty: +i.qty, ...(i.offer_id ? { offer_id: +i.offer_id } : {}), ...(i.tracked ? { tracked: true } : {}), ...(i.untracked_ok ? { untracked_ok: true } : {}) }));
+  const items_ = items => items.map(i => ({ listing_id: +i.listing_id, qty: +i.qty, ...(i.offer_id ? { offer_id: +i.offer_id } : {}), ...(i.tracked ? { tracked: true } : {}), ...(i.untracked_ok ? { untracked_ok: true } : {}), ...(i.pickup ? { pickup: true } : {}) }));
   /* reporting a listing, saved searches and two-step sign-in: the same rules as report_listing, save_search in schema.sql */
   const REPORTS = ['fake', 'wrong_card', 'photo', 'price', 'offensive', 'other'];
   const checkReport = (reason, body) => {
@@ -177,14 +197,28 @@
       async saveProfile(p) {
         if (p.username !== undefined && !USER_RE.test(p.username)) fail('Username: 3 to 20 letters, numbers or _');
         checkCountry(p.country_code); checkAway(p);
-        const row = pick(p, PROFILE_FIELDS); if ('shipping' in row) row.shipping = cleanShipping(row.shipping);
+        const row = pick(p, PROFILE_FIELDS); if ('shipping' in row) row.shipping = cleanShipping(row.shipping); checkPickup(row);
         try { return await q(sb.from('profiles').update(row).eq('id', uid()).select().single()) }
-        catch (e) { if (/duplicate|unique/i.test(e.message)) fail('That username is taken'); throw e }
+        catch (e) { if (/duplicate|unique/i.test(e.message)) fail('That username is taken'); if ('pickup' in row && /pickup/i.test(e.message) && /column|schema/i.test(e.message)) fail('Store pickup starts with the next site update'); throw e }
       },
       async cardListings(game, key) {
-        return q(sb.from('listings').select('*, seller:profiles(username,country)').eq('game', game).eq('card_key', key)
-          .eq('status', 'active').gt('quantity', 0).order('price').limit(50));
+        const get = f => q(sb.from('listings').select('*, seller:profiles(' + f + ')').eq('game', game).eq('card_key', key).eq('status', 'active').gt('quantity', 0).order('price').limit(50));
+        return get('username,country,pro,pickup').catch(e => { if (!noCol(e)) throw e; return get('username,country') });
       },
+      /* lots: newest first per game; the lots that list a card; one listing with its seller */
+      async lots(game) {
+        try { return await q(sb.from('listings').select('*, seller:profiles(username,country,pro,pickup)').eq('game', game).eq('lot', true).eq('status', 'active').gt('quantity', 0).order('created_at', { ascending: false }).limit(200)) }
+        catch (e) { if (noCol(e)) return []; throw e }
+      },
+      async lotsWith(game, name) {
+        try { return await q(sb.from('listings').select('id,card_name,lot_cards,price,photos,seller_id').eq('game', game).eq('lot', true).eq('status', 'active').gt('quantity', 0).contains('lot_items', [name]).order('price').limit(10)) }
+        catch (e) { return [] }
+      },
+      async listing(id) {
+        const get = f => q(sb.from('listings').select('*, seller:profiles(' + f + ')').eq(String(id).startsWith('lot:') ? 'card_key' : 'id', String(id).startsWith('lot:') ? String(id) : +id).limit(1).maybeSingle());
+        return get('username,country,pro,pickup,pickup_info').catch(e => { if (!noCol(e)) throw e; return get('username,country') });
+      },
+      async addLot(r) { const row = { ...cleanLot(r), seller_id: uid() }; try { return await q(sb.from('listings').insert(row).select().single()) } catch (e) { if (noCol(e)) fail('Lots start with the next site update'); throw e } },
       /* browse categories */
       /* owner dashboard: only accounts in the admins table (the database refuses everyone else) */
       async isAdmin() { if (!uid()) return false; try { return !!(await q(sb.rpc('is_admin'))) } catch (e) { return false } },
@@ -329,8 +363,9 @@
       async shipProfiles(ids) {
         ids = [...new Set(ids)].filter(Boolean).slice(0, 1000); const out = {};
         for (let i = 0; i < ids.length; i += 100) {
-          (await q(sb.from('profiles').select('id,country_code,shipping').in('id', ids.slice(i, i + 100))))
-            .forEach(p => out[p.id] = { country: p.country_code, shipping: p.shipping });
+          const get = f => q(sb.from('profiles').select(f).in('id', ids.slice(i, i + 100)));
+          (await get('id,country_code,shipping,pro,pickup,pickup_info').catch(e => { if (!noCol(e)) throw e; return get('id,country_code,shipping') }))
+            .forEach(p => out[p.id] = { country: p.country_code, shipping: p.shipping, pickup: !!(p.pro && p.pickup), pickup_info: p.pickup_info || null });
         }
         return out;
       },
@@ -373,11 +408,11 @@
         return out;
       },
       async sellerReviews(id) { return q(sb.from('reviews').select('stars,comment,created_at,card_name,buyer:profiles!reviews_buyer_id_fkey(username)').eq('seller_id', id).order('created_at', { ascending: false }).limit(50)) },
-      async sellerProfile(id) { return q(sb.from('profiles').select(PUBLIC_PROFILE).eq('id', id).single()).catch(e => { if (!/away/.test(e.message)) throw e; return q(sb.from('profiles').select(PUBLIC_PROFILE_OLD).eq('id', id).single()) }) },
+      async sellerProfile(id) { const get = f => q(sb.from('profiles').select(f).eq('id', id).single()); return get(PUBLIC_PROFILE).catch(e => { if (!noCol(e)) throw e; return get(PUBLIC_PROFILE_R9) }).catch(e => { if (!noCol(e)) throw e; return get(PUBLIC_PROFILE_OLD) }) },
       async sellerByName(name) {
         if (!USER_RE.test(name || '')) return null; const get = f => q(sb.from('profiles').select(f).ilike('username', name.replace(/_/g, '\\_')).maybeSingle());
         // a database without holiday mode yet (binderhub_setup.sql not run again) has no away columns
-        return get(PUBLIC_PROFILE).catch(e => { if (!/away/.test(e.message)) throw e; return get(PUBLIC_PROFILE_OLD) });
+        return get(PUBLIC_PROFILE).catch(e => { if (!noCol(e)) throw e; return get(PUBLIC_PROFILE_R9) }).catch(e => { if (!noCol(e)) throw e; return get(PUBLIC_PROFILE_OLD) });
       },
       async sellerListings(id) { return q(sb.from('listings').select('*').eq('seller_id', id).eq('status', 'active').gt('quantity', 0).order('created_at', { ascending: false }).limit(500)) },
       async leaveReview(orderId, stars, comment) { checkReview(stars, comment); return q(sb.rpc('leave_review', { p_order: orderId, p_stars: stars, p_comment: comment || '' })) },
@@ -495,7 +530,7 @@
     function orderNote(o, actor) {
       const what = o.quantity + '× ' + o.card_name, body = `Order #${o.id} · ${eur(o.total)}`;
       if (o.status === 'placed') note(o.seller_id, 'order', o.id, 'New order: ' + what, body, 'orders');
-      else if (o.status === 'shipped') note(o.buyer_id, 'order', o.id, 'On its way: ' + what, body + (o.tracking_number ? ' · Tracking ' + o.tracking_number : ''), 'account/purchases');
+      else if (o.status === 'shipped') note(o.buyer_id, 'order', o.id, (o.pickup ? 'Ready for pickup: ' : 'On its way: ') + what, body + (o.tracking_number ? ' · Tracking ' + o.tracking_number : ''), 'account/purchases');
       else if (o.status === 'received') note(o.seller_id, 'order', o.id, 'Delivered: ' + what, body, 'orders');
       else if (o.status === 'cancelled') { const to = actor === o.seller_id ? o.buyer_id : o.seller_id; note(to, 'order', o.id, 'Cancelled: ' + what, body, to === o.buyer_id ? 'account/purchases' : 'orders') }
     }
@@ -520,8 +555,9 @@
       const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pw));
       return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
     };
-    const prof = id => { const u = db.users.find(x => x.id === id); return u ? { username: u.username, country: u.country || null } : null };
-    const pub = u => ({ id: u.id, username: u.username, country: u.country || null, bio: u.bio || null, created_at: u.created_at, country_code: u.country_code || null, shipping: u.shipping || null, away: !!u.away, away_until: u.away_until || null });
+    const proOf = id => { const a = (db.addresses || {})[id]; return !!(a && a.company && a.vat_id) };
+    const prof = id => { const u = db.users.find(x => x.id === id); return u ? { username: u.username, country: u.country || null, pro: proOf(id), pickup: !!u.pickup && proOf(id), pickup_info: u.pickup_info || null } : null };
+    const pub = u => ({ id: u.id, username: u.username, country: u.country || null, bio: u.bio || null, created_at: u.created_at, country_code: u.country_code || null, shipping: u.shipping || null, away: !!u.away, away_until: u.away_until || null, pro: proOf(u.id), pickup: !!u.pickup && proOf(u.id), pickup_info: u.pickup_info || null });
     const away = id => isAway(db.users.find(x => x.id === id));
     const vis = l => l.status === 'active' && !away(l.seller_id);
     const set = u => { const was = me && me.id; me = u ? { id: u.id, email: u.email } : null; try { u ? localStorage.setItem(SES, u.id) : localStorage.removeItem(SES); if (!u || localStorage.getItem(AAL) !== u.id) localStorage.removeItem(AAL) } catch (e) { } return was };
@@ -560,12 +596,22 @@
           if (db.users.some(x => x !== u && x.username.toLowerCase() === p.username.toLowerCase())) fail('That username is taken');
         }
         checkCountry(p.country_code); checkAway(p);
-        const row = pick(p, PROFILE_FIELDS); if ('shipping' in row) row.shipping = cleanShipping(row.shipping);
+        const row = pick(p, PROFILE_FIELDS); if ('shipping' in row) row.shipping = cleanShipping(row.shipping); checkPickup(row);
+        if (row.pickup && !proOf(u.id)) fail('Store pickup is for professional sellers: add your business name and VAT number to your invoice details first');
+        if ((row.pickup ?? u.pickup) && !(row.pickup_info !== undefined ? row.pickup_info : u.pickup_info)) fail('Write your store address and opening hours');
         Object.assign(u, row); save(); return pub(u);
       },
       async cardListings(game, key) {
         fresh(); return db.listings.filter(l => l.game === game && l.card_key === key && vis(l) && l.quantity > 0)
           .sort((a, b) => a.price - b.price).slice(0, 50).map(l => ({ ...l, seller: prof(l.seller_id) }));
+      },
+      async lots(game) { fresh(); return db.listings.filter(l => l.lot && l.game === game && vis(l) && l.quantity > 0).sort((a, b) => b.id - a.id).slice(0, 200).map(l => ({ ...l, seller: prof(l.seller_id) })) },
+      async lotsWith(game, name) { fresh(); return db.listings.filter(l => l.lot && l.game === game && vis(l) && l.quantity > 0 && (l.lot_items || []).includes(name)).sort((a, b) => a.price - b.price).slice(0, 10) },
+      async listing(id) { fresh(); const l = db.listings.find(x => (String(id).startsWith('lot:') ? x.card_key === id : x.id === +id) && (vis(x) || (me && x.seller_id === me.id))); return l ? { ...l, seller: prof(l.seller_id) } : null },
+      async addLot(r) {
+        const row = cleanLot(r); checkPhotos(row.photos); fresh();
+        const l = { id: db.seq++, seller_id: uid(), status: 'active', created_at: now(), updated_at: now(), foil: false, first_ed: false, signed: false, altered: false, ...row };
+        db.listings.push(l); searchAlerts(l, null); followAlerts([l]); save(); return l;
       },
       async offerSummary(game, keys) {
         fresh(); const want = new Set(keys.slice(0, 300)), out = {};
@@ -687,7 +733,7 @@
         return { wish: wish.slice(0, 6), wish_total: wish.length, shops: shops.slice(0, 5), ...(sales ? { sales } : {}), to_ship, offers };
       },
       async address() { fresh(); return (db.addresses || {})[uid()] || null },
-      async saveAddress(a) { const r = cleanAddress(a); fresh(); const me_ = uid(); db.addresses = db.addresses || {}; db.addresses[me_] = { ...r, user_id: me_, updated_at: now() }; save(); return db.addresses[me_] },
+      async saveAddress(a) { const r = cleanAddress(a); fresh(); const me_ = uid(); db.addresses = db.addresses || {}; db.addresses[me_] = { ...r, user_id: me_, updated_at: now() }; if (!proOf(me_)) { const u = db.users.find(x => x.id === me_); if (u) u.pickup = false } save(); return db.addresses[me_] },
       async problems() { fresh(); const me_ = uid(); return (db.problems || []).filter(p => p.buyer_id === me_ || p.seller_id === me_).sort((a, b) => b.id - a.id) },
       async reportProblem(orderId, reason, body, want, photos) {
         await wait(); const [b, w] = checkProblem(reason, body, want, photos); fresh(); const me_ = uid();
@@ -774,7 +820,7 @@
         const ad = (db.addresses || {})[me_];
         if (!ad) fail('Add your postal address (Account → Settings) so sellers can send your cards');
         const shipAddr = Object.fromEntries(Object.entries({ name: ad.name, line1: ad.line1, line2: ad.line2, postcode: ad.postcode, city: ad.city, country: dest }).filter(([, v]) => v != null));
-        const take = new Map(), unit = new Map(), trk = new Set(), unok = new Set(), sellers = [];
+        const take = new Map(), unit = new Map(), trk = new Set(), unok = new Set(), pk = new Set(), sellers = [];
         for (const it of [...items].sort((a, b) => a.listing_id - b.listing_id)) {
           const q = +it.qty, l = db.listings.find(x => x.id === +it.listing_id);
           if (!(Number.isInteger(q) && q >= 1)) fail('Quantity must be 1 or more');
@@ -794,19 +840,21 @@
           if (l.quantity < used) fail(`Only ${l.quantity} left of ${l.card_name}`);
           take.set(l.id, used);
           if (it.tracked) trk.add(l.seller_id); if (it.untracked_ok) unok.add(l.seller_id);
+          if (it.pickup) { const pf = prof(l.seller_id); if (!pf || !pf.pickup) fail(`The seller of ${l.card_name} does not offer pickup`); pk.add(l.seller_id) }
           if (!sellers.includes(l.seller_id)) sellers.push(l.seller_id);
         }
         // the same as public._reserve: a parcel from this seller that is not sent yet takes the new cards too
-        const open = sid => { const xs = db.orders.filter(o => o.buyer_id === me_ && o.seller_id === sid && o.ship_to === dest && o.status === 'placed' && o.ship_group && Date.parse(o.created_at) > Date.now() - 14 * 864e5)
+        const open = sid => { const xs = db.orders.filter(o => o.buyer_id === me_ && o.seller_id === sid && o.ship_to === dest && o.status === 'placed' && o.ship_group && !!o.pickup === pk.has(sid) && Date.parse(o.created_at) > Date.now() - 14 * 864e5)
           .filter(o => !db.orders.some(x => x.ship_group === o.ship_group && !['placed', 'cancelled'].includes(x.status))).sort((a, b) => b.id - a.id); return xs.length ? xs[0].ship_group : null };
         const grp = new Map(), joined = [];
         for (const sid of sellers) { const g = open(sid); if (g) joined.push(sid); grp.set(sid, g || crypto.randomUUID()) }
         const plan = new Map();
         for (const sid of sellers) {
           const old = db.orders.filter(o => o.ship_group === grp.get(sid) && o.status !== 'cancelled');
-          let cards = old.reduce((a, o) => a + o.quantity, 0), value = old.reduce((a, o) => a + o.total, 0);
-          for (const it of items) { const l = db.listings.find(x => x.id === +it.listing_id); if (l.seller_id === sid) { cards += +it.qty; value += unit.get(it) * it.qty } }
+          let cards = old.reduce((a, o) => a + o.quantity * (o.lot_cards || 1), 0), value = old.reduce((a, o) => a + o.total, 0);
+          for (const it of items) { const l = db.listings.find(x => x.id === +it.listing_id); if (l.seller_id === sid) { cards += +it.qty * (l.lot_cards || 1); value += unit.get(it) * it.qty } }
           const u = db.users.find(x => x.id === sid) || {};
+          if (pk.has(sid)) { plan.set(sid, { qt: { name: 'Pickup at the store', cost: 0, tracked: false }, cost: 0, old }); continue }
           const qt = window.BHShip.quote(data, { country: u.country_code, shipping: u.shipping }, dest, cards, +value.toFixed(2), trk.has(sid) || old.some(o => o.ship_tracked));
           if (qt.error) fail(`${u.username || 'A seller'}: ${qt.error}`);
           if (qt.warn === 'untracked' && qt.need && !unok.has(sid)) fail(`${u.username}: parcels worth more than €${qt.limit} go tracked, and this seller has no tracked postage to your country. Choose "Send untracked" to take the risk`);
@@ -818,7 +866,7 @@
           const l = db.listings.find(x => x.id === +it.listing_id), q = +it.qty, p = unit.get(it), pl = plan.get(l.seller_id);
           l.quantity -= q;
           if (it.offer_id) { const b = db.bids.find(x => x.id === +it.offer_id); b.status = 'used'; b.decided_at = b.decided_at || now() }
-          const o = { id: db.seq++, buyer_id: me_, seller_id: l.seller_id, listing_id: l.id, ...pick(l, [...CARD_FIELDS, 'condition', 'language', 'foil']), first_ed: !!l.first_ed, signed: !!l.signed, altered: !!l.altered, ship_address: shipAddr, refunded: 0, unit_price: p, quantity: q, total: +(p * q).toFixed(2), offer_id: it.offer_id ? +it.offer_id : null, status: 'placed', shipping: 0, ship_method: null, ship_tracked: false, ship_untracked_ok: false, ship_group: grp.get(l.seller_id), ship_to: dest, created_at: now(), updated_at: now() };
+          const o = { id: db.seq++, buyer_id: me_, seller_id: l.seller_id, listing_id: l.id, ...pick(l, [...CARD_FIELDS, 'condition', 'language', 'foil']), first_ed: !!l.first_ed, signed: !!l.signed, altered: !!l.altered, lot: !!l.lot, lot_cards: l.lot_cards || null, pickup: pk.has(l.seller_id), ship_address: shipAddr, refunded: 0, unit_price: p, quantity: q, total: +(p * q).toFixed(2), offer_id: it.offer_id ? +it.offer_id : null, status: 'placed', shipping: 0, ship_method: null, ship_tracked: false, ship_untracked_ok: false, ship_group: grp.get(l.seller_id), ship_to: dest, created_at: now(), updated_at: now() };
           db.orders.push(o); ids.push(o.id); amount += o.total;
           if (!first.has(l.seller_id)) { first.add(l.seller_id); o.shipping = pl.cost; shipping += pl.cost }
           orderNote(o, me_);
@@ -898,7 +946,7 @@
       async shipData() { return shipFromFile() },
       async shipProfiles(ids) {
         fresh(); const out = {};
-        new Set(ids).forEach(id => { const u = db.users.find(x => x.id === id); if (u) out[id] = { country: u.country_code || null, shipping: u.shipping || null } });
+        new Set(ids).forEach(id => { const u = db.users.find(x => x.id === id); if (u) { const pf = prof(id); out[id] = { country: u.country_code || null, shipping: u.shipping || null, pickup: pf.pickup, pickup_info: pf.pickup_info } } });
         return out;
       },
       async purchases() { fresh(); return db.orders.filter(o => o.buyer_id === uid()).sort((a, b) => b.id - a.id).map(o => ({ ...o, seller: prof(o.seller_id), review: (db.reviews || []).find(r => r.order_id === o.id) || null })) },

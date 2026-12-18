@@ -170,6 +170,22 @@ alter table public.orders add column if not exists altered boolean not null defa
 -- the buyer's postal address when the order was made, and money given back to the buyer (problems with an order)
 alter table public.orders add column if not exists ship_address jsonb;
 alter table public.orders add column if not exists refunded numeric(12, 2) not null default 0;
+-- lots: one listing for many cards (a bundle). card_key is 'lot:…', lot_cards counts the cards for postage,
+-- lot_items lists card names in it (optional), lot_note describes it. Orders keep lot and lot_cards.
+alter table public.listings add column if not exists lot boolean not null default false;
+alter table public.listings add column if not exists lot_cards int check (lot_cards is null or lot_cards between 2 and 5000);
+alter table public.listings add column if not exists lot_items text[] not null default '{}';
+alter table public.listings add column if not exists lot_note text check (lot_note is null or length(lot_note) <= 2000);
+alter table public.listings drop constraint if exists listings_lot_ok;
+alter table public.listings add constraint listings_lot_ok check (
+  (lot and lot_cards is not null and card_key like 'lot:%' and cardinality(lot_items) <= 300)
+  or (not lot and lot_cards is null and card_key not like 'lot:%' and cardinality(lot_items) = 0 and lot_note is null));
+create index if not exists listings_lots on public.listings (game, created_at desc) where lot and status = 'active';
+create index if not exists listings_lot_items on public.listings using gin (lot_items) where lot;
+alter table public.orders add column if not exists lot boolean not null default false;
+alter table public.orders add column if not exists lot_cards int;
+-- store pickup (professional sellers only): the buyer collects the parcel, no postage
+alter table public.orders add column if not exists pickup boolean not null default false;
 
 -- ---------- updated_at ----------
 create or replace function public.touch() returns trigger language plpgsql as $$
@@ -649,7 +665,7 @@ declare
 begin
   if tg_op = 'UPDATE' and new.status = old.status then return new; end if;
   if new.status = 'placed' then who := new.seller_id; t := 'New order: ' || new.quantity || '× ' || new.card_name; l := 'orders';
-  elsif new.status = 'shipped' then who := new.buyer_id; t := 'On its way: ' || new.quantity || '× ' || new.card_name; l := 'account/purchases';
+  elsif new.status = 'shipped' then who := new.buyer_id; t := case when new.pickup then 'Ready for pickup: ' else 'On its way: ' end || new.quantity || '× ' || new.card_name; l := 'account/purchases';
   elsif new.status = 'received' then who := new.seller_id; t := 'Delivered: ' || new.quantity || '× ' || new.card_name; l := 'orders';
   elsif new.status = 'cancelled' and tg_op = 'UPDATE' and old.status <> 'awaiting_payment' then
     who := case when coalesce(nullif(current_setting('bh.actor', true), '')::uuid, auth.uid()) = new.seller_id
@@ -815,7 +831,8 @@ declare
   n int := 0;
 begin
   -- not while the buyer has reported a problem with the parcel that is not settled yet
-  for o in select x.id, x.buyer_id from public.orders x where x.status = 'shipped' and x.updated_at < now() - interval '14 days'
+  for o in select x.id, x.buyer_id from public.orders x where x.status = 'shipped'
+             and x.updated_at < now() - case when x.pickup then interval '30 days' else interval '14 days' end
              and not exists (select 1 from public.order_problems p where p.status in ('open', 'declined', 'escalated')
                                and (p.order_id = x.id or p.ship_group = x.ship_group)) loop
     perform public._order_status(o.buyer_id, o.id, 'received');
@@ -1027,6 +1044,7 @@ declare
   paid numeric;
   cost numeric;
   was_tracked boolean;
+  pk jsonb := '{}';
 begin
   if p_user is null then raise exception 'Sign in first' using errcode = 'BH401'; end if;
   if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 100 then
@@ -1077,12 +1095,20 @@ begin
     -- the buyer's choices for this seller's parcel: tracked postage, or untracked at their own risk
     if (it ->> 'tracked')::boolean is true then trk := trk || jsonb_build_object(l.seller_id::text, true); end if;
     if (it ->> 'untracked_ok')::boolean is true then unok := unok || jsonb_build_object(l.seller_id::text, true); end if;
+    -- pick up at the seller's store: professional sellers who offer it
+    if (it ->> 'pickup')::boolean is true then
+      if not exists (select 1 from public.profiles p where p.id = l.seller_id and p.pickup and p.pro) then
+        raise exception 'The seller of % does not offer pickup', l.card_name using errcode = 'BH409';
+      end if;
+      pk := pk || jsonb_build_object(l.seller_id::text, true);
+    end if;
     grp := (groups ->> l.seller_id::text)::uuid;
     if grp is null then
       -- a parcel from this seller that is not sent yet: the new cards go in the same box (see "Add to an open parcel")
       select o2.ship_group into grp from public.orders o2
       where o2.buyer_id = p_user and o2.seller_id = l.seller_id and o2.ship_to = dest and o2.status = 'placed'
         and o2.ship_group is not null and o2.created_at > now() - interval '14 days'
+        and o2.pickup = coalesce((pk ->> l.seller_id::text)::boolean, false)
         and not exists (select 1 from public.orders o3 where o3.ship_group = o2.ship_group and o3.status not in ('placed', 'cancelled'))
       order by o2.created_at desc limit 1;
       if grp is not null then joined := joined || to_jsonb(l.seller_id::text); end if;
@@ -1092,20 +1118,21 @@ begin
     update public.listings set quantity = quantity - q where id = l.id;
     insert into public.orders (buyer_id, seller_id, listing_id, game, card_key, card_name, set_code, set_name, number, version,
       condition, language, foil, unit_price, quantity, total, status, payment_id, fee, ship_group, ship_to, offer_id,
-      ship_address, first_ed, signed, altered)
+      ship_address, first_ed, signed, altered, lot, lot_cards, pickup)
     values (p_user, l.seller_id, l.id, l.game, l.card_key, l.card_name, l.set_code, l.set_name, l.number, l.version,
       l.condition, l.language, l.foil, unit, q, unit * q, p_status, p_payment,
       round(unit * q * greatest(coalesce(p_fee_percent, 0), 0) / 100, 2), grp, dest, bid.id,
-      addr, l.first_ed, l.signed, l.altered)
+      addr, l.first_ed, l.signed, l.altered, l.lot, l.lot_cards, coalesce((pk ->> l.seller_id::text)::boolean, false))
     returning * into o;
     ids := ids || to_jsonb(o.id);
     amount := amount + o.total;
     lines := lines || jsonb_build_object('order_id', o.id, 'name', o.card_name,
-      'description', concat_ws(' · ', o.set_name, o.number, o.condition, o.language, case when o.foil then 'Foil' end),
+      'description', concat_ws(' · ', case when o.lot then 'Lot of ' || o.lot_cards || ' cards' end, o.set_name, o.number, o.condition, o.language, case when o.foil then 'Foil' end),
       'qty', q, 'unit_cents', round(o.unit_price * 100)::int);
   end loop;
   -- one parcel per seller: postage for the whole box, less what was already paid for it when cards were added to an open parcel
-  for g in select o2.seller_id, o2.ship_group, sum(o2.quantity)::int as cards, sum(o2.total) as value,
+  for g in select o2.seller_id, o2.ship_group, sum(o2.quantity * coalesce(o2.lot_cards, 1))::int as cards, sum(o2.total) as value,
+                  bool_or(o2.pickup) as pickup,
                   p.username, p.country_code, p.shipping
            from public.orders o2 join public.profiles p on p.id = o2.seller_id
            where o2.ship_group in (select (v #>> '{}')::uuid from jsonb_each(groups) e(k, v)) and o2.status <> 'cancelled'
@@ -1114,6 +1141,10 @@ begin
     where o2.ship_group = g.ship_group and o2.id in (select (x #>> '{}')::bigint from jsonb_array_elements(ids) x);
     select coalesce(sum(o2.shipping), 0), coalesce(bool_or(o2.ship_tracked), false) into paid, was_tracked from public.orders o2
     where o2.ship_group = g.ship_group and o2.status <> 'cancelled' and o2.id < first_new;
+    if g.pickup then
+      update public.orders set ship_method = 'Pickup at the store', ship_tracked = false where ship_group = g.ship_group and status <> 'cancelled';
+      continue;
+    end if;
     quote := public._ship_quote(d, g.country_code, g.shipping, dest, g.cards, g.value,
                                 coalesce((trk ->> g.seller_id::text)::boolean, false) or was_tracked);
     if quote ? 'error' then
@@ -1168,13 +1199,13 @@ language sql stable security definer set search_path = public as $$
   with since as (select now() - make_interval(days => least(greatest(coalesce(p_days, 30), 1), 365)) as t),
   ev as (
     select o.card_key, o.card_name, 'b' as k, o.buyer_id as who from public.orders o, since
-      where o.game = p_game and o.created_at >= since.t and o.status in ('placed', 'shipped', 'received')
+      where o.game = p_game and o.created_at >= since.t and o.status in ('placed', 'shipped', 'received') and not o.lot
     union all
     select w.card_key, w.card_name, 'w', w.user_id from public.wishlist w, since
       where w.game = p_game and w.created_at >= since.t
     union all
     select l.card_key, l.card_name, 's', l.seller_id from public.listings l, since
-      where l.game = p_game and l.status = 'active' and l.quantity > 0 and l.created_at >= since.t and not public.seller_away(l.seller_id)
+      where l.game = p_game and l.status = 'active' and l.quantity > 0 and l.created_at >= since.t and not l.lot and not public.seller_away(l.seller_id)
   ), agg as (
     select ev.card_key, max(ev.card_name) as card_name,
       (count(distinct who) filter (where k = 'b'))::int as buyers,
@@ -2408,6 +2439,45 @@ begin
                    t, t, case when t = 'insert' then 'with check' else 'using' end);
   end loop;
 end $$;
+
+-- =====================================================================
+-- Professional sellers and store pickup
+-- A professional seller is one with a business name and VAT number in their invoice details (public.addresses).
+-- profiles.pro follows those details by itself; only professional sellers can offer pickup at their store.
+-- pickup_info (store address and opening hours) is public, like the rest of the profile.
+-- =====================================================================
+alter table public.profiles add column if not exists pro boolean not null default false;
+alter table public.profiles add column if not exists pickup boolean not null default false;
+alter table public.profiles add column if not exists pickup_info text check (pickup_info is null or length(pickup_info) <= 500);
+grant update (username, country, bio, country_code, shipping, away, away_until, pickup, pickup_info) on public.profiles to authenticated;
+
+create or replace function public.profile_pro() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.pro := exists (select 1 from public.addresses a where a.user_id = new.id
+                     and coalesce(btrim(a.company), '') <> '' and a.vat_id is not null);
+  new.pickup_info := nullif(btrim(new.pickup_info), '');
+  if new.pickup and not new.pro then
+    raise exception 'Store pickup is for professional sellers: add your business name and VAT number to your invoice details first';
+  end if;
+  if new.pickup and new.pickup_info is null then raise exception 'Write your store address and opening hours'; end if;
+  return new;
+end $$;
+drop trigger if exists profiles_pro on public.profiles;
+create trigger profiles_pro before insert or update on public.profiles for each row execute function public.profile_pro();
+
+-- changing the invoice details updates the profile; without them, pickup turns off
+create or replace function public.address_pro() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := coalesce(new.user_id, old.user_id); ok boolean;
+begin
+  ok := tg_op <> 'DELETE' and coalesce(btrim(new.company), '') <> '' and new.vat_id is not null;
+  update public.profiles set pickup = pickup and ok where id = uid;
+  return null;
+end $$;
+drop trigger if exists addresses_pro on public.addresses;
+create trigger addresses_pro after insert or update or delete on public.addresses for each row execute function public.address_pro();
+update public.profiles set pro = pro;
 
 -- Generated by tools/build_shipping.py from data/shipping.json. Do not edit by hand.
 -- Run in the Supabase SQL editor after schema.sql, and again whenever the presets change.

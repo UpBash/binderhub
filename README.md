@@ -377,6 +377,24 @@ form, the offers and the footer.
 that, signing in asks for a code. Supabase Auth has app codes (TOTP) switched on by default. Until the code is given,
 the database hides orders, addresses and messages, and refuses changes to listings (`aal_ok()`).
 
+## Store pickup and lots
+
+**Store pickup (professional sellers).** A seller whose invoice details (Account → Settings) hold a business name and a
+VAT number is a professional seller: a “Pro” tag shows next to their name. Under Account → Shipping they can switch on
+“Buyers can pick up orders at my store” and write the store address and opening hours. Buyers then see “🏬 Pickup” on
+the seller's offers, the store details in the shop and profile window, and in the cart a “Pick up at the seller's
+store” box per seller: no postage, and the cards go in a separate pickup order (it never joins a parcel that is sent).
+The seller presses “Ready for pickup” (no label, no tracking); the buyer gets a “Ready for pickup” note and presses
+“I picked it up”. Pickup orders complete by themselves after 30 days instead of 14. The database works out `pro`
+from the address (`profile_pro`, `address_pro`); removing the VAT number turns pickup off.
+
+**Lots and bundles.** Sell → “Sell a lot”: many cards for one price, with a title, how many cards, condition, language,
+price, a description, an optional list of the cards (one name per line) and at least one photo. Lots have their own
+category on the cards page (“Lots”), their own window (`#lot/<id>`), show in shops and in Account → Listings, and a
+card's window shows “Also in lots” when a lot lists that card. Buy, cart, offers and reports work as for single cards.
+Postage counts every card of the lot. Lots are listings with `lot = true`, `lot_cards`, `lot_items`, `lot_note` and a
+`card_key` that starts with `lot:`; they stay out of “Most popular” and price trends.
+
 ## Card scanner
 
 The camera button in the search box, and “Scan a card” on the Sell page, open the scanner. Point the camera at a

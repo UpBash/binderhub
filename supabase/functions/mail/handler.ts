@@ -42,7 +42,7 @@ const T: Record<Lang, Record<string, string>> = {
     found: 'Found for “{A}”: {B}', reported: 'Listing reported', removed: 'Listing removed',
     fol1: '{A} listed a new card', foln: '{A} listed {0} new cards',
     msg: 'Message from {A}', Offer: 'Offer', 'Offer accepted': 'Offer accepted', 'Offer declined': 'Offer declined', each: '{0} each', asking: 'asking {0}', within: 'buy within 48 hours',
-    sale: '{A} is for sale', 'New order': 'New order', 'On its way': 'On its way', Delivered: 'Delivered', Cancelled: 'Cancelled',
+    sale: '{A} is for sale', 'New order': 'New order', 'On its way': 'On its way', 'Ready for pickup': 'Ready for pickup', Delivered: 'Delivered', Cancelled: 'Cancelled',
     Order: 'Order #{0}', many: '{0} new notifications', hi: 'Hi {A},', open: 'Open',
     why: 'You get these emails for your wishlist, orders, offers, messages and the shops you follow. Choose which ones in Account → Settings.',
     settings: 'Email settings',
@@ -75,7 +75,7 @@ const T: Record<Lang, Record<string, string>> = {
     found: 'Gefunden für „{A}“: {B}', reported: 'Angebot gemeldet', removed: 'Angebot entfernt',
     fol1: '{A} hat eine neue Karte eingestellt', foln: '{A} hat {0} neue Karten eingestellt',
     msg: 'Nachricht von {A}', Offer: 'Angebot', 'Offer accepted': 'Angebot angenommen', 'Offer declined': 'Angebot abgelehnt', each: '{0} pro Stück', asking: 'verlangt {0}', within: 'innerhalb von 48 Stunden kaufen',
-    sale: '{A} ist zu verkaufen', 'New order': 'Neue Bestellung', 'On its way': 'Unterwegs', Delivered: 'Zugestellt', Cancelled: 'Storniert',
+    sale: '{A} ist zu verkaufen', 'New order': 'Neue Bestellung', 'On its way': 'Unterwegs', 'Ready for pickup': 'Abholbereit', Delivered: 'Zugestellt', Cancelled: 'Storniert',
     Order: 'Bestellung #{0}', many: '{0} neue Benachrichtigungen', hi: 'Hallo {A},', open: 'Öffnen',
     why: 'Du bekommst diese E-Mails zu deiner Wunschliste, Bestellungen, Angeboten, Nachrichten und Shops, denen du folgst. Welche, wählst du unter Konto → Einstellungen.',
     settings: 'E-Mail-Einstellungen',
@@ -108,7 +108,7 @@ const T: Record<Lang, Record<string, string>> = {
     found: 'Trouvé pour « {A} » : {B}', reported: 'Annonce signalée', removed: 'Annonce retirée',
     fol1: '{A} a mis en vente une nouvelle carte', foln: '{A} a mis en vente {0} nouvelles cartes',
     msg: 'Message de {A}', Offer: 'Offre', 'Offer accepted': 'Offre acceptée', 'Offer declined': 'Offre refusée', each: '{0} l’unité', asking: 'demandé {0}', within: 'à acheter sous 48 heures',
-    sale: '{A} est en vente', 'New order': 'Nouvelle commande', 'On its way': 'En route', Delivered: 'Livrée', Cancelled: 'Annulée',
+    sale: '{A} est en vente', 'New order': 'Nouvelle commande', 'On its way': 'En route', 'Ready for pickup': 'Prête à être retirée', Delivered: 'Livrée', Cancelled: 'Annulée',
     Order: 'Commande n° {0}', many: '{0} nouvelles notifications', hi: 'Bonjour {A},', open: 'Ouvrir',
     why: 'Vous recevez ces e-mails pour votre liste de souhaits, vos commandes, offres, messages et les boutiques que vous suivez. Choisissez lesquels dans Compte → Paramètres.',
     settings: 'Paramètres e-mail',
@@ -141,7 +141,7 @@ const T: Record<Lang, Record<string, string>> = {
     found: 'Trovato per “{A}”: {B}', reported: 'Annuncio segnalato', removed: 'Annuncio rimosso',
     fol1: '{A} ha messo in vendita una nuova carta', foln: '{A} ha messo in vendita {0} nuove carte',
     msg: 'Messaggio da {A}', Offer: 'Offerta', 'Offer accepted': 'Offerta accettata', 'Offer declined': 'Offerta rifiutata', each: '{0} l’una', asking: 'richiesti {0}', within: 'acquista entro 48 ore',
-    sale: '{A} è in vendita', 'New order': 'Nuovo ordine', 'On its way': 'In viaggio', Delivered: 'Consegnato', Cancelled: 'Annullato',
+    sale: '{A} è in vendita', 'New order': 'Nuovo ordine', 'On its way': 'In viaggio', 'Ready for pickup': 'Pronto per il ritiro', Delivered: 'Consegnato', Cancelled: 'Annullato',
     Order: 'Ordine n. {0}', many: '{0} nuove notifiche', hi: 'Ciao {A},', open: 'Apri',
     why: 'Ricevi queste e-mail per la tua lista desideri, ordini, offerte, messaggi e i negozi che segui. Scegli quali in Account → Impostazioni.',
     settings: 'Impostazioni e-mail',
@@ -174,7 +174,7 @@ const T: Record<Lang, Record<string, string>> = {
     found: 'Encontrado para «{A}»: {B}', reported: 'Anuncio denunciado', removed: 'Anuncio retirado',
     fol1: '{A} ha puesto a la venta una carta nueva', foln: '{A} ha puesto a la venta {0} cartas nuevas',
     msg: 'Mensaje de {A}', Offer: 'Oferta', 'Offer accepted': 'Oferta aceptada', 'Offer declined': 'Oferta rechazada', each: '{0} cada una', asking: 'pide {0}', within: 'compra en 48 horas',
-    sale: '{A} está a la venta', 'New order': 'Nuevo pedido', 'On its way': 'En camino', Delivered: 'Entregado', Cancelled: 'Cancelado',
+    sale: '{A} está a la venta', 'New order': 'Nuevo pedido', 'On its way': 'En camino', 'Ready for pickup': 'Listo para recoger', Delivered: 'Entregado', Cancelled: 'Cancelado',
     Order: 'Pedido n.º {0}', many: '{0} notificaciones nuevas', hi: 'Hola, {A}:', open: 'Abrir',
     why: 'Recibes estos correos por tu lista de deseos, pedidos, ofertas, mensajes y las tiendas que sigues. Elige cuáles en Cuenta → Ajustes.',
     settings: 'Ajustes de correo',
@@ -207,7 +207,7 @@ const T: Record<Lang, Record<string, string>> = {
     found: 'Βρέθηκε για «{A}»: {B}', reported: 'Αναφορά αγγελίας', removed: 'Η αγγελία αφαιρέθηκε',
     fol1: 'Νέα κάρτα από {A}', foln: '{0} νέες κάρτες από {A}',
     msg: 'Μήνυμα από {A}', Offer: 'Προσφορά', 'Offer accepted': 'Η προσφορά έγινε δεκτή', 'Offer declined': 'Η προσφορά απορρίφθηκε', each: '{0} το τεμάχιο', asking: 'ζητά {0}', within: 'αγόρασε μέσα σε 48 ώρες',
-    sale: 'Το {A} πωλείται', 'New order': 'Νέα παραγγελία', 'On its way': 'Καθ’ οδόν', Delivered: 'Παραδόθηκε', Cancelled: 'Ακυρώθηκε',
+    sale: 'Το {A} πωλείται', 'New order': 'Νέα παραγγελία', 'On its way': 'Καθ’ οδόν', 'Ready for pickup': 'Έτοιμο για παραλαβή', Delivered: 'Παραδόθηκε', Cancelled: 'Ακυρώθηκε',
     Order: 'Παραγγελία #{0}', many: '{0} νέες ειδοποιήσεις', hi: 'Γεια σου {A},', open: 'Άνοιγμα',
     why: 'Λαμβάνεις αυτά τα email για τη λίστα επιθυμιών, τις παραγγελίες, τις προσφορές, τα μηνύματα και τα καταστήματα που ακολουθείς. Διάλεξε ποια στο Λογαριασμός → Ρυθμίσεις.',
     settings: 'Ρυθμίσεις email',
@@ -225,7 +225,7 @@ export function line(it: Item, lang: Lang, site: string): { title: string; body:
     if (m) title = fill(t.sale, { A: m[1] });
     body = body.replace(/ at (€[\d.,]+)/, ' · $1');
   } else if (it.kind === 'order') {
-    const m = /^(New order|On its way|Delivered|Cancelled|Tracking added|Problem reported|Refund agreed|Refund refused|Problem sent to Binderhub|Problem closed|Decision): (.*)$/.exec(title);
+    const m = /^(New order|On its way|Ready for pickup|Delivered|Cancelled|Tracking added|Problem reported|Refund agreed|Refund refused|Problem sent to Binderhub|Problem closed|Decision): (.*)$/.exec(title);
     if (m) title = t[m[1]] + ': ' + m[2].replace(/^(\d+) cards$/, (_, n) => fill(t.cards, { 0: n }));
     body = body.replace(/^Order #(\d+)/, (_, n) => fill(t.Order, { 0: n })).replace(/ · Tracking (\S+)/, (_, n) => ' · ' + t.Tracking + ' ' + n)
       .replace(/ · Refund (€[\d.,]+)/, (_, a) => ' · ' + t.Refund + ' ' + a);
