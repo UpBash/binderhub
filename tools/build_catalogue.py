@@ -11,10 +11,13 @@ Sources
   Pokemon    PokemonTCG/pokemon-tcg-data on GitHub  prices: none in this source
   Yu-Gi-Oh!  YGOPRODeck card database API           prices: USD (TCGplayer, per printing)
   One Piece  optcgapi.com                           prices: USD (TCGplayer market)
+  Dragon Ball Super Fusion World and Masters
+             TCGCSV (tcgcsv.com, a daily copy of TCGplayer's catalogue)   prices: USD (TCGplayer market)
+             pictures: the official card lists on dbs-cardgame.com (TCGplayer's picture when no official one matches)
 
 Usage: python3 tools/build_catalogue.py [--cache DIR] [--offline] [game ...]
 """
-import argparse, datetime, gzip, json, os, re, sys, urllib.request
+import argparse, datetime, gzip, json, os, re, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -199,10 +202,154 @@ def onepiece(cache, offline):
     return meta, sets, cards
 
 
-GAMES = {"magic": ("Magic", magic), "pokemon": ("Pokémon", pokemon), "yugioh": ("Yu-Gi-Oh!", yugioh), "onepiece": ("One Piece", onepiece)}
+# ---------- Dragon Ball Super Card Game: Fusion World and Masters (the older game) ----------
+TCGCSV = "https://tcgcsv.com/tcgplayer"
+DBS = "https://www.dbs-cardgame.com"
+WANT_IMAGES = True       # tools/update_prices.py turns this off: the daily price run needs no pictures
 
 
-MAIN = {"magic": {"expansion", "core", "masters", "draft innovation"}, "onepiece": {"Booster"}}
+def page(url):
+    time.sleep(0.3)
+    with urllib.request.urlopen(urllib.request.Request(url, headers={**UA, "Accept": "text/html"}), timeout=120) as r:
+        return r.read().decode("utf-8", "ignore")
+
+
+def tcgcsv(cache, offline, category):
+    """Every TCGplayer group (set) of a category with its products and prices. TCGCSV asks for few requests: each
+    file is cached for a day and requests are spaced out."""
+    def js(path, file):
+        got = get(f"{TCGCSV}/{path}", os.path.join(cache, f"tcgcsv{category}", file), offline)
+        if not offline:
+            time.sleep(0.1)
+        return load(got).get("results") or []
+    for g in js(f"{category}/groups", "groups.json"):
+        gid = g["groupId"]
+        yield g, js(f"{category}/{gid}/products", f"{gid}-products.json"), js(f"{category}/{gid}/prices", f"{gid}-prices.json")
+
+
+def ext(product, *names):
+    for f in product.get("extendedData") or []:
+        if f.get("name") in names or f.get("displayName") in names:
+            v = re.sub(r"<[^>]+>", " ", str(f.get("value") or "")).strip()
+            if v:
+                return " ".join(v.split())
+    return ""
+
+
+def fw_images():
+    """Official picture of each Fusion World card and parallel ("FB01-001", "FB01-001_p1"), per set list."""
+    out = {}
+    for cat in sorted(set(re.findall(r"58\d{4}", page(f"{DBS}/fw/en/cardlist/")))):
+        html = page(f"{DBS}/fw/en/cardlist/?search=true&category%5B0%5D={cat}")
+        for no, par, path in re.findall(r'card_no=([^"&]+)(?:&(?:amp;)?p=(_p\d+))?"[^>]*><img[^>]*data-src="\.\./\.\./images/cards/card/en/([^"]+)"', html):
+            out.setdefault(no + par, path)
+    return out
+
+
+def masters_images():
+    """Official picture of each Masters card, by number ("BT1-001")."""
+    out = {}
+    for cat in sorted(set(re.findall(r"category=(\d+)", page(f"{DBS}/us-en/cardlist/?search=true")))):
+        html = page(f"{DBS}/us-en/cardlist/?search=true&category={cat}")
+        for no, path in re.findall(r'<dt class="cardNumber">([^<]+)</dt>.*?<img src="\.\./\.\./images/cardlist/cardimg/([^"]+)"', html, re.S):
+            out.setdefault(no.strip().upper(), path)
+    return out
+
+
+def official(finder, what):
+    if not WANT_IMAGES:
+        return {}
+    try:
+        got = finder()
+        print(f"  {len(got)} official {what} pictures")
+        return got
+    except Exception as e:  # the official site is down or changed: TCGplayer's pictures stand in
+        print(f"  official {what} pictures not available ({e}); using TCGplayer's")
+        return {}
+
+
+DBS_VARIANT = re.compile(r"\s*\(([^()]*)\)\s*$")
+
+
+def dragonball(cache, offline, category, kind):
+    """kind "fw": Fusion World; "masters": the older Dragon Ball Super Card Game. One row per TCGplayer product: the
+    foil of a card is a listing option (Foil), not a printing of its own, so its price is used only when there is no
+    plain one. Special versions ("(Alternate Art)", "(Gold Stamped)") become the row's version."""
+    rows, sets, seen = [], [], set()
+    for g, products, prices in tcgcsv(cache, offline, category):
+        pr = {}
+        for p in prices:
+            v = p.get("marketPrice") or p.get("midPrice")
+            if v:
+                pr.setdefault(p["productId"], {})[p.get("subTypeName") or "Normal"] = v
+        cards = []
+        for p in products:
+            no = ext(p, "Number")
+            if not no:      # boxes, packs and decks have no number
+                continue
+            name, var = re.sub(rf"\s+-\s+{re.escape(no)}\b", "", p.get("name") or "").strip(), []
+            while (m := DBS_VARIANT.search(name)) and m.group(1) != "Mini":
+                var.insert(0, m.group(1)); name = name[:m.start()].strip()
+            sub = pr.get(p["productId"], {})
+            price = sub.get("Normal") or sub.get("Foil") or next(iter(sub.values()), None)
+            cards.append((p["productId"], name, no.strip(), ext(p, "Rarity"), " · ".join(var), num(price),
+                          " · ".join(x for x in [ext(p, "CardType", "Card Type", "Type"), ext(p, "Color")] if x)))
+        if not cards:
+            continue
+        code = (g.get("abbreviation") or "").strip() or str(g["groupId"])
+        if code in seen:
+            code = f"{code}-{g['groupId']}"
+        seen.add(code)
+        nm = g.get("name") or code
+        series = ("Booster" if re.match(r"(FB|BT)\d", code) else "Starter deck" if re.match(r"(FS|SD|ST)\d", code)
+                  else "Promo" if re.search(r"promo", nm, re.I) else "Other")
+        sets.append([code, nm, (g.get("publishedOn") or "")[:10], series])
+        rows.append(cards)
+    imgs = official(fw_images if kind == "fw" else masters_images, kind)
+    out = []
+    for si, cards in enumerate(rows):
+        if kind == "fw":
+            # parallels: the special versions of a number take the official _p1, _p2 ... in TCGplayer's order
+            by_no = {}
+            for c in cards:
+                by_no.setdefault(c[2].split("_")[0], []).append(c)
+            pic = {}
+            for no, vs in by_no.items():
+                pars = sorted((k for k in imgs if k.startswith(no + "_p")), key=lambda k: int(k.rsplit("_p", 1)[1]))
+                special = sorted((c for c in vs if c[4]), key=lambda c: c[0])
+                for c in vs:
+                    if not c[4] and no in imgs:
+                        pic[c[0]] = imgs[no]
+                if len(special) == len(pars):
+                    for c, k in zip(special, pars):
+                        pic[c[0]] = imgs[k]
+        else:
+            count = {}
+            for c in cards:
+                count[c[2].upper()] = count.get(c[2].upper(), 0) + 1
+            pic = {c[0]: imgs[c[2].upper()] for c in cards
+                   if c[2].upper() in imgs and (count[c[2].upper()] == 1 or not c[4])}
+        for c in cards:
+            out.append([c[1], si, c[2], c[3], c[4], pic.get(c[0]) or str(c[0]), c[5], c[6]])
+    name = "Dragon Ball Super Fusion World" if kind == "fw" else "Dragon Ball Super Card Game (Masters)"
+    meta = {"source": "TCGCSV (TCGplayer)", "sourceUrl": "https://tcgcsv.com", "currency": "USD",
+            "priceNote": "TCGplayer market price, via TCGCSV", "fullName": name}
+    return meta, sets, out
+
+
+def dbsfw(cache, offline):
+    return dragonball(cache, offline, 80, "fw")
+
+
+def dbsm(cache, offline):
+    return dragonball(cache, offline, 27, "masters")
+
+
+GAMES = {"magic": ("Magic", magic), "pokemon": ("Pokémon", pokemon), "yugioh": ("Yu-Gi-Oh!", yugioh), "onepiece": ("One Piece", onepiece),
+         "dbsfw": ("DB Fusion World", dbsfw), "dbsm": ("DB Masters", dbsm)}
+
+
+MAIN = {"magic": {"expansion", "core", "masters", "draft innovation"}, "onepiece": {"Booster"}, "dbsfw": {"Booster"}, "dbsm": {"Booster"}}
 
 
 def row_keys(sets, cards):

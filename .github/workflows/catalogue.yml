@@ -1,0 +1,37 @@
+name: Build catalogue
+# Rebuilds the card catalogue of one or more games (tools/build_catalogue.py) on GitHub, where every source can be
+# reached, and saves the result on the "catalogue" branch for review. Merge that branch into main to publish it.
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: "Games to rebuild (keys from tools/build_catalogue.py, separated by spaces)"
+        default: "dbsfw dbsm"
+  push:
+    branches: [catalogue-build]
+permissions:
+  contents: write
+concurrency:
+  group: catalogue
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Restore the price history
+        run: |
+          mkdir -p history
+          if git fetch --depth=1 origin prices; then git archive FETCH_HEAD | tar -x -C history; fi
+      - name: Build
+        env:
+          GAMES: ${{ github.event.inputs.games || 'dbsfw dbsm' }}
+        run: python3 tools/build_catalogue.py $GAMES
+      - name: Save on the catalogue branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git add -A data
+          git -c user.name="Binderhub catalogue" -c user.email="noreply@github.com" commit -q -m "Catalogue rebuilt $(date -u +%F): ${{ github.event.inputs.games || 'dbsfw dbsm' }}" || echo "nothing changed"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" HEAD:catalogue

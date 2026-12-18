@@ -19,7 +19,7 @@ import build_catalogue as bc  # noqa: E402
 
 ROOT, DATA = bc.ROOT, os.path.join(bc.ROOT, "data")
 HISTORY = os.path.join(ROOT, "history")
-PRICED = ["magic", "yugioh", "onepiece"]          # Pokemon's source has no prices
+PRICED = ["magic", "yugioh", "onepiece", "dbsfw", "dbsm"]   # Pokemon's source has no prices
 KEEP_DAILY, KEEP_WEEKLY = 35, 730
 WEEK, WEEK_MAX = 7, 10                            # compare with the snapshot 7 days back (or up to 10, if one is missing)
 MIN_NEW, MIN_OLD, MIN_CHANGE, TOP = 1.0, 0.5, 0.10, 60
@@ -55,6 +55,7 @@ def record(game, date, prices):
 
 def fetch(game):
     title, fn = bc.GAMES[game]
+    bc.WANT_IMAGES = False   # prices only: no need to read the official picture lists
     print(title)
     meta, sets, cards = fn(os.path.join(ROOT, ".cache"), False)
     cards.sort(key=bc.natural)
