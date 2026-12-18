@@ -28,7 +28,7 @@ create unique index if not exists profiles_username_lower on public.profiles (lo
 create table if not exists public.listings (
   id bigint generated always as identity primary key,
   seller_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
-  game text not null check (game in ('yugioh', 'pokemon', 'magic', 'onepiece')),
+  game text not null check (game in ('yugioh', 'pokemon', 'magic', 'onepiece', 'dbsfw', 'dbsm')),
   card_key text not null check (length(card_key) <= 300),
   card_name text not null check (length(card_name) <= 200),
   set_code text check (length(set_code) <= 40),
@@ -52,7 +52,7 @@ create index if not exists listings_seller on public.listings (seller_id);
 -- ---------- wishlist: private to each account ----------
 create table if not exists public.wishlist (
   user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
-  game text not null check (game in ('yugioh', 'pokemon', 'magic', 'onepiece')),
+  game text not null check (game in ('yugioh', 'pokemon', 'magic', 'onepiece', 'dbsfw', 'dbsm')),
   card_key text not null check (length(card_key) <= 300),
   card_name text not null check (length(card_name) <= 200),
   set_code text check (length(set_code) <= 40),
@@ -1299,7 +1299,7 @@ begin
         'copies', (select coalesce(sum(quantity), 0) from al where al.game = x.game),
         'sales', (select count(*) from s where s.game = x.game),
         'revenue', (select coalesce(sum(total), 0) from s where s.game = x.game)) g
-      from (values ('magic'), ('onepiece'), ('pokemon'), ('yugioh')) x(game)) q),
+      from (values ('magic'), ('onepiece'), ('pokemon'), ('yugioh'), ('dbsfw'), ('dbsm')) x(game)) q),
     'top_sellers', (select coalesce(jsonb_agg(t order by (t->>'revenue')::numeric desc, t->>'username'), '[]') from (
       select jsonb_build_object('username', p.username, 'country', p.country_code, 'sales', count(*), 'revenue', sum(s.total)) t
       from s join public.profiles p on p.id = s.seller_id group by p.id order by sum(s.total) desc, p.username limit 10) q),
@@ -2335,7 +2335,7 @@ grant execute on function public.admin_decide_report(bigint, boolean, text) to a
 create table if not exists public.saved_searches (
   id bigint generated always as identity primary key,
   user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
-  game text not null check (game in ('magic', 'pokemon', 'yugioh', 'onepiece')),
+  game text not null check (game in ('magic', 'pokemon', 'yugioh', 'onepiece', 'dbsfw', 'dbsm')),
   q text not null check (length(q) between 2 and 60),
   names text[] not null default '{}' check (cardinality(names) <= 30),
   set_code text check (set_code is null or length(set_code) <= 40),
@@ -2490,7 +2490,7 @@ create table if not exists public.shop_events (
   seller_id uuid not null references public.profiles(id) on delete cascade,
   title text not null check (length(btrim(title)) between 3 and 100),
   kind text not null default 'tournament' check (kind in ('tournament', 'release', 'trade', 'other')),
-  game text check (game in ('yugioh', 'pokemon', 'magic', 'onepiece')),
+  game text check (game in ('yugioh', 'pokemon', 'magic', 'onepiece', 'dbsfw', 'dbsm')),
   starts_at timestamptz not null,
   place text check (place is null or length(place) <= 300),
   details text check (details is null or length(details) <= 1000),
@@ -2552,3 +2552,14 @@ revoke all on public.buy_prefs from anon;
 grant select, insert, update, delete on public.buy_prefs to authenticated;
 drop trigger if exists buy_prefs_touch on public.buy_prefs;
 create trigger buy_prefs_touch before update on public.buy_prefs for each row execute function public.touch();
+
+-- ---------- More games: Dragon Ball Super Fusion World (dbsfw) and Masters (dbsm) ----------
+-- The tables above list the games in a check; a database made before this keeps the old check, so it is replaced.
+do $$
+declare t text;
+begin
+  foreach t in array array['listings', 'wishlist', 'saved_searches', 'shop_events'] loop
+    execute format('alter table public.%I drop constraint if exists %I', t, t || '_game_check');
+    execute format('alter table public.%I add constraint %I check (game in (''yugioh'', ''pokemon'', ''magic'', ''onepiece'', ''dbsfw'', ''dbsm''))', t, t || '_game_check');
+  end loop;
+end $$;

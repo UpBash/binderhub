@@ -31,7 +31,7 @@ jobs:
       - name: Record today's prices
         if: github.event_name != 'push'
         run: |
-          for g in magic yugioh onepiece; do
+          for g in magic yugioh onepiece dbsfw dbsm; do
             python3 tools/update_prices.py fetch $g || echo "::warning::Could not record today's $g prices"
           done
       - name: Save the price history

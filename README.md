@@ -2,7 +2,8 @@
 
 The owner's to-do list (settings only the owner can make, in Greek) is in [`OWNER_TODO.md`](OWNER_TODO.md).
 
-A trading card seller hub with the full catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece.
+A trading card seller hub with the full catalogues of Yu-Gi-Oh!, Pokémon, Magic, One Piece and Dragon Ball Super
+(Fusion World and the older Masters game).
 
 - `index.html`: the whole app (catalogue browser, stock, orders, CSV import, repricing, API keys, fee calculator).
 - `data/<game>/first.json`: the newest set only, so the first screen shows in a fraction of a second.
@@ -32,6 +33,14 @@ python3 tools/build_catalogue.py --offline  # rebuild from the .cache downloads
 | Pokémon | github.com/PokemonTCG/pokemon-tcg-data | none in this source |
 | Yu-Gi-Oh! | YGOPRODeck card database (TCG printings) | USD, TCGplayer per printing |
 | One Piece | optcgapi.com (boosters and starter decks; promos not included) | USD, TCGplayer market |
+| Dragon Ball Super Fusion World (`dbsfw`) | TCGCSV (tcgcsv.com, TCGplayer category 80); pictures from dbs-cardgame.com/fw | USD, TCGplayer market |
+| Dragon Ball Super Masters (`dbsm`) | TCGCSV (TCGplayer category 27); pictures from dbs-cardgame.com | USD, TCGplayer market |
+
+Dragon Ball: one row per TCGplayer product. A foil is a listing option, not a printing of its own; special versions
+(“Alternate Art”, “Gold Stamped”) are the row's version. Pictures come from the official card lists; where none matches
+for sure (some special versions), TCGplayer's picture is used. The sources are not reachable from every network, so the
+catalogue is built on GitHub: Actions → “Build catalogue” → Run workflow (games, e.g. `dbsfw dbsm`). It saves the result on
+the `catalogue` branch; merge that into main to publish. Daily prices for both run with the others.
 
 Card images are linked from each source's image host. Before launch, cache images on our own storage
 (YGOPRODeck asks apps not to hotlink) and check each source's terms for commercial use.
@@ -518,6 +527,7 @@ reported to the tax office under DAC7; Stripe Connect can help with that).
 | One Piece | card types (Straw Hat Crew, Navy…) | none in the source |
 | Magic | none in the source | Commander staples: top 300 by EDHREC rank, via Scryfall |
 | Pokémon | none in the source | none in the source |
+| Dragon Ball (both) | none yet | none yet |
 
 Under the search box, Decks opens a searchable list and Staples toggles the staple filter; both show one printing per card.
 Archetype and type names are also searchable text. In a card window, Buy a playset (3 for Yu-Gi-Oh!, 4 for the other

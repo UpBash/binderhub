@@ -13,9 +13,9 @@
 <meta name="apple-mobile-web-app-title" content="Binderhub">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>try{var t=localStorage.getItem('bh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="js/i18n.js" data-v="20261218c"></script>
+<script src="js/i18n.js" data-v="20261218d"></script>
 <title>Binderhub · trading cards from sellers across Europe</title>
-<meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic and One Piece. Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
+<meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic, One Piece and Dragon Ball Super (Fusion World and Masters). Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
 <style>
 html.i18n-wait body{visibility:hidden}
 :root{--f:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color-scheme:light dark;--bg:light-dark(#fff,#121314);--soft:light-dark(#f4f4f5,#1c1d1f);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#6e6e73,#9a9aa0);--ln:light-dark(#e7e7ea,#2b2c2f);--red:#e8251a;--ok:light-dark(#1d7a40,#5cc883);--gc:#8b3fd1}
@@ -39,7 +39,7 @@ input,select,textarea{min-height:44px;padding:8px 12px;border:1px solid var(--ln
 .logo{font:700 19px var(--f);display:flex;gap:8px;align-items:center;text-decoration:none}
 .logo i{width:16px;height:22px;border-radius:3px;background:var(--red);transform:rotate(-8deg)}
 .seg{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none}
-.seg button{flex:none;min-height:38px;border-radius:99px;background:none;color:var(--mut);display:flex;gap:7px;align-items:center;padding:0 14px}
+.seg button{flex:none;min-height:38px;border-radius:99px;background:none;color:var(--mut);display:flex;gap:6px;align-items:center;padding:0 11px}
 .seg button i{width:8px;height:8px;border-radius:50%;background:var(--c);opacity:0}
 .seg button.on{background:var(--soft);color:var(--ink)}.seg button.on i{opacity:1}
 nav{display:flex;gap:2px;align-items:center}
@@ -187,9 +187,9 @@ nav a.sellb.on,nav a.sellb:hover{color:var(--bg);filter:brightness(1.15)}
   body .toast{bottom:calc(68px + env(safe-area-inset-bottom))}
 }
 /* scrolling tabs show that there is more */
-.tabs.fr,.chips.fr{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 56px),transparent)}
-.tabs.fl,.chips.fl{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 56px),transparent)}
-.tabs.fl.fr,.chips.fl.fr{-webkit-mask-image:linear-gradient(to right,transparent,#000 56px,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to right,transparent,#000 56px,#000 calc(100% - 56px),transparent)}
+.tabs.fr,.chips.fr,.seg.fr{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 56px),transparent)}
+.tabs.fl,.chips.fl,.seg.fl{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 56px),transparent)}
+.tabs.fl.fr,.chips.fl.fr,.seg.fl.fr{-webkit-mask-image:linear-gradient(to right,transparent,#000 56px,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to right,transparent,#000 56px,#000 calc(100% - 56px),transparent)}
 /* card pictures pulse gently while they load */
 @keyframes skel{50%{background-color:light-dark(#e3e3e7,#27282b)}}
 @media(prefers-reduced-motion:no-preference){.art,.art .spr{animation:skel 1.3s ease-in-out 5}}
@@ -205,7 +205,7 @@ nav a.sellb.on,nav a.sellb:hover{color:var(--bg);filter:brightness(1.15)}
 .chart .tip b{display:block}
 .chart details{margin-top:6px}.chart summary{cursor:pointer;color:var(--mut);font-size:13px}
 .adm h2{font-size:18px;margin:30px 0 8px}
-.bulk{position:sticky;top:70px;z-index:5;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.bulk{position:sticky;top:112px;z-index:5;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .bulk button{background:#ffffff1f;color:inherit}
 .bulk input{background:transparent;color:inherit;border-color:#ffffff40;width:80px}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}
@@ -488,6 +488,10 @@ h3.sec .rate{margin-left:6px}
 .shopev{margin:10px 0 0;max-width:40em}.shopev summary{cursor:pointer;font-weight:600}
 .evf{margin-top:8px}#evF textarea,#evF #evP{width:100%}
 #evBox details{margin-top:12px}#evBox summary{cursor:pointer;font-weight:600}
+/* six games: on wide screens the picker gets its own row under the logo and menu */
+@media(min-width:701px){.top .row{justify-content:space-between}.seg{order:3;flex:1 1 100%;margin:-2px 0 -4px}}
+/* six games: on phones the picker scrolls sideways */
+@media(max-width:700px){.seg{display:flex;overflow-x:auto;scroll-snap-type:x proximity}.seg button{flex:none;padding:0 12px;scroll-snap-align:start}}
 /* round 12: motion and touch */
 body:has(.dlg:not(.hide)){overflow:hidden}
 form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;mask-image:none}
@@ -722,7 +726,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <section id="v-info" class="hide doc">
 <article data-p="about">
 <h1>About Binderhub</h1>
-<p>Binderhub is a marketplace where collectors and shops across Europe buy and sell single trading cards: Yu-Gi-Oh!, Pokémon, Magic: The Gathering and the One Piece Card Game.</p>
+<p>Binderhub is a marketplace where collectors and shops across Europe buy and sell single trading cards: Yu-Gi-Oh!, Pokémon, Magic: The Gathering, the One Piece Card Game and the Dragon Ball Super Card Game (Fusion World and Masters).</p>
 <h2>How it works</h2>
 <ul><li>Sellers list cards with their condition, language and price. Buyers order from one or many sellers in one cart.</li>
 <li>Every card shows a market trend from public card data, and the cheapest offer on Binderhub.</li>
@@ -789,7 +793,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <li>If you sign in with Google or Facebook, they share your email address and name with us.</li>
 <li id="pvPay" class="hide">Stripe handles card payments and seller payouts. We never see full card numbers.</li>
 <li id="pvCf" class="hide">Cloudflare Web Analytics counts visits without cookies and without following you across sites.</li>
-<li>Card pictures load from the card data sites (Scryfall, YGOPRODeck, the Pokémon TCG API and the One Piece Card Game site), which see your IP address like any website.</li></ul>
+<li>Card pictures load from the card data sites (Scryfall, YGOPRODeck, the Pokémon TCG API, the One Piece Card Game site, the Dragon Ball Super Card Game site and TCGplayer), which see your IP address like any website.</li></ul>
 <h2>Your rights</h2>
 <p>Under the GDPR you can ask to see, correct, export or delete your data, and complain to your data protection authority. You can change most details yourself in Account → Settings. For anything else, see <a href="#info/contact">Contact</a>. We keep order records as long as tax and consumer law require, and delete the rest when you close your account.</p>
 </article>
@@ -957,15 +961,17 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const LOC=(window.BHI18N||{}).locale||'en-GB',MONEY={};
 const fmt=(n,cur)=>{if(n==null)return '—';const c=cur==='USD'?'USD':'EUR';return (MONEY[c]||(MONEY[c]=new Intl.NumberFormat(LOC,{style:'currency',currency:c,currencyDisplay:'narrowSymbol'}))).format(+n)};
 const eur=n=>fmt(n,'EUR');
-const GAMES=[['yugioh','Yu-Gi-Oh!','#8b3fd1'],['pokemon','Pokémon','#c99700'],['magic','Magic','#d9480f'],['onepiece','One Piece','#1d5fd8']];
+const GAMES=[['yugioh','Yu-Gi-Oh!','#8b3fd1'],['pokemon','Pokémon','#c99700'],['magic','Magic','#d9480f'],['onepiece','One Piece','#1d5fd8'],['dbsfw','Fusion World','#e8590c'],['dbsm','DBS Masters','#0c8599']];
 /* a playset: the most copies a deck may run */
-const PLAY={yugioh:3,pokemon:4,magic:4,onepiece:4};
+const PLAY={yugioh:3,pokemon:4,magic:4,onepiece:4,dbsfw:4,dbsm:4};
 const GN=Object.fromEntries(GAMES.map(g=>[g[0],g])),CONDS=['MT','NM','EX','GD','LP','PL','PO'];
 const KEY='bh-v3';
-const IMG={magic:id=>`https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg`,pokemon:id=>id.startsWith("http")?id:`https://images.pokemontcg.io/${id}`,yugioh:id=>`https://images.ygoprodeck.com/images/cards_small/${id}.jpg`,onepiece:id=>`https://optcgapi.com/media/static/Card_Images/${id}.jpg`};
+const IMG={magic:id=>`https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg`,pokemon:id=>id.startsWith("http")?id:`https://images.pokemontcg.io/${id}`,yugioh:id=>`https://images.ygoprodeck.com/images/cards_small/${id}.jpg`,onepiece:id=>`https://optcgapi.com/media/static/Card_Images/${id}.jpg`,
+  dbsfw:id=>/^\d+$/.test(id)?`https://tcgplayer-cdn.tcgplayer.com/product/${id}_400w.jpg`:`https://www.dbs-cardgame.com/fw/images/cards/card/en/${id}`,
+  dbsm:id=>/^\d+$/.test(id)?`https://tcgplayer-cdn.tcgplayer.com/product/${id}_400w.jpg`:`https://www.dbs-cardgame.com/images/cardlist/cardimg/${id}`};
 
 /* bigger pictures for the full-screen view; the normal one stays as the fallback */
-const IMGB={magic:id=>IMG.magic(id).replace('/normal/','/large/'),pokemon:id=>id.startsWith("http")?id:IMG.pokemon(id).replace(/\.png$/,'_hires.png'),yugioh:id=>`https://images.ygoprodeck.com/images/cards/${id}.jpg`,onepiece:id=>IMG.onepiece(id)};
+const IMGB={magic:id=>IMG.magic(id).replace('/normal/','/large/'),pokemon:id=>id.startsWith("http")?id:IMG.pokemon(id).replace(/\.png$/,'_hires.png'),yugioh:id=>`https://images.ygoprodeck.com/images/cards/${id}.jpg`,onepiece:id=>IMG.onepiece(id),dbsfw:id=>/^\d+$/.test(id)?`https://tcgplayer-cdn.tcgplayer.com/product/${id}_in_1000x1000.jpg`:IMG.dbsfw(id),dbsm:id=>/^\d+$/.test(id)?`https://tcgplayer-cdn.tcgplayer.com/product/${id}_in_1000x1000.jpg`:IMG.dbsm(id)};
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.stock)S={stock:[],orders:[],keys:[],fx:0.9};
 S.stock.forEach(x=>{if(x.k&&x.k.split('|').length===4)x.k=`${x.set}|${x.no}|${x.rar}|${x.v}|0`});
@@ -1002,7 +1008,7 @@ function attachSpr(d,sp){
 function loadGame(g){
   if(CAT[g])return Promise.resolve(CAT[g]);
   if(loading[g])return loading[g];
-  return loading[g]=Promise.all([getJSON(`data/${g}/cat.json`,(got,total)=>{const est=total||({magic:3.5e6,yugioh:1.7e6,pokemon:5e5,onepiece:1.5e5}[g]);LP[g]=Math.min(99,Math.round(got/est*100));if(g===G&&!CAT[g]&&cq.value.trim())$('#cN').textContent=`Loading all ${GN[g][1]} cards for search… ${LP[g]}%`}),getSpr(g),getInfo(g)]).then(([raw,sp,info])=>{
+  return loading[g]=Promise.all([getJSON(`data/${g}/cat.json`,(got,total)=>{const est=total||({magic:3.5e6,yugioh:1.7e6,pokemon:5e5,onepiece:1.5e5,dbsfw:4e5,dbsm:1.5e6}[g]);LP[g]=Math.min(99,Math.round(got/est*100));if(g===G&&!CAT[g]&&cq.value.trim())$('#cN').textContent=`Loading all ${GN[g][1]} cards for search… ${LP[g]}%`}),getSpr(g),getInfo(g)]).then(([raw,sp,info])=>{
     const t=performance.now(),f=raw.c,k=raw.stride,n=f.length/k,N=raw.names,Rr=raw.rars,V=raw.vars,T=raw.types,NT=raw.nameType;
     const d={...raw,c:null,key:g,cards:new Array(n)};
     let r=0;for(const [si,cnt] of raw.blocks)for(let e=r+cnt;r<e;r++){const j=r*k,ni=f[j];d.cards[r]=[N[ni],si,String(f[j+1]),Rr[f[j+2]],V[f[j+3]],null,f[j+4],T[f[j+5]?f[j+5]-1:NT[ni]],ni]}
@@ -1010,7 +1016,7 @@ function loadGame(g){
     /* set covers, and release dates the card data lacks (One Piece), from data/<game>/sets.json */
     d.info=info;if(info)d.sets.forEach(s=>{const e=info.by[g==='pokemon'?s[4]:s[0]];if(e&&e.d&&!s[2])s[2]=e.d});
     d.order=d.sets.map((s,i)=>i).sort((a,b)=>(d.sets[b][2]||'0').localeCompare(d.sets[a][2]||'0')||b-a);
-    d.rank=new Map(d.order.map((i,k)=>[i,k]));const MAIN={magic:['expansion','core','masters','draft innovation'],onepiece:['Booster']}[g];
+    d.rank=new Map(d.order.map((i,k)=>[i,k]));const MAIN={magic:['expansion','core','masters','draft innovation'],onepiece:['Booster'],dbsfw:['Booster'],dbsm:['Booster']}[g];
     d.cur0=d.cur=d.order.find(i=>(!d.sets[i][2]||d.sets[i][2]<=today)&&(!MAIN||MAIN.includes(d.sets[i][3])))??d.order[0];
     d.stapleSet=new Set(raw.staples||[]);d.rar=raw.rars.filter(Boolean);d.vars=[...new Set(raw.vars.flatMap(v=>v?v.split(' · '):[]))].slice(0,20);
     attachSpr(d,sp);
@@ -1052,7 +1058,9 @@ const refEUR=(d,p)=>p==null?null:d.currency==='USD'?+(p*(+S.fx||0.9)).toFixed(2)
 function renderGames(){
   $('#games').innerHTML=GAMES.map(([k,t,c])=>`<button data-gm="${k}" class="${G===k?'on':''}" aria-pressed="${G===k}" style="--c:${c}"><i></i>${t}</button>`).join('');
   document.documentElement.style.setProperty('--gc',GN[G][2]);
+  requestAnimationFrame(()=>{const bx=$('#games'),on=bx.querySelector('.on');if(on&&bx.scrollWidth>bx.clientWidth){const r=on.getBoundingClientRect(),br=bx.getBoundingClientRect();if(r.left<br.left||r.right>br.right)bx.scrollLeft+=r.left-br.left-(br.width-r.width)/2}if(typeof tabFade==='function')tabFade(bx)});
 }
+$('#games').addEventListener('scroll',()=>tabFade($('#games')),{passive:true});
 $('#games').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.gm===G)return;G=b.dataset.gm;try{localStorage.setItem('bh-g',G)}catch(e){}cq.value='';DECK=null;STAPLE=false;setDeckUI(null);shown=PAGE;page=0;sel.clear();if($('#csv').value===lastSample){$('#csv').value='';$('#prev2').innerHTML='';$('#doImport').disabled=true}renderGames();route();openGame();renderStock();renderRule();swish([$('#v-'+curView())])});
 
 /* ---------- catalogue view ---------- */
@@ -1195,7 +1203,8 @@ const RAR={Common:'C',Uncommon:'UC',Rare:'R','Super Rare':'SR','Ultra Rare':'UR'
   'Rare Holo':'RH',Promo:'PR','Rare Secret':'SCR','Rare Shining':'SHN','Rare Holo EX':'EX','Rare Holo Star':'★','Rare Holo LV.X':'LVX','Rare Prime':'PRM',LEGEND:'LEG','Rare Ultra':'UR','Rare ACE':'ACE','Rare BREAK':'BRK','Rare Holo GX':'GX','Rare Rainbow':'RNB','Rare Prism Star':'PS','Rare Shiny':'SHR','Rare Shiny GX':'SGX','Rare Holo V':'V','Rare Holo VMAX':'VM','Amazing Rare':'AMR','Classic Collection':'CC','Rare Holo VSTAR':'VS','Trainer Gallery Rare Holo':'TG','Radiant Rare':'RAD','Double Rare':'RR','Illustration Rare':'IR','Special Illustration Rare':'SIR','Hyper Rare':'HR','Shiny Rare':'SR','Shiny Ultra Rare':'SSR','ACE SPEC Rare':'ACE','Black White Rare':'BWR','Mega Hyper Rare':'MHR',MEGA_ATTACK_RARE:'MAR','Rare Holo ex':'EX','Holo Rare VMAX':'VM','Holo Rare VSTAR':'VS','Holo Rare V':'V'};
 const RAR_LO=new Set(['C','UC']),RAR_HI=new Set(['SCR','UTR','GR','GSR','GGR','PSR','PLS','STR','CR','QCR','USR','ESR','10K','PGR','SEC','SIR','HR','MHR','BWR','RNB','GMR','MR','SSR','TR','AMR','SHN']);
 const OPR={L:'Leader',C:'Common',UC:'Uncommon',R:'Rare',SR:'Super Rare',SEC:'Secret Rare',TR:'Treasure Rare',P:'Promo',PR:'Promo'};
-function rarBadge(g,r){if(!r)return '';const a=g==='onepiece'?(r.length<=3?r:''):RAR[r]||(r.startsWith('Duel Terminal')?'DT':'');
+const DBR={Leader:'L','Concept Rare':'CNR','Special Leader Rare':'SLR','Special Rare':'SPR','Starter Rare':'STR','Expansion Rare':'EXR','Promo':'PR','God Rare':'GDR','Ultimate Rare':'UTR','Super Rare Signature':'SRS','Secret Rare Signature':'SCS'};
+function rarBadge(g,r){if(!r)return '';const a=g==='onepiece'?(r.length<=3?r:''):g.startsWith('dbs')?RAR[r]||DBR[r]||(r.length<=4?r:r.split(/[\s&-]+/).filter(Boolean).map(w=>w[0].toUpperCase()).join('').slice(0,4)):RAR[r]||(r.startsWith('Duel Terminal')?'DT':'');
   return a?`<span class="rb${RAR_LO.has(a)?' lo':RAR_HI.has(a)?' hi':''}" title="${esc(g==='onepiece'&&OPR[r]||r)}" translate="no">${esc(a)}</span>`:''}
 /* a card tile: market trend (reference price in euros) and, once loaded, the cheapest offer on Binderhub */
 function tileHTML(d,i,line){const c=d.cards[i],ref=refEUR(d,c[6]),k=d.lk?d.lk[i]:ck(d,i);
@@ -2947,7 +2956,7 @@ function renderInfo(sub){const pg=['about','contact','imprint','terms','privacy'
 /* tabs that scroll fade at the edge that has more */
 function tabFade(t){const more=t.scrollWidth-t.clientWidth>2;t.classList.toggle('fl',more&&t.scrollLeft>2);t.classList.toggle('fr',more&&t.scrollLeft<t.scrollWidth-t.clientWidth-2)}
 $$('.tabs').forEach(t=>t.addEventListener('scroll',()=>tabFade(t),{passive:true}));
-addEventListener('resize',()=>$$('.tabs,.chips').forEach(tabFade));
+addEventListener('resize',()=>$$('.tabs,.chips,.seg').forEach(tabFade));
 document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('chips'))tabFade(t)},{capture:true,passive:true});
 /* visitor counts: Cloudflare Web Analytics, no cookies. Turned on by cfAnalyticsToken in config.js */
 (t=>{if(!t||/^(localhost|127\.)/.test(location.hostname))return;const sc=document.createElement('script');sc.defer=true;sc.src='https://static.cloudflareinsights.com/beacon.min.js';sc.dataset.cfBeacon=JSON.stringify({token:t});document.head.append(sc)})((window.BH_CONFIG||{}).cfAnalyticsToken);

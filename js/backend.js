@@ -38,7 +38,7 @@
     const items = [...new Set((Array.isArray(r.lot_items) ? r.lot_items : String(r.lot_items || '').split(/\r?\n/)).map(x => String(x).trim().replace(/^\d+\s*[x×]?\s+/i, '')).filter(Boolean))];
     if (items.length > 300) fail('List up to 300 cards'); if (items.some(x => x.length > 200)) fail('A card name is too long');
     const note = String(r.lot_note || '').trim() || null; if (note && note.length > 2000) fail('Keep the description under 2000 characters');
-    if (!['yugioh', 'pokemon', 'magic', 'onepiece'].includes(r.game)) fail('Choose the game');
+    if (!['yugioh', 'pokemon', 'magic', 'onepiece', 'dbsfw', 'dbsm'].includes(r.game)) fail('Choose the game');
     if (!(r.photos || []).length) fail('Add at least one photo of the lot');
     const row = { game: r.game, card_key: 'lot:' + crypto.randomUUID().replace(/-/g, '').slice(0, 16), card_name: title, condition: r.condition || 'EX', language: r.language || 'EN',
       price: +(+r.price).toFixed(2), quantity: +r.quantity || 1, accepts_offers: r.accepts_offers !== false, photos: r.photos, lot: true, lot_cards: n, lot_items: items, lot_note: note };
@@ -126,7 +126,7 @@
     const title = String(e.title || '').trim().replace(/\s+/g, ' ');
     if (title.length < 3 || title.length > 100) fail('Give the event a title of 3 to 100 letters');
     if (!EV_KINDS.includes(e.kind)) fail('Choose what kind of event it is');
-    if (e.game && !['yugioh', 'pokemon', 'magic', 'onepiece'].includes(e.game)) fail('Choose the game');
+    if (e.game && !['yugioh', 'pokemon', 'magic', 'onepiece', 'dbsfw', 'dbsm'].includes(e.game)) fail('Choose the game');
     const t = Date.parse(e.starts_at); if (!t) fail('Choose the date and time');
     if (t < Date.now() - 36e5 || t > Date.now() + 366 * 864e5) fail('Choose a date within the next year');
     const place = String(e.place || '').trim() || null, details = String(e.details || '').trim() || null;
@@ -716,7 +716,7 @@
             buyers: uniq(s.map(o => o.buyer_id)), cancelled: db.orders.filter(o => inP(o) && o.status === 'cancelled').length, wishlist: db.wishlist.length,
             sales_all_time: db.orders.filter(o => o.status !== 'cancelled').length, revenue_all_time: sum(db.orders.filter(o => o.status !== 'cancelled'), o => o.total) },
           daily,
-          games: ['magic', 'onepiece', 'pokemon', 'yugioh'].map(g => ({ game: g, listings: al.filter(l => l.game === g).length, copies: sum(al.filter(l => l.game === g), l => l.quantity),
+          games: ['magic', 'onepiece', 'pokemon', 'yugioh', 'dbsfw', 'dbsm'].map(g => ({ game: g, listings: al.filter(l => l.game === g).length, copies: sum(al.filter(l => l.game === g), l => l.quantity),
             sales: s.filter(o => o.game === g).length, revenue: sum(s.filter(o => o.game === g), o => o.total) })),
           top_sellers: top(s, o => o.seller_id, (id, v) => ({ username: (db.users.find(u => u.id === id) || {}).username || '—', country: (db.users.find(u => u.id === id) || {}).country_code || null, sales: v.length, revenue: sum(v, o => o.total) }))
             .sort((a, b) => b.revenue - a.revenue || a.username.localeCompare(b.username)).slice(0, 10),
