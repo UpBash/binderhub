@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Binderhub">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>try{var t=localStorage.getItem('bh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="js/i18n.js" data-v="20261218d"></script>
+<script src="js/i18n.js" data-v="20261218e"></script>
 <title>Binderhub · trading cards from sellers across Europe</title>
 <meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic, One Piece and Dragon Ball Super (Fusion World and Masters). Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
 <style>
@@ -3178,6 +3178,19 @@ let LASTR='';
   if(open&&!back.has(d)){const a=document.activeElement;back.set(d,a&&a!==document.body&&!a.closest('.dlg')?a:out)}
   else if(!open&&back.has(d)){const a=back.get(d);back.delete(d);if(a&&a.isConnected&&(document.activeElement===document.body||d.contains(document.activeElement))&&!document.querySelector('.dlg:not(.hide)'))a.focus({preventScroll:true})}}})
   .observe(document.body,{subtree:true,attributes:true,attributeFilter:['class']})}
+/* phone back button (and Android's back key in the app): closes the open card or window instead of leaving the page.
+   Each window that opens adds a history step; Back takes it and closes the top window, as Escape does. A window
+   closed with its own button takes its step back off, unless it went on to another page. */
+{const openN=()=>document.querySelectorAll('.dlg:not(.hide)').length;let lastN=openN(),mine=0,skip=0;
+  const mark=()=>{history.pushState({bhDlg:1},'');mine++};
+  new MutationObserver(()=>{const n=openN();
+    if(n>lastN)for(let i=lastN;i<n;i++)mark();
+    else if(n<lastN&&mine){const k=Math.min(lastN-n,mine);mine-=k;setTimeout(()=>{if(history.state&&history.state.bhDlg){skip++;history.go(-k)}},0)}
+    lastN=n}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class']});
+  addEventListener('popstate',e=>{if(skip){skip--;return}
+    const n=openN();
+    if(n&&mine){mine--;document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));lastN=openN();if(lastN>=n)mark();return}
+    if(e.state&&e.state.bhDlg&&!n)history.back()})}
 function route(){const lm=location.hash.match(/^#list\/([a-z]+)\/([zt][A-Za-z0-9_-]+)$/);if(lm){history.replaceState(null,'',location.pathname+location.search+'#cart/deck');openShared(lm[1],lm[2])}
   const fm=location.hash.match(/^#find\/(\d+)$/);if(fm){history.replaceState(null,'',location.pathname+location.search+'#cards/all');if(ME)openFind(+fm[1]);else PENDFIND=+fm[1]}
   const mm=location.hash.match(/^#msg\/(\d+)$/);if(mm){history.replaceState(null,'',location.pathname+location.search+'#account/purchases');PENDMSG=+mm[1]}

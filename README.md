@@ -429,7 +429,8 @@ dialogs pop in. When the device asks for less motion (Reduce motion), all of thi
 the small text buttons (Change set, Sort and more, Back, the theme switch) have bigger tap areas. On phones the
 filters sit in a neat grid, and chip rows that scroll fade at the edge. A dialog locks the page behind it and gives
 focus back to the button that opened it. The search index for a game is built in small pieces while the page is idle,
-so opening a big game such as Magic no longer freezes the page.
+so opening a big game such as Magic no longer freezes the page. The phone's Back button (and swipe-back, or Android's back key in the app) closes the open card or window,
+one at a time, instead of leaving the page.
 
 ## Card scanner
 
