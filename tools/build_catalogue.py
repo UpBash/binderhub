@@ -268,6 +268,21 @@ def official(finder, what):
         return {}
 
 
+def dbs_series(code, name):
+    """Booster (main sets, theme and draft boosters), Starter deck, Promo (promotion, pre-release and release-event
+    cards) or Other (anniversary and expansion box sets, collections)."""
+    c = re.sub(r"^DBS-", "", code.upper())
+    if re.search(r"promo|pre-release|release event", name, re.I) or re.search(r"(_PR|PRE)$", c) or re.fullmatch(r"[A-Z]?PR", c):
+        return "Promo"
+    if re.search(r"start(er)? deck", name, re.I) or re.match(r"(FS|SD)\d", c):
+        return "Starter deck"
+    if re.search(r"expansion deck|anniversary|collector|theme selection", name, re.I):
+        return "Other"
+    if re.match(r"(FB|BT|B|TB|MB|EB|DB)-?\d", c) or re.search(r"booster|draft box", name, re.I):
+        return "Booster"
+    return "Other"
+
+
 DBS_VARIANT = re.compile(r"\s*\(([^()]*)\)\s*$")
 
 
@@ -292,7 +307,8 @@ def dragonball(cache, offline, category, kind):
                 var.insert(0, m.group(1)); name = name[:m.start()].strip()
             sub = pr.get(p["productId"], {})
             price = sub.get("Normal") or sub.get("Foil") or next(iter(sub.values()), None)
-            cards.append((p["productId"], name, no.strip(), ext(p, "Rarity"), " · ".join(var), num(price),
+            rar = ext(p, "Rarity")
+            cards.append((p["productId"], name, no.strip(), "" if rar in ("None", "-") else rar, " · ".join(var), num(price),
                           " · ".join(x for x in [ext(p, "CardType", "Card Type", "Type"), ext(p, "Color")] if x)))
         if not cards:
             continue
@@ -301,8 +317,7 @@ def dragonball(cache, offline, category, kind):
             code = f"{code}-{g['groupId']}"
         seen.add(code)
         nm = g.get("name") or code
-        series = ("Booster" if re.match(r"(FB|BT)\d", code) else "Starter deck" if re.match(r"(FS|SD|ST)\d", code)
-                  else "Promo" if re.search(r"promo", nm, re.I) else "Other")
+        series = dbs_series(code, nm)
         sets.append([code, nm, (g.get("publishedOn") or "")[:10], series])
         rows.append(cards)
     imgs = official(fw_images if kind == "fw" else masters_images, kind)

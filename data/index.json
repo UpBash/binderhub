@@ -34,5 +34,23 @@
   "built": "2026-12-14",
   "source": "OPTCG API",
   "currency": "USD"
+ },
+ {
+  "key": "dbsfw",
+  "game": "DB Fusion World",
+  "sets": 52,
+  "cards": 4537,
+  "built": "2026-12-18",
+  "source": "TCGCSV (TCGplayer)",
+  "currency": "USD"
+ },
+ {
+  "key": "dbsm",
+  "game": "DB Masters",
+  "sets": 101,
+  "cards": 11808,
+  "built": "2026-12-18",
+  "source": "TCGCSV (TCGplayer)",
+  "currency": "USD"
  }
 ]
