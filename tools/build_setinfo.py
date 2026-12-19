@@ -12,6 +12,8 @@ Sources
   One Piece  en.onepiece-cardgame.com product list: official product image, release date, announced sets
   Pokemon    pokemon-tcg-data set list: official set logo (no box images in this source)
   Magic      Scryfall set list: set symbol (no box images in this source)
+  Dragon Ball (Fusion World, Masters)  TCGplayer data via TCGCSV, saved by build_catalogue.py: a booster box (or
+             other sealed product) per set, and announced sets: dated after today, no cards yet. Run it after the catalogue.
 
 Recent and upcoming sets also get a small local WebP copy in data/img/sets/<game>/, so they show where
 remote images cannot load (inside a Claude artifact). Older sets use the remote image.
@@ -71,6 +73,50 @@ def onepiece_products(offline):
     return out
 
 
+DBS_CATEGORY = {"dbsfw": 80, "dbsm": 27}
+# which sealed product of a set shows as its cover: a booster box first, a starter deck itself (not its display),
+# then a display, pack, other deck or box, and a case only when nothing else is there
+DBS_PICK = [r"booster box(?! case)", r"(starter|start) deck(?!.*\b(display|case)\b)", r"display(?! case)", r"booster pack",
+            r"deck(?!.*\b(display|case)\b)", r"\bbox\b(?! case)", r"^(?!.*\bcase\b)", r"."]
+
+
+def dbs_products(game):
+    """Dragon Ball covers and announced sets, from the TCGplayer data tools/build_catalogue.py saved in .cache:
+    for each set, one sealed product (booster box first) as its cover; sets with a release date still to come
+    and no cards yet become announced sets. Set codes follow build_catalogue.dragonball()."""
+    cat = DBS_CATEGORY[game]
+    folder = os.path.join(CACHE, f"tcgcsv{cat}")
+    groups = bc.load(os.path.join(folder, "groups.json")).get("results") or []
+    by, announced, seen = {}, [], set()
+    for g in groups:
+        path = os.path.join(folder, f"{g['groupId']}-products.json")
+        products = (bc.load(path).get("results") or []) if os.path.exists(path) else []
+        cards = [p for p in products if bc.ext(p, "Number")]
+        sealed = [p for p in products if not bc.ext(p, "Number")]
+        cover = None
+        for pat in DBS_PICK:
+            hit = sorted((p for p in sealed if re.search(pat, p.get("name") or "", re.I)), key=lambda p: p["productId"])
+            if hit:
+                cover = hit[0]
+                break
+        entry = {}
+        if cover:
+            entry = {"u": f"https://tcgplayer-cdn.tcgplayer.com/product/{cover['productId']}_400w.jpg"}
+            if cover.get("url"):
+                entry["url"] = cover["url"]
+        code = (g.get("abbreviation") or "").strip() or str(g["groupId"])
+        d = (g.get("publishedOn") or "")[:10]
+        if cards:
+            if code in seen:
+                code = f"{code}-{g['groupId']}"
+            seen.add(code)
+            if entry:
+                by[code] = entry
+        elif d > TODAY.isoformat() and not bc.dbs_series(code, g.get("name") or "") == "Promo":
+            announced.append({"code": code, "name": g.get("name") or code, "d": d, **entry})
+    return by, announced
+
+
 def build(game, offline):
     cat = json.load(open(os.path.join(DATA, game, "cat.json"), encoding="utf-8"))
     sets = cat["sets"]
@@ -91,6 +137,11 @@ def build(game, offline):
         for s in bc.load(os.path.join(CACHE, "mtg", "sets.json"))["data"]:
             if s.get("icon_svg_uri"):
                 by[s["code"].upper()] = {"u": s["icon_svg_uri"].split("?")[0]}
+    elif game in DBS_CATEGORY:
+        meta = {"kind": "box", "source": "TCGplayer, via TCGCSV", "sourceUrl": "https://tcgcsv.com"}
+        by, announced = dbs_products(game)
+        have = {s[0] for s in sets}
+        announced = [a for a in announced if a["code"] not in have]
     else:
         meta = {"kind": "box", "source": "ONE PIECE CARD GAME official site", "sourceUrl": OP + "/products/"}
         have = {s[0] for s in sets}

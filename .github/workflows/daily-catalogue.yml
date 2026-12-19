@@ -1,7 +1,7 @@
 name: Daily catalogue check
 # Every night: rebuild each game's card list from its source and look for new sets, new cards and corrections.
 # Only games that really changed are saved (tools/catalogue_check.py; prices have their own daily update).
-# Then: set covers, release dates and announced sets; card picture sheets for changed games; once a week the
+# Then: set covers, release dates and announced sets; card picture sheets for changed games (or games without any); once a week the
 # card names in other languages. Changes go straight to main, and the site's daily run (05:17 UTC) publishes them.
 # A source that fails or looks broken changes nothing and shows a warning on the run.
 on:
@@ -53,7 +53,7 @@ jobs:
         run: python tools/catalogue_check.py after $GAMES
       - name: Set covers, release dates and announced sets
         run: |
-          for g in magic pokemon yugioh onepiece; do
+          for g in magic pokemon yugioh onepiece dbsfw dbsm; do
             case " $GAMES " in *" $g "*) ;; *) continue ;; esac
             python tools/build_setinfo.py $g || { echo "::warning::Could not update $g set covers"; git checkout -q HEAD -- data/$g/sets.json data/img/sets/$g; git clean -fdq -- data/img/sets/$g; continue; }
             # a new build date alone is not a change
@@ -69,8 +69,9 @@ jobs:
           done
       - name: Card picture sheets for changed games
         run: |
-          for g in $(cat .catalogue/changed); do
-            case "$g" in magic|pokemon|yugioh|onepiece) ;; *) continue ;; esac
+          # games whose card list changed, and games that have no sheets yet
+          for g in $GAMES; do
+            grep -qx "$g" .catalogue/changed || [ ! -f data/img/$g.json ] || continue
             rm -rf data/img/$g
             python tools/build_sprites.py $g || { echo "::warning::Could not rebuild $g picture sheets"; git checkout -q HEAD -- data/img/$g data/img/$g.json; git clean -fdq -- data/img/$g; }
           done

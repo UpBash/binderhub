@@ -10,7 +10,7 @@ A trading card seller hub with the full catalogues of Yu-Gi-Oh!, Pokémon, Magic
 - `data/<game>/cat.json`: the compact full catalogue (names, types, rarities and versions stored once; rows as indexes; sets as runs).
 - `data/<game>/img.json`: image ids, loaded only where remote images can show.
 - `data/<game>/hist/s<set>.json`: the price history of one set, loaded when one of its cards opens; `data/<game>/movers.json`: the week's biggest risers and fallers. Both are made by `tools/update_prices.py apply` (not in git; the publish workflow makes them).
-- `data/<game>/sets.json`: set covers (product images, logos or symbols), plus release dates and announced products the card data lacks (`tools/build_setinfo.py`). Covers of recent and upcoming sets are copied to `data/img/sets/`.
+- `data/<game>/sets.json`: set covers (product images, logos or symbols), plus release dates and announced products the card data lacks (`tools/build_setinfo.py`). Dragon Ball covers are a booster box (or the starter deck, or another sealed product) from the TCGplayer data the catalogue build saves, and its announced sets are TCGplayer sets dated after today with no cards yet. Covers of recent and upcoming sets are copied to `data/img/sets/`.
 - `data/img/`: WebP sprite sheets of 60 cards for the newest sets (`tools/build_sprites.py`).
 - `history/<game>/<date>.json.gz`: one snapshot of reference prices per day (not served). Kept daily for 35 days, then weekly (Mondays) for two years.
 - `tools/build_catalogue.py`: downloads the sources and rebuilds `data/`; run `tools/build_sprites.py` and `tools/build_setinfo.py` after it, to pick up new cards and sets.

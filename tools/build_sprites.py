@@ -24,10 +24,13 @@ URL = {
     "pokemon": lambda i: i if i.startswith("http") else f"https://images.pokemontcg.io/{i}",
     "yugioh": lambda i: f"https://images.ygoprodeck.com/images/cards_small/{i}.jpg",
     "onepiece": lambda i: f"https://optcgapi.com/media/static/Card_Images/{i}.jpg",
+    # Dragon Ball: the official picture where the catalogue found one, else TCGplayer's (a numeric product id), as on the site
+    "dbsfw": lambda i: f"https://tcgplayer-cdn.tcgplayer.com/product/{i}_400w.jpg" if i.isdigit() else f"https://www.dbs-cardgame.com/fw/images/cards/card/en/{i}",
+    "dbsm": lambda i: f"https://tcgplayer-cdn.tcgplayer.com/product/{i}_400w.jpg" if i.isdigit() else f"https://www.dbs-cardgame.com/images/cardlist/cardimg/{i}",
 }
-MAIN = {"magic": {"expansion", "core", "masters", "draft innovation"}}
-BUDGET = {"magic": 2400, "yugioh": 1300, "pokemon": 1400, "onepiece": 1300}
-THREADS = {"magic": 6, "pokemon": 8, "yugioh": 6, "onepiece": 6}
+MAIN = {"magic": {"expansion", "core", "masters", "draft innovation"}, "dbsfw": {"Booster", "Starter deck"}, "dbsm": {"Booster", "Starter deck"}}
+BUDGET = {"magic": 2400, "yugioh": 1300, "pokemon": 1400, "onepiece": 1300, "dbsfw": 1300, "dbsm": 1300}
+THREADS = {"magic": 6, "pokemon": 8, "yugioh": 6, "onepiece": 6, "dbsfw": 4, "dbsm": 4}
 _lock = threading.Lock()
 _last = {}
 
