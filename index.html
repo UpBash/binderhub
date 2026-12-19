@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Binderhub">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>try{var t=localStorage.getItem('bh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="js/i18n.js" data-v="20261218e"></script>
+<script src="js/i18n.js" data-v="20261219a"></script>
 <title>Binderhub · trading cards from sellers across Europe</title>
 <meta name="claude:search" content="A minimal trading card seller hub with the full card catalogues of Yu-Gi-Oh!, Pokémon, Magic, One Piece and Dragon Ball Super (Fusion World and Masters). Sellers pick a game, browse every set, search by name or set number, see alt arts and all printings of a card with reference prices and a price trend chart, then add cards to their stock, import CSV lists, reprice and create API keys. Clean white minimal design with one search box and a card grid, like a marketplace seller back office.">
 <style>
@@ -522,6 +522,17 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
   label a[data-cg]{display:inline-block;padding:6px 2px}
 }
 @media(max-width:600px){#filters{display:grid;grid-template-columns:1fr 1fr}#filters.hide{display:none}#filters select{width:100%;min-width:0}#filters #cSort{grid-column:1/-1}}
+.prices .sellb{margin-left:auto;align-self:center}
+@media(max-width:560px){.prices{flex-wrap:wrap;gap:14px 32px}.prices .sellb{flex:1 1 100%;margin:0}.prices .sellb button{width:100%}}
+.sellp .sph{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sellp .sback{font-weight:600;min-height:44px}
+.sellp .sphd{display:flex;gap:16px;align-items:center;margin:10px 0 14px}
+.sellp .sphd .art{width:84px;max-width:84px;flex:none}
+.sellp .sphd h2{margin:2px 0}
+.sellp .sprc{display:flex;gap:18px;flex-wrap:wrap;margin-top:4px}
+.smore{margin-top:12px;border-top:1px solid var(--ln);padding-top:4px}
+.smore>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.smore>summary::-webkit-details-marker{display:none}.smore>summary::after{content:'';width:7px;height:7px;margin-left:10px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);transition:transform .2s}.smore[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1381,44 +1392,50 @@ function recentRow(d){const R=recentGet().filter(x=>x.g===d.key);if(R.length)ens
 /* ---------- card dialog ---------- */
 let dc=null;
 function openCard(g,i){
-  const d=CAT[g];if(!d)return;dc={g,i};NEWPH.forEach(x=>URL.revokeObjectURL(x.url));NEWPH=[];const c=d.cards[i],s=d.sets[c[1]];
+  const d=CAT[g];if(!d)return;if(sellShown())$('#dSellP').classList.add('hide');dc={g,i};NEWPH.forEach(x=>URL.revokeObjectURL(x.url));NEWPH=[];const c=d.cards[i],s=d.sets[c[1]];
   ensureIdx(d);const prints=(d.byName.get(c[0])||[i]).slice().sort((a,b)=>d.rank.get(d.cards[a][1])-d.rank.get(d.cards[b][1])||a-b);
   const alts=d.alts&&d.alts[c[0]];
   const have=S.stock.filter(x=>x.g===g&&x.k===ck(d,i)).reduce((a,x)=>a+x.qty,0);recentPush(g,ck(d,i));
   const zoom=imgOK===true&&c[5]!=null&&c[5]!=='';
   let strip=prints;if(strip.length>40){const at=strip.indexOf(i),a=Math.max(0,Math.min(at-20,strip.length-40));strip=strip.slice(a,a+40)}
-  $('#dbox').innerHTML=`<div class="dh"><div><h2 id="dName">${esc(c[0])}</h2><div class="st">${esc(c[7]||'')}</div></div><div class="bar" style="margin:0;flex-wrap:nowrap"><button class="sm" id="dWish" aria-pressed="false">Wishlist</button><button class="sm" id="dClose">Close</button></div></div>
-<div class="dgrid" style="margin-top:14px"><div>${zoom?`<button class="artz" id="dZoom" aria-label="Bigger picture">${artHTML(d,i,1)}<span class="zi" aria-hidden="true">⤢</span></button>`:artHTML(d,i,1)}${alts?`<p class="st">This card has ${typeof alts==='number'?alts:alts.length} different artworks across its printings.</p>`:''}</div>
-<div>
-<div class="facts"><div><b><button class="lk" id="dSet">${esc(s[1])}</button></b></div>${d.nameTags?d.nameTags[c[8]].map(t=>`<div><button class="lk" data-deck="${t}">${esc(d.tags[t])}</button></div>`).join(''):''}${d.stapleSet&&d.stapleSet.has(c[8])?`<div><span class="tag">${d.stapleLabel.startsWith('Commander')?'Commander staple':'Staple'}</span></div>`:''}<div><b>${esc(c[2])}</b></div><div>${esc(c[3]||'—')}</div>${c[4]?`<div><span class="tag v">${esc(c[4])}</span></div>`:''}</div>
-<div class="prices">${d.currency?`<div><span class="st">Trend</span><div class="big">${fmt(refEUR(d,c[6]),'EUR')}</div><span class="st">${c[6]==null?'No market price yet':d.currency==='USD'?`${fmt(c[6],'USD')} on TCGplayer`:'Cardmarket trend'}</span></div>`:''}
-<div><span class="st">From</span><div class="big" id="dFrom">…</div><span class="st" id="dOffers">&nbsp;</span></div></div><div class="palert" id="dAlert"></div>${have?`<div class="st">You have ${have} in stock</div>`:''}
-<div class="chrow"><span class="st" id="chLH"></span><div class="chips" id="chr" role="group" aria-label="Period"></div></div><div class="cw"><svg id="chart" role="img" aria-label="Price history chart"></svg><div id="tip" class="hide"></div></div>
-<p class="note" id="hNote"></p>
-<h3 class="sec" id="offH">For sale</h3><div id="offers"><p class="st">Loading offers…</p></div><div id="inLots"></div>
-<h3 class="sec">Sell this card</h3>
+  const sellP=`<div id="dSellP" class="subp sellp hide" role="region" aria-labelledby="sName">
+<div class="sph"><button class="lk sback" id="dSBack"><span aria-hidden="true">← </span><span>Back to card</span></button><button class="sm" id="dSClose">Close</button></div>
+<div class="sphd">${artHTML(d,i)}<div><span class="st">Sell this card</span><h2 id="sName" translate="no">${esc(c[0])}</h2><div class="st"><span translate="no">${esc(s[1])} · ${esc(c[2])}</span></div>
+<div class="sprc">${d.currency?`<span><span class="st">Trend</span> <b>${fmt(refEUR(d,c[6]),'EUR')}</b></span>`:''}<span><span class="st">From</span> <b id="sFrom">…</b></span></div></div></div>
 <div class="addf"><div><label for="aCond">Condition <a href="#info/conditions" data-cg>Guide</a></label><select id="aCond">${CONDS.map(x=>`<option ${x==='NM'?'selected':''}>${x}</option>`).join('')}</select></div>
 <div><label for="aLang">Language</label><select id="aLang">${BH.LANGS.map(x=>`<option>${x}</option>`).join('')}</select></div>
 <div><label for="aQty">Quantity</label><input id="aQty" type="number" min="1" value="1"></div>
 <div><label for="aPrice">Price (€)</label><input id="aPrice" type="number" step="0.01" min="0" value="${(refEUR(d,c[6])??'')}"></div>
 <div><label class="chk" style="min-height:44px;margin:0"><input type="checkbox" id="aFoil"> Foil</label></div>
 ${g==='yugioh'||g==='pokemon'?'<div><label class="chk" style="min-height:44px;margin:0"><input type="checkbox" id="aFirst"> 1st Edition</label></div>':''}
-<div><label class="chk" style="min-height:44px;margin:0" title="Signed by the artist or a player"><input type="checkbox" id="aSigned"> Signed</label></div>
-<div><label class="chk" style="min-height:44px;margin:0" title="Painted or changed by hand"><input type="checkbox" id="aAltered"> Altered</label></div>
 <div><label class="chk" style="min-height:44px;margin:0" title="Buyers can offer a lower price; you accept or decline"><input type="checkbox" id="aAO" checked> Accept offers</label></div>
 </div>
+<details class="smore" id="sMore"><summary>More options</summary>
+<div class="addf"><div><label class="chk" style="min-height:44px;margin:0" title="Signed by the artist or a player"><input type="checkbox" id="aSigned"> Signed</label></div>
+<div><label class="chk" style="min-height:44px;margin:0" title="Painted or changed by hand"><input type="checkbox" id="aAltered"> Altered</label></div></div>
 <div style="margin-top:10px"><label for="aNote">Note for buyers <span class="st">(optional)</span></label><input id="aNote" maxlength="200" placeholder="e.g. tiny scratch on the back"></div>
 <div id="aPhW" class="hide" style="margin-top:10px"><label>Photos</label><div class="phs" id="aPh"></div></div>
+</details>
 ${BH.payments&&PROFILE&&!PROFILE.payouts_enabled?'<p class="note">Buyers pay by card. <a href="#account/payouts" id="pSetup">Set up payouts</a> so they can buy your listings.</p>':''}
 ${ME&&PROFILE&&!PROFILE.country_code?'<p class="note"><a href="#account/shipping" id="pShip">Set your postage</a> so buyers can order.</p>':''}
-<div class="bar" style="margin-top:10px"><button class="pri" id="aSell">List for sale</button><button id="aSellSet">List a playset (${PLAY[g]}×)</button><button id="aAdd">Add to stock only</button></div>
+<div class="bar" style="margin-top:14px"><button class="pri" id="aSell">List for sale</button><button id="aSellSet">List a playset (${PLAY[g]}×)</button><button id="aAdd">Add to stock only</button></div>
 ${d.currency==='USD'&&c[6]!=null?`<p class="note">Price filled from the USD reference at your rate of ${(+S.fx).toFixed(2)}. Change the rate under Repricing.</p>`:''}
+</div>`;
+  $('#dbox').innerHTML=`<div id="dMain"><div class="dh"><div><h2 id="dName">${esc(c[0])}</h2><div class="st">${esc(c[7]||'')}</div></div><div class="bar" style="margin:0;flex-wrap:nowrap"><button class="sm" id="dWish" aria-pressed="false">Wishlist</button><button class="sm" id="dClose">Close</button></div></div>
+<div class="dgrid" style="margin-top:14px"><div>${zoom?`<button class="artz" id="dZoom" aria-label="Bigger picture">${artHTML(d,i,1)}<span class="zi" aria-hidden="true">⤢</span></button>`:artHTML(d,i,1)}${alts?`<p class="st">This card has ${typeof alts==='number'?alts:alts.length} different artworks across its printings.</p>`:''}</div>
+<div>
+<div class="facts"><div><b><button class="lk" id="dSet">${esc(s[1])}</button></b></div>${d.nameTags?d.nameTags[c[8]].map(t=>`<div><button class="lk" data-deck="${t}">${esc(d.tags[t])}</button></div>`).join(''):''}${d.stapleSet&&d.stapleSet.has(c[8])?`<div><span class="tag">${d.stapleLabel.startsWith('Commander')?'Commander staple':'Staple'}</span></div>`:''}<div><b>${esc(c[2])}</b></div><div>${esc(c[3]||'—')}</div>${c[4]?`<div><span class="tag v">${esc(c[4])}</span></div>`:''}</div>
+<div class="prices">${d.currency?`<div><span class="st">Trend</span><div class="big">${fmt(refEUR(d,c[6]),'EUR')}</div><span class="st">${c[6]==null?'No market price yet':d.currency==='USD'?`${fmt(c[6],'USD')} on TCGplayer`:'Cardmarket trend'}</span></div>`:''}
+<div><span class="st">From</span><div class="big" id="dFrom">…</div><span class="st" id="dOffers">&nbsp;</span></div><div class="sellb"><button class="pri" id="dSellB">Sell this card</button></div></div><div class="palert" id="dAlert"></div>${have?`<div class="st">You have ${have} in stock</div>`:''}
+<div class="chrow"><span class="st" id="chLH"></span><div class="chips" id="chr" role="group" aria-label="Period"></div></div><div class="cw"><svg id="chart" role="img" aria-label="Price history chart"></svg><div id="tip" class="hide"></div></div>
+<p class="note" id="hNote"></p>
+<h3 class="sec" id="offH">For sale</h3><div id="offers"><p class="st">Loading offers…</p></div><div id="inLots"></div>
 </div></div>
 <h3 style="margin-top:26px">${prints.length>1?`${prints.length} printings`:'1 printing'}</h3>
 ${prints.length>1?`<div class="prow" role="list" aria-label="Printings">${strip.map(j=>{const p=d.cards[j],ps=d.sets[p[1]];return `<button role="listitem" data-j="${j}" class="${j===i?'cur':''}" ${j===i?'aria-current="true"':''} title="${esc(ps[1])} · ${esc(p[2])}${p[3]?' · '+esc(p[3]):''}"><span class="rbw">${rarBadge(g,p[3])}</span>${artHTML(d,j)}<span class="ps" translate="no">${ps[0]&&!String(p[2]).startsWith(ps[0])?esc(ps[0])+' ':''}${esc(p[2])}</span>${d.currency?`<span class="pn"><span>Trend</span><b>${p[6]!=null?fmt(refEUR(d,p[6]),'EUR'):'—'}</b></span>`:''}</button>`}).join('')}</div>`:''}
-<div class="scroll" style="max-height:340px;overflow-y:auto"><table class="stack prints"><thead><tr><th>Set</th><th>Number</th><th>Rarity</th><th>Version</th><th class="num">Trend</th><th class="num">From</th></tr></thead><tbody>${prints.map(j=>{const p=d.cards[j],ps=d.sets[p[1]];return `<tr data-j="${j}" class="${j===i?'cur':''}" tabindex="0"><td>${esc(ps[1])} <span class="st">${esc(ps[2]||'')}</span></td><td>${esc(p[2])}</td><td>${esc(p[3])}</td><td>${p[4]?`<span class="tag v">${esc(p[4])}</span>`:'Regular'}</td><td class="num">${d.currency&&p[6]!=null?fmt(refEUR(d,p[6]),'EUR'):'—'}</td><td class="num" data-pk="${esc(ck(d,j))}"></td></tr>`}).join('')}</tbody></table></div>`;
+<div class="scroll" style="max-height:340px;overflow-y:auto"><table class="stack prints"><thead><tr><th>Set</th><th>Number</th><th>Rarity</th><th>Version</th><th class="num">Trend</th><th class="num">From</th></tr></thead><tbody>${prints.map(j=>{const p=d.cards[j],ps=d.sets[p[1]];return `<tr data-j="${j}" class="${j===i?'cur':''}" tabindex="0"><td>${esc(ps[1])} <span class="st">${esc(ps[2]||'')}</span></td><td>${esc(p[2])}</td><td>${esc(p[3])}</td><td>${p[4]?`<span class="tag v">${esc(p[4])}</span>`:'Regular'}</td><td class="num">${d.currency&&p[6]!=null?fmt(refEUR(d,p[6]),'EUR'):'—'}</td><td class="num" data-pk="${esc(ck(d,j))}"></td></tr>`}).join('')}</tbody></table></div></div>${sellP}`;
   $('#dlg').classList.remove('hide');$('#dClose').focus();
-  $('#dClose').onclick=closeCard;
+  $('#dClose').onclick=closeCard;$('#dSClose').onclick=closeCard;$('#dSBack').onclick=sellClose;$('#dSellB').onclick=sellOpen;
   $('#dSet').onclick=()=>{closeCard();location.hash='cards/all';if(g!==G){G=g;try{localStorage.setItem('bh-g',G)}catch(e){}renderGames();page=0;sel.clear();renderStock()}d.cur=c[1];cq.value='';shown=PAGE;renderSets();openGame()};
   $('#dbox .prints').onclick=e=>{const tr=e.target.closest('tr[data-j]');if(tr)openCard(g,+tr.dataset.j)};
   {const pr=$('#dbox .prow');if(pr){pr.onclick=e=>{const b=e.target.closest('button[data-j]');if(b&&+b.dataset.j!==i)openCard(g,+b.dataset.j)};
@@ -1441,7 +1458,7 @@ ${prints.length>1?`<div class="prow" role="list" aria-label="Printings">${strip.
     try{
       if(NEWPH.length){b.textContent='Uploading photos…';for(const x of NEWPH)photos.push(await BH.uploadPhoto(x.img))}
       await BH.addListing({...row,...(photos.length?{photos}:{})});
-      toast(`Listed ${qty}× ${c[0]} at ${eur(price)}`,false);$('#aNote').value='';
+      toast(`Listed ${qty}× ${c[0]} at ${eur(price)}`,false);$('#aNote').value='';if(dc&&dc.g===g&&dc.i===i)sellClose();
       if(dc&&dc.g===g&&dc.i===i){NEWPH.forEach(x=>URL.revokeObjectURL(x.url));NEWPH=[];if($('#aPh'))paintPh('#aPh',NEWPH)}
       loadOffers();
     }catch(e){if(photos.length)BH.deletePhotos(photos);toast(e.message,false)}
@@ -1462,6 +1479,11 @@ ${prints.length>1?`<div class="prow" role="list" aria-label="Printings">${strip.
   if(HIST[hk]&&HIST[hk].then)HIST[hk].then(h=>{HIST[hk]=h;if(dc&&dc.g===g)drawChart()});
 }
 function closeCard(){$('#dlg').classList.add('hide');dc=null}
+/* the sell form is its own page inside the card window: "Sell this card" opens it, Back (or Escape) returns to the card */
+const sellShown=()=>{const p=$('#dSellP');return !!p&&!p.classList.contains('hide')};
+function sellOpen(){const m=$('#dMain'),p=$('#dSellP');if(!p||sellShown())return;m.classList.add('hide');p.classList.remove('hide');$('#dbox').scrollTop=0;swish([p]);
+  if(matchMedia('(hover:hover) and (pointer:fine)').matches)$('#aPrice').focus({preventScroll:true});else $('#dSBack').focus({preventScroll:true})}
+function sellClose(){const m=$('#dMain'),p=$('#dSellP');if(!sellShown())return;p.classList.add('hide');m.classList.remove('hide');swish([m]);const b=$('#dSellB');if(b)b.focus({preventScroll:true})}
 $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeCard()});
 const dayLbl=iso=>new Date(iso+'T12:00').toLocaleDateString(LOC,{day:'numeric',month:'short',year:'numeric'});
 let pts=[],CHR='all';
@@ -1943,7 +1965,7 @@ let PLAN=null,OFFERS=new Map();
 /* the card page's "From": cheapest offer and number of offers, the same numbers as on the tiles */
 async function fillFrom(g,k){const o=offerOf(g,k)!==undefined?offerOf(g,k):await BH.offerSummary(g,[k]).then(r=>{const v=r[k]||null;(OFF[g]||(OFF[g]=new Map())).set(k,{v,t:Date.now()});return v}).catch(()=>undefined);
   if(!dc||dc.g!==g||ck(CAT[g],dc.i)!==k||!$('#dFrom'))return;
-  $('#dFrom').textContent=o?fmt(o.min,'EUR'):'—';$('#dOffers').textContent=o?`${o.offers} ${o.offers===1?'offer':'offers'} · ${o.copies} ${o.copies===1?'copy':'copies'}`:o===null?'No offers yet':''}
+  $('#dFrom').textContent=o?fmt(o.min,'EUR'):'—';if($('#sFrom'))$('#sFrom').textContent=$('#dFrom').textContent;$('#dOffers').textContent=o?`${o.offers} ${o.offers===1?'offer':'offers'} · ${o.copies} ${o.copies===1?'copy':'copies'}`:o===null?'No offers yet':''}
 /* "From" for every printing in the card page's table */
 async function fillPrints(g){const cells=[...$$('#dbox [data-pk]')],ks=cells.map(c=>c.dataset.pk).filter(k=>offerOf(g,k)===undefined);
   if(ks.length){const r=await BH.offerSummary(g,ks).catch(()=>null);if(!r)return;const m=OFF[g]||(OFF[g]=new Map()),t=Date.now();ks.forEach(k=>m.set(k,{v:r[k]||null,t}))}
@@ -2960,7 +2982,7 @@ addEventListener('resize',()=>$$('.tabs,.chips,.seg').forEach(tabFade));
 document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('chips'))tabFade(t)},{capture:true,passive:true});
 /* visitor counts: Cloudflare Web Analytics, no cookies. Turned on by cfAnalyticsToken in config.js */
 (t=>{if(!t||/^(localhost|127\.)/.test(location.hostname))return;const sc=document.createElement('script');sc.defer=true;sc.src='https://static.cloudflareinsights.com/beacon.min.js';sc.dataset.cfBeacon=JSON.stringify({token:t});document.head.append(sc)})((window.BH_CONFIG||{}).cfAnalyticsToken);
-$('#dbox').addEventListener('click',e=>{if(!e.target.closest('#sellThis'))return;const f=$('#aPrice');if(f){f.closest('.addf').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>f.focus({preventScroll:true}),350)}});
+$('#dbox').addEventListener('click',e=>{if(e.target.closest('#sellThis'))sellOpen()});
 
 /* ---------- owner dashboard ---------- */
 let ADMIN=null,admTok=0,admDays=30;
@@ -3181,16 +3203,18 @@ let LASTR='';
 /* phone back button (and Android's back key in the app): closes the open card or window instead of leaving the page.
    Each window that opens adds a history step; Back takes it and closes the top window, as Escape does. A window
    closed with its own button takes its step back off, unless it went on to another page. */
-{const openN=()=>document.querySelectorAll('.dlg:not(.hide)').length;let lastN=openN(),mine=0,skip=0;
-  const mark=()=>{history.pushState({bhDlg:1},'');mine++};
+{const openN=()=>document.querySelectorAll('.dlg:not(.hide),.dlg:not(.hide) .subp:not(.hide)').length;let lastN=openN(),mine=0,skip=0,at=location.href;
+  const mark=()=>{history.pushState({bhDlg:1},'');mine++;at=location.href};
   new MutationObserver(()=>{const n=openN();
     if(n>lastN)for(let i=lastN;i<n;i++)mark();
     else if(n<lastN&&mine){const k=Math.min(lastN-n,mine);mine-=k;setTimeout(()=>{if(history.state&&history.state.bhDlg){skip++;history.go(-k)}},0)}
     lastN=n}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class']});
   addEventListener('popstate',e=>{if(skip){skip--;return}
     const n=openN();
-    if(n&&mine){mine--;document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));lastN=openN();if(lastN>=n)mark();return}
-    if(e.state&&e.state.bhDlg&&!n)history.back()})}
+    if(e.state&&e.state.bhDlg&&!n){history.back();return}
+    /* a link or the app went to another page (that fires popstate too): not Back. Windows still open get fresh steps there */
+    if(location.href!==at){mine=0;at=location.href;for(let k=0;k<n;k++)mark();return}
+    if(n&&mine){mine--;document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));lastN=openN();if(lastN>=n)mark();return}})}
 function route(){const lm=location.hash.match(/^#list\/([a-z]+)\/([zt][A-Za-z0-9_-]+)$/);if(lm){history.replaceState(null,'',location.pathname+location.search+'#cart/deck');openShared(lm[1],lm[2])}
   const fm=location.hash.match(/^#find\/(\d+)$/);if(fm){history.replaceState(null,'',location.pathname+location.search+'#cards/all');if(ME)openFind(+fm[1]);else PENDFIND=+fm[1]}
   const mm=location.hash.match(/^#msg\/(\d+)$/);if(mm){history.replaceState(null,'',location.pathname+location.search+'#account/purchases');PENDMSG=+mm[1]}
@@ -3314,7 +3338,7 @@ $('#stackClose').onclick=closeStack;$('#stackDlg').addEventListener('click',e=>{
 $('#sellStack').onclick=()=>openScan('stack');
 document.addEventListener('click',e=>{if(e.target.closest('#stackOpen')){e.preventDefault();openStack()}});
 paintStackNote();
-function scanPick(g,i){if(SCAN&&SCAN.mode==='stack'){stackAdd(g,i);$('#scanRes').innerHTML='';SCAN.hold=ck(CAT[g],i);return}const mode=SCAN&&SCAN.mode;closeScan();openCard(g,i);if(mode==='sell')setTimeout(()=>{const p=$('#aPrice');if(p){p.scrollIntoView({block:'center'});p.focus()}},300)}
+function scanPick(g,i){if(SCAN&&SCAN.mode==='stack'){stackAdd(g,i);$('#scanRes').innerHTML='';SCAN.hold=ck(CAT[g],i);return}const mode=SCAN&&SCAN.mode;closeScan();openCard(g,i);if(mode==='sell')setTimeout(sellOpen,300)}
 $('#scanBtn').onclick=()=>openScan('find');$('#sellScan').onclick=()=>openScan('sell');
 $('#scanClose').onclick=closeScan;$('#scanFileB').onclick=()=>$('#scanFile').click();$('#scanDlg').addEventListener('click',e=>{if(e.target.id==='scanDlg')closeScan()});
 $('#scanGo').onclick=()=>{if(!SCAN)return;SCAN.tries=0;$('#scanRes').innerHTML='';const S=SCAN;scanOnce(S,scanFrame()).then(r=>{if(!r&&SCAN===S)autoScan(S)})};
@@ -3343,7 +3367,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&MSG){closeMsg();return}
   if(e.key==='Escape'&&$('#more2').open){$('#more2').open=false;$('#more2 summary').focus();return}
   if(e.key==='Escape'&&PV){closeViewer();return}if(e.key==='Escape'&&PE){closeEditor();return}
-  if(e.key==='Escape'){for(const id of ['repDlg','sqDlg'])if(!$('#'+id).classList.contains('hide')){$('#'+id).classList.add('hide');return}if(!$('#notes').classList.contains('hide')){closeNotes();$('#bell').focus();return}if(!$('#rateDlg').classList.contains('hide')){closeRate();return}if(!sellerDlg.classList.contains('hide')){closeSeller();return}for(const id of ['lotDlg','lotV'])if(!$('#'+id).classList.contains('hide')){$('#'+id).classList.add('hide');return}if(!$('#authDlg').classList.contains('hide')){closeAuth();return}if(!$('#deckDlg').classList.contains('hide')){$('#deckDlg').classList.add('hide');return}if(dc){closeCard();return}$('#setsDlg').classList.add('hide')}
+  if(e.key==='Escape'){for(const id of ['repDlg','sqDlg'])if(!$('#'+id).classList.contains('hide')){$('#'+id).classList.add('hide');return}if(!$('#notes').classList.contains('hide')){closeNotes();$('#bell').focus();return}if(!$('#rateDlg').classList.contains('hide')){closeRate();return}if(!sellerDlg.classList.contains('hide')){closeSeller();return}for(const id of ['lotDlg','lotV'])if(!$('#'+id).classList.contains('hide')){$('#'+id).classList.add('hide');return}if(!$('#authDlg').classList.contains('hide')){closeAuth();return}if(!$('#deckDlg').classList.contains('hide')){$('#deckDlg').classList.add('hide');return}if(dc){if(sellShown())sellClose();else closeCard();return}$('#setsDlg').classList.add('hide')}
   const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if(e.key==='/'&&!typing){e.preventDefault();const v=location.hash.slice(1);if(v==='stock')$('#q').focus();else{location.hash='cards/all';cq.focus()}}
   if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!typing){e.preventDefault();undo()}

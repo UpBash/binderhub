@@ -432,6 +432,11 @@ focus back to the button that opened it. The search index for a game is built in
 so opening a big game such as Magic no longer freezes the page. The phone's Back button (and swipe-back, or Android's back key in the app) closes the open card or window,
 one at a time, instead of leaving the page.
 
+In the card window, selling has its own page: “Sell this card” (beside the From price) opens the sell form with the
+card's picture, name and prices at the top. Signed, Altered, the note for buyers and photos sit under “More options”.
+Back, Escape or “Back to card” return to the card, and after listing you land back on the card with your new listing
+under For sale. The card view itself keeps only what buyers need: picture, prices, chart, offers and printings.
+
 ## Card scanner
 
 The camera button in the search box, and “Scan a card” on the Sell page, open the scanner. Point the camera at a
