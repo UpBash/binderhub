@@ -36,7 +36,7 @@ jobs:
           mkdir -p history
           if git fetch --depth=1 origin prices; then git archive FETCH_HEAD | tar -x -C history; fi
       # card pictures already downloaded on earlier runs, so the picture sheets only fetch new cards
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: .cache/img
           key: card-pictures-${{ github.run_id }}
@@ -75,8 +75,9 @@ jobs:
             python tools/build_sprites.py $g || { echo "::warning::Could not rebuild $g picture sheets"; git checkout -q HEAD -- data/img/$g data/img/$g.json; git clean -fdq -- data/img/$g; }
           done
       - name: Card names in other languages (Mondays)
+        if: github.event_name == 'schedule'
         run: |
-          if [ "$(date -u +%u)" = "1" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "$(date -u +%u)" = "1" ]; then
             python tools/build_names.py yugioh magic || { echo "::warning::Could not update card names"; git checkout -q HEAD -- 'data/*/names-*.json'; }
           fi
       - name: Save to main
@@ -85,12 +86,13 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           cat .catalogue/summary.md >> "$GITHUB_STEP_SUMMARY"
+          git checkout -q HEAD -- history   # the build records today's prices there; that history lives on the prices branch
           git add -A data
           if git diff --cached --quiet; then echo "Nothing new today."; exit 0; fi
           { echo "Catalogue update $(date -u +%F)"; echo; cat .catalogue/summary.md; } > /tmp/msg
           git -c user.name="Binderhub catalogue" -c user.email="noreply@github.com" commit -q -F /tmp/msg
           for i in 1 2 3; do
-            git pull -q --rebase origin main && git push -q "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" HEAD:main && echo "pushed=1" >> "$GITHUB_OUTPUT" && exit 0
+            git pull -q --rebase --autostash origin main && git push -q "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" HEAD:main && echo "pushed=1" >> "$GITHUB_OUTPUT" && exit 0
             sleep 15
           done
           echo "::error::Could not save the catalogue update to main"; exit 1
