@@ -21,6 +21,16 @@ the `prices` branch (one commit, replaced each day, so main does not grow) and p
 Actions → Publish site → Run workflow. GitHub pauses scheduled workflows after 60 days without a commit to the repository:
 if prices stop moving, re-enable it on the Actions tab.
 
+New sets and cards come in by themselves too: the **Daily catalogue check** workflow (`.github/workflows/daily-catalogue.yml`)
+runs every night at 03:41 UTC, before the publish run. It rebuilds each game's card list from its source and
+`tools/catalogue_check.py` keeps only the games that really changed (new or renamed sets, release dates, cards added,
+removed or corrected; prices and the build date alone do not count). It then updates set covers, release dates and
+announced sets, rebuilds the picture sheets of changed games and, on Mondays, the card names in other languages. Changes
+are committed to main with a list of what is new (also shown on the run's summary page) and published at 05:17.
+A source that fails, or a rebuild with fewer than 98% of the cards or sets it had before, changes nothing and leaves a
+warning on the run. Run it by hand from Actions → Daily catalogue check → Run workflow (it then publishes at once); the
+games box picks which games to check. Because the bot commits to main, pull before pushing your own changes.
+
 ```
 python3 tools/build_catalogue.py            # all games
 python3 tools/build_catalogue.py magic      # one game

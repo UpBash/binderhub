@@ -2,3 +2,4 @@
 data/*/hist/
 data/*/movers.json
 __pycache__/
+.catalogue/

@@ -1,0 +1,102 @@
+name: Daily catalogue check
+# Every night: rebuild each game's card list from its source and look for new sets, new cards and corrections.
+# Only games that really changed are saved (tools/catalogue_check.py; prices have their own daily update).
+# Then: set covers, release dates and announced sets; card picture sheets for changed games; once a week the
+# card names in other languages. Changes go straight to main, and the site's daily run (05:17 UTC) publishes them.
+# A source that fails or looks broken changes nothing and shows a warning on the run.
+on:
+  schedule:
+    - cron: "41 3 * * *"   # 03:41 UTC, before the daily publish at 05:17
+  workflow_dispatch:
+    inputs:
+      games:
+        description: "Games to check (keys from tools/build_catalogue.py, separated by spaces)"
+        default: "magic pokemon yugioh onepiece dbsfw dbsm"
+permissions:
+  contents: write
+  actions: write          # to start "Publish site" after a run by hand
+concurrency:
+  group: catalogue
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GAMES: ${{ github.event.inputs.games || 'magic pokemon yugioh onepiece dbsfw dbsm' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install Pillow (covers and picture sheets)
+        run: python -m pip install --quiet pillow
+      - name: Restore the price history
+        run: |
+          mkdir -p history
+          if git fetch --depth=1 origin prices; then git archive FETCH_HEAD | tar -x -C history; fi
+      # card pictures already downloaded on earlier runs, so the picture sheets only fetch new cards
+      - uses: actions/cache@v4
+        with:
+          path: .cache/img
+          key: card-pictures-${{ github.run_id }}
+          restore-keys: card-pictures-
+      - name: Rebuild the card lists
+        run: |
+          python tools/catalogue_check.py before
+          for g in $GAMES; do
+            echo "::group::$g"
+            python tools/build_catalogue.py $g || echo "::warning::Could not rebuild $g"
+            echo "::endgroup::"
+          done
+      - name: Keep only real changes
+        run: python tools/catalogue_check.py after $GAMES
+      - name: Set covers, release dates and announced sets
+        run: |
+          for g in magic pokemon yugioh onepiece; do
+            case " $GAMES " in *" $g "*) ;; *) continue ;; esac
+            python tools/build_setinfo.py $g || { echo "::warning::Could not update $g set covers"; git checkout -q HEAD -- data/$g/sets.json data/img/sets/$g; git clean -fdq -- data/img/sets/$g; continue; }
+            # a new build date alone is not a change
+            if git cat-file -e HEAD:data/$g/sets.json 2>/dev/null && python - "$g" <<'EOF'
+          import json, subprocess, sys
+          g = sys.argv[1]
+          old = json.loads(subprocess.run(["git", "show", f"HEAD:data/{g}/sets.json"], capture_output=True, check=True).stdout)
+          new = json.load(open(f"data/{g}/sets.json", encoding="utf-8"))
+          old.pop("built", None); new.pop("built", None)
+          sys.exit(0 if old == new else 1)
+          EOF
+            then git checkout -q HEAD -- data/$g/sets.json; else echo "- $g: set covers, dates or announced sets updated" >> .catalogue/summary.md; fi
+          done
+      - name: Card picture sheets for changed games
+        run: |
+          for g in $(cat .catalogue/changed); do
+            case "$g" in magic|pokemon|yugioh|onepiece) ;; *) continue ;; esac
+            rm -rf data/img/$g
+            python tools/build_sprites.py $g || { echo "::warning::Could not rebuild $g picture sheets"; git checkout -q HEAD -- data/img/$g data/img/$g.json; git clean -fdq -- data/img/$g; }
+          done
+      - name: Card names in other languages (Mondays)
+        run: |
+          if [ "$(date -u +%u)" = "1" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python tools/build_names.py yugioh magic || { echo "::warning::Could not update card names"; git checkout -q HEAD -- 'data/*/names-*.json'; }
+          fi
+      - name: Save to main
+        id: save
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cat .catalogue/summary.md >> "$GITHUB_STEP_SUMMARY"
+          git add -A data
+          if git diff --cached --quiet; then echo "Nothing new today."; exit 0; fi
+          { echo "Catalogue update $(date -u +%F)"; echo; cat .catalogue/summary.md; } > /tmp/msg
+          git -c user.name="Binderhub catalogue" -c user.email="noreply@github.com" commit -q -F /tmp/msg
+          for i in 1 2 3; do
+            git pull -q --rebase origin main && git push -q "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" HEAD:main && echo "pushed=1" >> "$GITHUB_OUTPUT" && exit 0
+            sleep 15
+          done
+          echo "::error::Could not save the catalogue update to main"; exit 1
+      # a run by hand publishes at once; the nightly run is published by the site's own daily run at 05:17
+      - name: Publish now
+        if: steps.save.outputs.pushed == '1' && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
