@@ -138,7 +138,7 @@ def build(game, offline):
             if s.get("icon_svg_uri"):
                 by[s["code"].upper()] = {"u": s["icon_svg_uri"].split("?")[0]}
     elif game in DBS_CATEGORY:
-        meta = {"kind": "box", "source": "TCGplayer, via TCGCSV", "sourceUrl": "https://tcgcsv.com"}
+        meta = {"kind": "box", "source": "TCGCSV (TCGplayer)", "sourceUrl": "https://tcgcsv.com"}  # as the card data, so the source shows once
         by, announced = dbs_products(game)
         have = {s[0] for s in sets}
         announced = [a for a in announced if a["code"] not in have]
