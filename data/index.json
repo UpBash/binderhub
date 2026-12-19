@@ -3,8 +3,8 @@
   "key": "magic",
   "game": "Magic",
   "sets": 1008,
-  "cards": 111118,
-  "built": "2026-12-14",
+  "cards": 111139,
+  "built": "2026-12-19",
   "source": "Scryfall",
   "currency": "EUR"
  },
@@ -22,7 +22,7 @@
   "game": "Yu-Gi-Oh!",
   "sets": 1035,
   "cards": 44992,
-  "built": "2026-12-14",
+  "built": "2026-12-19",
   "source": "YGOPRODeck",
   "currency": "USD"
  },
@@ -39,8 +39,8 @@
   "key": "dbsfw",
   "game": "DB Fusion World",
   "sets": 52,
-  "cards": 4537,
-  "built": "2026-12-18",
+  "cards": 4540,
+  "built": "2026-12-19",
   "source": "TCGCSV (TCGplayer)",
   "currency": "USD"
  },
@@ -49,7 +49,7 @@
   "game": "DB Masters",
   "sets": 101,
   "cards": 11808,
-  "built": "2026-12-18",
+  "built": "2026-12-19",
   "source": "TCGCSV (TCGplayer)",
   "currency": "USD"
  }
