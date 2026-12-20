@@ -1,0 +1,36 @@
+name: Refresh Yu-Gi-Oh! TCG top-cut search index
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 6 * * 1"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yugioh-tcg-tops
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build TCG tournament index
+        run: python3 tools/build_ygo_tops.py
+      - name: Commit refreshed index when changed
+        run: |
+          if git diff --quiet -- data/yugioh/tournament-decks.json data/yugioh/archetypes.json data/yugioh/source/cards-tcg.json; then
+            echo "Tournament index is unchanged."
+            exit 0
+          fi
+          git config user.name "Cardstoa data bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/yugioh/tournament-decks.json data/yugioh/archetypes.json data/yugioh/source/cards-tcg.json
+          git commit -m "data(yugioh): refresh TCG top-cut search index"
+          git push
