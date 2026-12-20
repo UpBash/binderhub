@@ -332,6 +332,7 @@ body.picking{padding-bottom:190px}body.picking .bnav{display:none}
 .acct{color:var(--ink)!important;background:var(--soft);border-radius:99px!important;padding:6px 12px!important;margin-left:6px;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .acct.on{background:var(--ink);color:var(--bg)!important}
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--ln);margin:18px 0;overflow-x:auto;scrollbar-width:none}
+.global-tabs{max-width:1200px;margin:0 auto;padding:0 max(4vw,16px);background:var(--bg);border-bottom:1px solid var(--ln)}.global-tabs a{padding:10px 12px}.global-tabs.hide{display:none!important}
 #cartTabs,#acTabs{position:sticky;top:calc(var(--topH,0px) + 2px);z-index:8;background:var(--bg);padding:6px 0;box-shadow:0 1px 0 var(--ln)}
 .tabs a{flex:none;padding:10px 12px;text-decoration:none;color:var(--mut);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
 .tabs a.on{color:var(--ink);border-color:var(--ink)}
@@ -571,6 +572,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 
 <nav id="nav"><a href="#cards">Cards</a><a href="#sell" class="sellb">Sell</a><a href="#stock" class="wide">Stock</a><a href="#orders" class="wide">Orders</a>
 <details class="more" id="more2"><summary>More</summary><div><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><a href="#stores">Stores and events</a><label class="mlang"><span>Language</span><select id="langSel2" class="langsel" aria-label="Language"></select></label><span class="mlang mth"><span>Theme</span><span class="th3" role="group" aria-label="Theme"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">Light</button><button type="button" data-th="dark">Dark</button></span></span></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
+<nav class="tabs global-tabs hide" id="sectionNav" aria-label="Your sections"><a href="#cart">Cart</a><a href="#account/purchases">Purchases</a><a href="#account/listings">Listings</a><a href="#account/wishlist">Wishlist</a><a href="#account/offers">Offers</a><a href="#account/shipping">Shipping</a><a href="#account/payouts" id="globalPayTab" class="hide">Payouts</a><a href="#account/settings">Settings</a><a href="#account/tools">Seller tools</a></nav>
 </div></header>
 <main>
 <section id="v-cards">
@@ -631,7 +633,6 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 
 <section id="v-cart" class="hide">
 <h1>Cart</h1>
-<nav class="tabs" id="cartTabs" aria-label="Cart"><a href="#cart">Cart</a><a href="#cart/wishlist">Wishlist</a><a href="#cart/deck">Buy a deck</a></nav>
 <div id="cartBody"></div>
 <div id="deckBody" class="hide">
 <form id="dkF">
@@ -651,7 +652,6 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <h1 id="acName"></h1>
 <div class="ctl" id="acMeta"></div>
 <div id="awayNote"></div>
-<nav class="tabs" id="acTabs" aria-label="Account"><a href="#cart">Cart</a><a href="#account/purchases">Purchases</a><a href="#account/listings">Listings</a><a href="#account/wishlist">Wishlist</a><a href="#account/offers">Offers</a><a href="#account/payouts" id="payTab" class="hide">Payouts</a><a href="#account/shipping">Shipping</a><a href="#account/settings">Settings</a><a href="#account/tools">Seller tools</a></nav>
 <div id="acBody"></div>
 </div>
 </section>
@@ -2576,8 +2576,6 @@ async function renderAccount(){
   const out=!ME;$('#acOut').classList.toggle('hide',!out);$('#acIn').classList.toggle('hide',out);if(out)return;
   $('#acName').textContent=PROFILE?PROFILE.username:'Your account';
   setMeta();
-  $$('#acTabs a').forEach(a=>a.classList.toggle('on',a.hash==='#account/'+acTab));
-  requestAnimationFrame(()=>{const t=$('#acTabs'),on=t.querySelector('a.on');if(on&&t.scrollWidth>t.clientWidth){t.scrollLeft=on.offsetLeft-t.offsetLeft-(t.clientWidth-on.offsetWidth)/2;tabFade(t)}});
   const tok=++acTok,body=$('#acBody'),tab=acTab;
   if(!body.dataset.tab||body.dataset.tab!==tab)body.innerHTML='<p class="st">Loading…</p>';body.dataset.tab=tab;
   const put=h=>{if(tok===acTok)body.innerHTML=h};paintAway();
@@ -3291,7 +3289,10 @@ function route(){const lm=location.hash.match(/^#list\/([a-z]+)\/([zt][A-Za-z0-9
   if(location.hash==='#cart/wishlist'){history.replaceState(null,'',location.pathname+location.search+'#account/wishlist')}
   const v=curView(),sub=location.hash.slice(1).split('/')[1];
   if(v==='cards'){const c=['popular','rising','new','upcoming','deals','listed','lots'].includes(sub)?sub:sub==='all'?'':'popular';CATG=c;renderCat()}const TOOLV=['import','pricing','api','fees','admin','stats'];$('#acct').classList.toggle('on',v==='account'||TOOLV.includes(v));
-  if(v==='cart'){const deck=sub==='deck';$$('#cartTabs a').forEach(a=>a.classList.toggle('on',a.hash===(deck?'#cart/deck':'#cart')));$('#cartBody').classList.toggle('hide',deck);$('#deckBody').classList.toggle('hide',!deck);if(deck)fillDeckGames();else renderCart()}
+  if(v==='cart'){const deck=sub==='deck';$('#cartBody').classList.toggle('hide',deck);$('#deckBody').classList.toggle('hide',!deck);if(deck)fillDeckGames();else renderCart()}
+  const sectionNav=$('#sectionNav');sectionNav.classList.toggle('hide',!ME);
+  $('#sectionNav a').forEach(a=>{const h=a.hash;const active=h==='#cart'?(v==='cart'&&sub!=='deck'):h==='#account/payouts'?(v==='account'&&sub==='payouts'):h.startsWith('#account/')?(v==='account'&&(sub||'purchases')===h.slice(9)):false;a.classList.toggle('on',active)});
+  $('#globalPayTab').classList.toggle('hide',!BH.payments);
   $('#cartL').classList.toggle('on',v==='cart');$('#hero').classList.toggle('hide',!heroOn()||CATG!=='popular');
   if(v==='account'){acTab=['purchases','listings','wishlist','offers','shipping','settings','tools',...(BH.payments?['payouts']:[])].includes(sub)?sub:'purchases';acRefresh=0;renderAccount()}
   if(v==='orders'&&ME)Promise.all([BH.sales(),loadUnread(),loadProbs()]).then(async([x])=>{SALES=x;await loadBuyers();renderOrders()}).catch(()=>{});VIEWS.forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));$$('#nav > a:not(.acct)').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));$('#more2').classList.toggle('on',(innerWidth<=480&&['stock','orders'].includes(v)));$('#more2').open=false;paintCartN();
