@@ -53,7 +53,8 @@ nav a.on,.more.on summary{color:var(--ink)}
 .more div a:hover{background:var(--soft)}
 @media(max-width:700px){.seg{order:3;flex:1 1 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.seg button{padding:0 4px;font-size:14px;justify-content:center}.seg button i{display:none}.top .row{justify-content:space-between;flex-wrap:wrap}nav a,.more summary{padding:8px 7px}.logo{font-size:17px}}
 @media(max-width:380px){.seg button{font-size:13px;padding:0 2px;white-space:nowrap;letter-spacing:-.01em}}
-@media(max-width:340px){.logo span{display:none}}@media(max-width:480px){.top .row{flex-wrap:wrap}nav{margin-left:auto}.dgrid .art{max-width:150px}}
+@media(max-width:340px){.logo span{display:none}}
+.game-start-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}.game-start-options button{min-height:54px;border:1px solid var(--ln);border-radius:12px;background:var(--panel);color:var(--ink);font-weight:650}@media(max-width:480px){.top .row{flex-wrap:wrap}nav{margin-left:auto}.dgrid .art{max-width:150px}}
 main{max-width:1200px;margin:auto;padding:24px max(4vw,16px) 60px}
 .pn{padding:0}
 .search{position:relative;margin-bottom:22px}
@@ -331,6 +332,7 @@ body.picking{padding-bottom:190px}body.picking .bnav{display:none}
 .acct{color:var(--ink)!important;background:var(--soft);border-radius:99px!important;padding:6px 12px!important;margin-left:6px;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .acct.on{background:var(--ink);color:var(--bg)!important}
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--ln);margin:18px 0;overflow-x:auto;scrollbar-width:none}
+#cartTabs,#acTabs{position:sticky;top:calc(var(--topH,0px) + 2px);z-index:8;background:var(--bg);padding:6px 0;box-shadow:0 1px 0 var(--ln)}
 .tabs a{flex:none;padding:10px 12px;text-decoration:none;color:var(--mut);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
 .tabs a.on{color:var(--ink);border-color:var(--ink)}
 .cats{margin:0 0 14px}.cats a{flex:none}
@@ -649,7 +651,6 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <h1 id="acName"></h1>
 <div class="ctl" id="acMeta"></div>
 <div id="awayNote"></div>
-<div class="game-switch"><span>Card game</span><div id="games" class="seg" role="group" aria-label="Choose card game"></div></div>
 <nav class="tabs" id="acTabs" aria-label="Account"><a href="#cart">Cart</a><a href="#account/purchases">Purchases</a><a href="#account/listings">Listings</a><a href="#account/wishlist">Wishlist</a><a href="#account/offers">Offers</a><a href="#account/payouts" id="payTab" class="hide">Payouts</a><a href="#account/shipping">Shipping</a><a href="#account/settings">Settings</a><a href="#account/tools">Seller tools</a></nav>
 <div id="acBody"></div>
 </div>
@@ -889,6 +890,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <a href="#account" data-v="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span id="bAcct">Sign in</span></a>
 </nav>
 
+<div class="dlg hide" id="gameStart" role="dialog" aria-modal="true" aria-labelledby="gameStartTitle"><div class="dbox"><h2 id="gameStartTitle">Choose your card game</h2><p class="st">Binderhub will open with this game's cards, marketplace and wishlist.</p><div id="gameStartOptions" class="game-start-options"></div></div></div>
 <div class="dlg hide" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dName"><div class="dbox" id="dbox"></div></div>
 <div class="dlg hide" id="phv" style="z-index:50" role="dialog" aria-modal="true" aria-label="Photos"><div class="phv"><div class="zw" id="phvZ"><img id="phvImg" alt="Photo of the card for sale"></div><div class="bar"><button class="sm" id="phvP" aria-label="Previous photo">‹</button><span class="st" id="phvC" translate="no"></span><button class="sm" id="phvN" aria-label="Next photo">›</button><button class="sm" id="phvX">Close</button></div></div></div>
 <div class="dlg hide" id="phDlg" style="z-index:45" role="dialog" aria-modal="true" aria-labelledby="phT"><div class="dbox sheet"><div class="dh"><h2 id="phT">Photos</h2><button class="sm" id="phClose">Close</button></div><div id="phBody"></div></div></div>
@@ -1026,7 +1028,7 @@ $('#tUndo').onclick=undo;
 
 /* ---------- catalogue loading ---------- */
 const CAT={},HIST={},loading={};let INDEX=[];
-fetch('data/index.json').then(r=>r.json()).then(j=>{INDEX=j;renderGames()}).catch(()=>{});
+fetch('data/index.json').then(r=>r.json()).then(j=>{INDEX=j;showFirstGamePicker()}).catch(()=>{});
 async function getJSON(url,onP){
   const r=await fetch(url);if(!r.ok)throw new Error(r.status);
   const total=+r.headers.get('content-length')||0,rd=r.body?.getReader();
@@ -1093,15 +1095,23 @@ function keyOf(d,i){
 const ck=(d,i)=>d.keys?d.keys[i]:d.blocks?keyOf(d,i):ensureIdx(d).keys[i];
 const refEUR=(d,p)=>p==null?null:d.currency==='USD'?+(p*(+S.fx||0.9)).toFixed(2):p;
 
-/* ---------- game picker ---------- */
+/* ---------- first-visit game selection ---------- */
 function renderGames(){
-  $('#games').innerHTML=GAMES.map(([k,t,c])=>`<button data-gm="${k}" class="${G===k?'on':''}" aria-pressed="${G===k}" style="--c:${c}"><i></i>${t}</button>`).join('');
-  document.documentElement.style.setProperty('--gc',GN[G][2]);
-  requestAnimationFrame(()=>{const bx=$('#games'),on=bx.querySelector('.on');if(on&&bx.scrollWidth>bx.clientWidth){const r=on.getBoundingClientRect(),br=bx.getBoundingClientRect();if(r.left<br.left||r.right>br.right)bx.scrollLeft+=r.left-br.left-(br.width-r.width)/2}if(typeof tabFade==='function')tabFade(bx)});
+  const box=$('#gameStartOptions');if(!box)return;
+  box.innerHTML=GAMES.map(([k,t,c])=>`<button type="button" data-gm="${k}" style="--c:${c}">${t}</button>`).join('');
 }
-$('#games').addEventListener('scroll',()=>tabFade($('#games')),{passive:true});
-$('#games').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.gm===G)return;G=b.dataset.gm;try{localStorage.setItem('bh-g',G)}catch(e){}cq.value='';DECK=null;STAPLE=false;setDeckUI(null);shown=PAGE;page=0;sel.clear();if($('#csv').value===lastSample){$('#csv').value='';$('#prev2').innerHTML='';$('#doImport').disabled=true}renderGames();route();openGame();renderStock();renderRule();swish([$('#v-'+curView())])});
-
+$('#gameStartOptions').addEventListener('click',e=>{
+  const b=e.target.closest('[data-gm]');if(!b)return;
+  G=b.dataset.gm;try{localStorage.setItem('bh-g',G)}catch(e){}
+  $('#gameStart').classList.add('hide');
+  document.documentElement.style.setProperty('--gc',GN[G][2]);
+  cq.value='';DECK=null;STAPLE=false;setDeckUI(null);shown=PAGE;page=0;sel.clear();
+  openGame();renderStock();renderRule();route();
+});
+function showFirstGamePicker(){
+  let chosen=false;try{chosen=!!localStorage.getItem('bh-g')}catch(e){}
+  if(!chosen){renderGames();$('#gameStart').classList.remove('hide')}
+}
 /* ---------- catalogue view ---------- */
 const cq=$('#cq');const PAGE=60;let shown=PAGE,results=[],view=null;
 const numSort=(a,b)=>{const x=/(\d+)/.exec(a[2]),y=/(\d+)/.exec(b[2]);return (x?+x[1]:0)-(y?+y[1]:0)||String(a[2]).localeCompare(b[2])};
