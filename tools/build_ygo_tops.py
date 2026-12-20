@@ -161,7 +161,7 @@ def make_stats(rows, zone="all_cards"):
             "copies_total": sum(counts),
             "average_copies": round(sum(counts) / total, 2) if total else 0,
             "ratios": {str(k): ratios[k] for k in sorted(ratios) if k > 0},
-            "most_common_ratio": (ratios.most_common(1)[0][0] if ratios else 0),
+            "most_common_ratio": (Counter(n for n in counts if n > 0).most_common(1)[0][0] if present else 0),
         })
     return sorted(cards, key=lambda x: (-x["inclusion_pct"], -x["average_copies"], x["name"]))
 
