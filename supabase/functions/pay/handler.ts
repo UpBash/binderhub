@@ -186,9 +186,11 @@ export function makeHandler(sql: Sql, env: Env, fetchFn: typeof fetch = fetch) {
 
   // transfers to sellers and refunds to buyers, queued by the database
   async function jobs(req: Request) {
+    // This worker can execute money movement. Never let an ordinary signed-in user trigger it.
     const cron = env('CRON_SECRET');
     const given = req.headers.get('x-cron-secret');
-    if (!(cron && given && sameText(given, cron))) await user(req);
+    if (!cron) throw new PayError(503, 'Payment worker is not configured');
+    if (!given || !sameText(given, cron)) throw new PayError(401, 'Invalid worker credential');
     const [{ j }] = await sql`select public.pay_jobs_claim(20) as j`;
     const list = j as { id: number; kind: string; order_id: number; payment_id: number; amount_cents: number;
       destination: string | null; payment_intent: string | null; charge: string | null }[];
