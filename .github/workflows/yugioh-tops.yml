@@ -1,9 +1,14 @@
-name: Refresh Yu-Gi-Oh! TCG top-cut search index
+name: Rebuild Yu-Gi-Oh! TCG tournament index
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "41 6 * * 1"
+  push:
+    branches:
+      - feature/dev-work
+    paths:
+      - "data/yugioh/tournament-decks/**"
+      - "tools/build_ygo_tops.py"
+      - "data/yugioh/cat.json"
 
 permissions:
   contents: write
@@ -21,9 +26,11 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - name: Validate index builder
+        run: python3 -m unittest discover -s tests -p 'test_ygo_tops.py'
       - name: Build TCG tournament index
         run: python3 tools/build_ygo_tops.py
-      - name: Commit refreshed index when changed
+      - name: Commit generated index when changed
         run: |
           if git diff --quiet -- data/yugioh/tournament-decks.json data/yugioh/archetypes.json data/yugioh/source/cards-tcg.json; then
             echo "Tournament index is unchanged."
@@ -32,5 +39,5 @@ jobs:
           git config user.name "Cardstoa data bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/yugioh/tournament-decks.json data/yugioh/archetypes.json data/yugioh/source/cards-tcg.json
-          git commit -m "data(yugioh): refresh TCG top-cut search index"
+          git commit -m "data(yugioh): rebuild TCG tournament index"
           git push
