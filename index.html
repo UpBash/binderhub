@@ -78,6 +78,11 @@ main{max-width:1200px;margin:auto;padding:24px max(4vw,16px) 60px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
 .bar input[type=search]{flex:1 1 240px}
 .scroll{overflow-x:auto}
+.cardcell{display:flex;align-items:center;gap:10px;min-width:0}
+.cardcell>span:last-child{display:grid;min-width:0;gap:3px}
+.mini-art{display:block;flex:0 0 48px;width:48px;aspect-ratio:63/88;overflow:hidden;border-radius:5px;background:var(--soft);border:1px solid var(--ln)}
+.mini-art img{display:block;width:100%;height:100%;object-fit:cover}
+.mini-art.missing{display:none}
 .cart-viewbar{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0 0 12px}
 .cart-viewbar .seg{margin:0}
 .cart-grid .scroll{overflow:visible}
@@ -2147,6 +2152,9 @@ async function renderCart(){
   box.classList.toggle('cart-grid',cartView==='grid');
   if(!CART.length){box.innerHTML=`<div class="empty"><h3>Your cart is empty</h3><p><a class="btn pri" href="#cards/popular">Browse cards</a></p><a href="#cart/deck">Buy a deck</a></div>`;return}
   const tok=++cartTok;if(!box.innerHTML)box.innerHTML='<p class="st">Loading…</p>';
+  const cartGames=[...new Set(CART.map(x=>x.game))];
+  await Promise.all(cartGames.map(g=>loadGame(g).then(d=>{ensureIdx(d);loadImgs(d)}).catch(()=>{})));
+  if(tok!==cartTok)return;
   // check prices and stock again: listings change while they wait in a cart
   let live=null,st={};
   try{live=new Map((await BH.listingsByIds(CART.map(x=>x.id))).map(l=>[l.id,l]))}catch(e){}
@@ -2544,7 +2552,11 @@ async function shareShop(){const url=location.origin+location.pathname+'#seller/
 /* account page */
 const OST={awaiting_payment:['Awaiting payment','st'],placed:['Waiting for seller',''],shipped:['On its way',''],received:['Received','up'],cancelled:['Cancelled','st']};
 const PAYOUT={held:'Paid · held until delivery',transferring:'Payout on its way',transferred:'Paid out',refunding:'Refund on its way',refunded:'Refunded',failed:'Payment problem: we are looking into it'};
-const cardCell=o=>`<button class="lk" data-card="${esc(o.game)}|${esc(o.card_key)}" translate="no">${esc(o.card_name)}</button><div class="st">${cardLine(o)}</div>`;
+const cardCell=o=>{
+  const d=CAT[o.game];let thumb='';
+  if(d){const i=d.byKey&&d.byKey.get(o.card_key);if(i!=null){const c=d.cards[i],src=c[5]&&IMG[o.game]?IMG[o.game](String(c[5])):'';thumb=src?`<span class="mini-art"><img src="${esc(src)}" alt="" loading="lazy" onerror="this.closest('.mini-art')?.classList.add('missing')"></span>`:''}}
+  return `<div class="cardcell">${thumb}<span><button class="lk" data-card="${esc(o.game)}|${esc(o.card_key)}" translate="no">${esc(o.card_name)}</button><span class="st">${cardLine(o)}</span></span></div>`;
+};
 const setMeta=()=>$('#acMeta').textContent=[PROFILE?.country,PROFILE?.created_at&&'Member since '+new Date(PROFILE.created_at).toLocaleDateString(LOC,{month:'long',year:'numeric'}),BH.mode==='demo'&&'Demo account'].filter(Boolean).join(' · ');
 async function renderAccount(){
   const out=!ME;$('#acOut').classList.toggle('hide',!out);$('#acIn').classList.toggle('hide',out);if(out)return;
@@ -2588,7 +2600,7 @@ async function renderAccount(){
       put((recv.length||made.length)?`${recv.length?`<h3 class="sec">Offers on your listings${np?` <span class="mbadge">${np}</span>`:''}</h3>${tbl(recv,'buyer',sell)}`:''}${made.length?`<h3 class="sec">Your offers</h3>${tbl(made,'seller',buy)}`:''}<p class="note">An offer waits 3 days for an answer. Once accepted, the buyer has 48 hours to buy at that price.</p>`
         :`<div class="empty"><h3>No offers yet</h3><p class="st">Use “Make offer” in a card's “For sale” list.</p></div>`);
     }else if(tab==='wishlist'){
-      const [ws,fl]=await Promise.all([BH.wishlist(),BH.following().catch(()=>[])]);FOLLOWING=fl;WISH=new Map(ws.map(x=>[x.game+'|'+x.card_key,x]));const low=ws.length?await BH.lowest(ws):{};await Promise.all([...new Set(ws.map(w=>w.game))].map(g=>loadGame(g).catch(()=>0)));
+      const [ws,fl]=await Promise.all([BH.wishlist(),BH.following().catch(()=>[])]);FOLLOWING=fl;WISH=new Map(ws.map(x=>[x.game+'|'+x.card_key,x]));const low=ws.length?await BH.lowest(ws):{};await Promise.all([...new Set(ws.map(w=>w.game))].map(g=>loadGame(g).then(d=>{ensureIdx(d);loadImgs(d)}).catch(()=>0)));
       const wg=GAMES.map(x=>x[0]).filter(g=>ws.some(w=>w.game===g));if(!wg.includes(WL.g))WL.g=wg.includes(G)?G:wg[0];
       if(tok!==acTok)return;if(DK&&DK.wish)DK=null;
       put(`${ws.length?`<form class="wlbuy" id="wlF"><b>Buy my wishlist</b> <span class="st">The cheapest sellers, postage included</span>
