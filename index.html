@@ -562,6 +562,8 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 .smore{margin-top:12px;border-top:1px solid var(--ln);padding-top:4px}
 .smore>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 .smore>summary::-webkit-details-marker{display:none}.smore>summary::after{content:'';width:7px;height:7px;margin-left:10px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);transition:transform .2s}.smore[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}
+
+.meta-panel{margin:-10px 0 20px;padding:14px;border:1px solid var(--ln);border-radius:14px;background:var(--bg)}.meta-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}.meta-head>div{display:grid;gap:3px}.meta-head small,.meta-foot{color:var(--mut);font-size:12px}.meta-head label{display:flex;align-items:center;gap:7px;color:var(--mut);font-size:12px}.meta-head select{max-width:170px}.meta-row{display:grid;grid-template-columns:minmax(0,1fr) 70px 90px 90px;gap:8px;align-items:center;padding:8px 2px;border-top:1px solid var(--ln);font-size:13px}.meta-row b{font-weight:600}.meta-row span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.meta-row.head{color:var(--mut);font-size:11px;font-weight:600}.meta-foot{display:block;margin-top:10px}@media(max-width:520px){.meta-row{grid-template-columns:minmax(0,1fr) 56px 66px 68px;font-size:12px}.meta-head{align-items:flex-start}.meta-head label{display:grid;gap:3px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -577,7 +579,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <div class="hero hide" id="hero"><div><h2>Buy and sell trading cards across Europe</h2><div class="bar" style="margin-top:16px"><a class="btn pri" href="#sell">Start selling</a><a class="btn" href="#cards/popular" id="heroGo">Browse cards</a></div></div>
 <div class="fan" aria-hidden="true"><i style="--c:#8b3fd1;transform:rotate(-16deg)"></i><i style="--c:#c99700;transform:rotate(-5deg)"></i><i style="--c:#d9480f;transform:rotate(6deg)"></i><i style="--c:#1d5fd8;transform:rotate(17deg)"></i></div>
 <button class="x" id="heroX" aria-label="Hide this introduction">×</button></div>
-<div class="search"><input type="search" id="cq" placeholder="Search any card or number" aria-label="Search cards" role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false" autocomplete="off"><button type="button" class="scanb" id="scanBtn" aria-label="Scan a card" title="Scan a card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg></button><div class="sugg hide" id="sugg" role="listbox" aria-label="Suggestions"></div></div>
+<div class="search"><input type="search" id="cq" placeholder="Search any card or number" aria-label="Search cards" role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false" autocomplete="off"><button type="button" class="scanb" id="scanBtn" aria-label="Scan a card" title="Scan a card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg></button><div class="sugg hide" id="sugg" role="listbox" aria-label="Suggestions"></div></div><div class="meta-panel hide" id="metaPanel" aria-live="polite"><div class="meta-head"><div><strong id="metaTitle">Tournament results</strong><small id="metaSummary"></small></div><label>Format <select id="metaFormat" aria-label="Tournament format"></select></label></div><div class="meta-table" id="metaRows"></div><small class="meta-foot">Based on imported, source-attributed TCG tournament decklists. Inclusion is the percentage of lists containing the card; average copies includes lists with zero copies.</small></div>
 <nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards/popular" data-cat="popular">Popular</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/all" data-cat="">All cards</a><details class="more" style="margin-left:auto"><summary>More views</summary><div><a href="#cards/rising">Rising this week</a><a href="#cards/upcoming">Upcoming</a><a href="#cards/listed">Just listed</a><a href="#cards/lots">Lots</a></div></details></nav>
 <h1 id="cT">Loading…</h1>
 <div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="deckBtn" class="hide">Decks</button><button id="stapleBtn" class="hide" aria-pressed="false">Staples</button><button id="bulkBtn">Sell several</button><button id="fBtn">Sort and more</button><button id="clrBtn" class="hide">Clear</button><button id="saveQ" class="hide" title="Get a note when new cards for this search go on sale">🔔 Save search</button></div>
@@ -1327,13 +1329,37 @@ cq.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==cq)hi
 $('#sugg').addEventListener('pointerdown',e=>e.preventDefault());
 $('#sugg').addEventListener('click',e=>{const b=e.target.closest('.sg');if(!b)return;hideSugg();
   if(b.hasAttribute('data-sgall')){cq.blur();location.hash='cards/all';$('#grid').scrollIntoView({block:'start'});return}openCard(G,SG[+b.dataset.sg])});
+/* competitive TCG deck statistics, loaded from curated tournament imports */
+let META_INDEX=null,META_FORMAT='';
+async function loadMetaIndex(){if(META_INDEX)return META_INDEX;try{const r=await fetch('data/yugioh/archetypes.json');if(!r.ok)throw Error('not available');META_INDEX=await r.json();return META_INDEX}catch(e){META_INDEX={archetypes:{}};return META_INDEX}}
+function renderMetaStats(){
+  const panel=$('#metaPanel');if(G!=='yugioh'){panel.classList.add('hide');return}
+  const q=cq.value.trim().toLowerCase();if(q.length<2){panel.classList.add('hide');return}
+  loadMetaIndex().then(data=>{
+    if(G!=='yugioh'||cq.value.trim().toLowerCase()!==q)return;
+    const entries=Object.entries(data.archetypes||{}).filter(([name,a])=>name.toLowerCase().includes(q)||(a.aliases||[]).some(x=>x.includes(q)));
+    if(!entries.length){panel.classList.add('hide');return}
+    entries.sort((a,b)=>a[0].toLowerCase().indexOf(q)-b[0].toLowerCase().indexOf(q)||b[1].deck_count-a[1].deck_count);
+    const [name,arch]=entries[0],formats=arch.formats||{},ids=Object.keys(formats).sort().reverse();
+    if(!ids.length){panel.classList.add('hide');return}
+    if(!ids.includes(META_FORMAT))META_FORMAT=ids[0];
+    $('#metaTitle').textContent=name+' · tournament card ratios';
+    $('#metaSummary').textContent=arch.deck_count+' topping decklists indexed · latest '+(arch.latest_result||'');
+    $('#metaFormat').innerHTML=ids.map(id=>'<option value="'+esc(id)+'" '+(id===META_FORMAT?'selected':'')+'>'+esc(formats[id].label||id)+' ('+formats[id].deck_count+')</option>').join('');
+    const cards=formats[META_FORMAT].cards||[];
+    $('#metaRows').innerHTML='<div class="meta-row head"><b>Card</b><span>Lists</span><span>Avg. copies</span><span>Common</span></div>'+
+      cards.slice(0,16).map(c=>'<div class="meta-row"><b>'+esc(c.name)+'</b><span>'+c.inclusion_pct+'%</span><span>'+c.average_copies+'</span><span>'+c.most_common_ratio+' copies</span></div>').join('');
+    panel.classList.remove('hide');
+  });
+}
+$('#metaFormat').addEventListener('change',()=>{META_FORMAT=$('#metaFormat').value;renderMetaStats()});
 /* theme: follow the device, or always light, or always dark */
 function paintTheme(){const t=document.documentElement.dataset.theme||'auto';$$('[data-th]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===t))}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(!b)return;const t=b.dataset.th;
   if(t==='auto'){delete document.documentElement.dataset.theme;try{localStorage.removeItem('bh-theme')}catch(x){}}else{document.documentElement.dataset.theme=t;try{localStorage.setItem('bh-theme',t)}catch(x){}}
   paintTheme();if(dc)drawChart()});
 paintTheme();
-let qt;cq.addEventListener('input',()=>{clearTimeout(sgT);sgT=setTimeout(paintSugg,60);if(CATG)location.hash='cards/all';clearTimeout(qt);qt=setTimeout(()=>{shown=PAGE;if(!$('#setsDlg').classList.contains('hide'))renderSets();runQuery()},120)});
+let qt;cq.addEventListener('input',()=>{clearTimeout(sgT);sgT=setTimeout(paintSugg,60);renderMetaStats();if(CATG)location.hash='cards/all';clearTimeout(qt);qt=setTimeout(()=>{shown=PAGE;if(!$('#setsDlg').classList.contains('hide'))renderSets();runQuery()},120)});
 ['#cRar','#cVar','#cSort'].forEach(s=>$(s).addEventListener('input',()=>{shown=PAGE;runQuery()}));
 $('#more').onclick=()=>{shown+=PAGE;renderGrid(true)};
 $('#grid').addEventListener('click',e=>{const b=e.target.closest('.tile');if(!b)return;if(BULK){pickTile(b);return}const g=G,i=+b.dataset.i;if(CAT[g])openCard(g,i);else{b.style.opacity=.5;loadGame(g).then(()=>{b.style.opacity='';if(g===G)openCard(g,i)})}});
