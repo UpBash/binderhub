@@ -42,6 +42,7 @@ input,select,textarea{min-height:44px;padding:8px 12px;border:1px solid var(--ln
 .seg button{flex:none;min-height:38px;border-radius:99px;background:none;color:var(--mut);display:flex;gap:6px;align-items:center;padding:0 11px}
 .seg button i{width:8px;height:8px;border-radius:50%;background:var(--c);opacity:0}
 .seg button.on{background:var(--soft);color:var(--ink)}.seg button.on i{opacity:1}
+.game-switch{margin:18px 0 8px;padding:12px 14px;border:1px solid var(--ln);border-radius:12px;background:var(--panel)}.game-switch>span{display:block;color:var(--mut);font-size:13px;font-weight:600;margin:0 0 8px}.game-switch .seg{display:flex;flex-wrap:wrap;gap:6px}.game-switch .seg button{border:1px solid var(--ln);min-height:40px;padding:0 14px}.game-switch .seg button.on{border-color:var(--gc)}
 nav{display:flex;gap:2px;align-items:center}
 nav a,.more summary{color:var(--mut);text-decoration:none;padding:8px 10px;border-radius:8px;font-weight:600;cursor:pointer;list-style:none;white-space:nowrap}
 .more summary::-webkit-details-marker{display:none}
@@ -565,7 +566,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <body>
 <header class="top"><div class="row">
 <a class="logo" href="#cards" aria-label="Binderhub"><i></i><span>Binderhub</span></a>
-<div id="games" class="seg" role="group" aria-label="Card game"></div>
+
 <nav id="nav"><a href="#cards">Cards</a><a href="#sell" class="sellb">Sell</a><a href="#stock" class="wide">Stock</a><a href="#orders" class="wide">Orders</a>
 <details class="more" id="more2"><summary>More</summary><div><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><a href="#stores">Stores and events</a><label class="mlang"><span>Language</span><select id="langSel2" class="langsel" aria-label="Language"></select></label><span class="mlang mth"><span>Theme</span><span class="th3" role="group" aria-label="Theme"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">Light</button><button type="button" data-th="dark">Dark</button></span></span></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
 </div></header>
@@ -648,6 +649,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <h1 id="acName"></h1>
 <div class="ctl" id="acMeta"></div>
 <div id="awayNote"></div>
+<div class="game-switch"><span>Card game</span><div id="games" class="seg" role="group" aria-label="Choose card game"></div></div>
 <nav class="tabs" id="acTabs" aria-label="Account"><a href="#cart">Cart</a><a href="#account/purchases">Purchases</a><a href="#account/listings">Listings</a><a href="#account/wishlist">Wishlist</a><a href="#account/offers">Offers</a><a href="#account/payouts" id="payTab" class="hide">Payouts</a><a href="#account/shipping">Shipping</a><a href="#account/settings">Settings</a><a href="#account/tools">Seller tools</a></nav>
 <div id="acBody"></div>
 </div>
@@ -3276,6 +3278,7 @@ function route(){const lm=location.hash.match(/^#list\/([a-z]+)\/([zt][A-Za-z0-9
   const mm=location.hash.match(/^#msg\/(\d+)$/);if(mm){history.replaceState(null,'',location.pathname+location.search+'#account/purchases');PENDMSG=+mm[1]}
   const cm=location.hash.match(/^#card\/([a-z]+)\/(.+)$/);if(cm){history.replaceState(null,'',location.pathname+location.search+'#cards');let k=cm[2];try{k=decodeURIComponent(k)}catch(e){}openByKey(cm[1]+'|'+k)}
   const lv=location.hash.match(/^#lot\/(\d+)$/);if(lv){history.replaceState(null,'',location.pathname+location.search+'#cards/lots');openLot(+lv[1])}
+  if(location.hash==='#cart/wishlist'){history.replaceState(null,'',location.pathname+location.search+'#account/wishlist')}
   const v=curView(),sub=location.hash.slice(1).split('/')[1];
   if(v==='cards'){const c=['popular','rising','new','upcoming','deals','listed','lots'].includes(sub)?sub:sub==='all'?'':'popular';CATG=c;renderCat()}const TOOLV=['import','pricing','api','fees','admin','stats'];$('#acct').classList.toggle('on',v==='account'||TOOLV.includes(v));
   if(v==='cart'){const deck=sub==='deck';$$('#cartTabs a').forEach(a=>a.classList.toggle('on',a.hash===(deck?'#cart/deck':'#cart')));$('#cartBody').classList.toggle('hide',deck);$('#deckBody').classList.toggle('hide',!deck);if(deck)fillDeckGames();else renderCart()}
