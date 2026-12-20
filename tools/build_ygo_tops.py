@@ -152,7 +152,7 @@ def main():
         stats[card] = {
             "top_deck_count": len(by_deck),
             "weighted_presence": round(sum(by_deck.values()), 2),
-            "top_decks": [k for k, _ in by_deck.most_common(8)]
+            "top_decks": [k for k, _ in by_deck.most_common(8)],\n            "copies_total": sum(card_copies[card].values())
         }
     archetypes = {}
     for name, rows in sorted(archetype_decks.items()):
