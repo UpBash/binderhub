@@ -78,6 +78,18 @@ main{max-width:1200px;margin:auto;padding:24px max(4vw,16px) 60px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
 .bar input[type=search]{flex:1 1 240px}
 .scroll{overflow-x:auto}
+.cart-viewbar{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0 0 12px}
+.cart-viewbar .seg{margin:0}
+.cart-grid .scroll{overflow:visible}
+.cart-grid table.stack{display:block}
+.cart-grid .stack thead{display:none}
+.cart-grid .stack tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px}
+.cart-grid .stack tr{display:flex;flex-direction:column;gap:5px;border:1px solid var(--ln);border-radius:12px;padding:12px;background:var(--bg)}
+.cart-grid .stack td{display:block;border:0;padding:2px 0;text-align:start}
+.cart-grid .stack td::before{display:none}
+.cart-grid .stack td:first-child{padding-bottom:8px;border-bottom:1px solid var(--ln)}
+.cart-grid .stack td.num{text-align:start}
+.cart-grid .stack td:last-child{padding-top:8px}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-size:13px;color:var(--mut);font-weight:500;padding:8px;border-bottom:1px solid var(--ln);white-space:nowrap}
 td{padding:10px 8px;border-bottom:1px solid var(--ln);vertical-align:middle}
@@ -108,10 +120,17 @@ td input.q{width:60px}
 .tile .sub b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .prices{display:flex;gap:32px;margin-top:10px}.prices .big{margin:0}.prices>div>.st{display:block}
 .tile .of{min-height:19px}.tile .of .from{color:var(--ok)}.tile .of .none{font-style:italic}
-.art{aspect-ratio:63/88;border-radius:10px;overflow:hidden;position:relative;background:var(--soft);transition:transform .15s}
-.tile:hover .art{transform:translateY(-2px)}
+.art{aspect-ratio:63/88;border-radius:10px;overflow:hidden;position:relative;background:var(--soft);transition:transform .18s ease,filter .18s ease;transform-style:preserve-3d;--shine-x:50%;--shine-y:35%;--tilt-x:0deg;--tilt-y:0deg}
+.tile:hover .art{transform:translateY(-2px) rotateX(var(--tilt-y)) rotateY(var(--tilt-x)) scale(1.025)}
 .art .spr{position:absolute;inset:0;background-repeat:no-repeat;background-color:var(--soft)}
 .art img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1}
+.art[data-fx]::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;opacity:.5;mix-blend-mode:screen;background:radial-gradient(ellipse at var(--shine-x) var(--shine-y),#fff9,transparent 48%)}
+.art[data-fx="holo"]::after{opacity:.34;background:linear-gradient(125deg,transparent 22%,#fff8 42%,transparent 58%),radial-gradient(ellipse at var(--shine-x) var(--shine-y),#fff9,transparent 52%)}
+.art[data-fx="gold"]::after{opacity:.42;background:linear-gradient(125deg,transparent 18%,#ffe8a8a8 42%,#fff7 48%,transparent 65%),radial-gradient(ellipse at var(--shine-x) var(--shine-y),#fff9,transparent 48%)}
+.art[data-fx="rainbow"]::after{opacity:.48;background:repeating-linear-gradient(118deg,transparent 0 12px,#fff5 14px,transparent 18px 30px),linear-gradient(115deg,#ff4b8b55,#ffd65b55,#58e5d055,#6d8dff55,#d86bff55);background-blend-mode:screen}
+.art[data-fx="texture"]::after{opacity:.38;background:repeating-linear-gradient(35deg,transparent 0 5px,#fff4 6px,transparent 7px 12px),repeating-linear-gradient(125deg,transparent 0 9px,#fff3 10px,transparent 11px 18px),radial-gradient(ellipse at var(--shine-x) var(--shine-y),#fff9,transparent 52%)}
+.art[data-fx="full"]::after{opacity:.62;background:repeating-linear-gradient(120deg,transparent 0 8px,#fff7 9px,transparent 11px 18px),linear-gradient(135deg,#ff6ec755,#ffe66d55,#6df5d755,#72a4ff55,#d68aff55),radial-gradient(ellipse at var(--shine-x) var(--shine-y),#fff,transparent 48%);background-blend-mode:screen}
+@media(hover:none){.tile:hover .art{transform:none}}
 .tile .rbw{display:flex;justify-content:flex-end;height:20px;transition:transform .15s}
 .tile:hover .rbw{transform:translateY(-2px)}
 .tile .rb{font:800 12px/20px var(--f);letter-spacing:.06em;padding:0 9px 0 17px;border-radius:7px 7px 0 0;clip-path:polygon(9px 0,100% 0,100% 100%,0 100%);background:var(--ink);color:var(--bg)}
@@ -1200,14 +1219,32 @@ function runQuery(){
   $('#setBtn').textContent=q||narrow?'Browse sets':'Change set';setDeckUI(d);$('#saveQ').classList.toggle('hide',!q||q.length<2);
   renderGrid();
 }
+function rarityFx(g,r){
+  const x=String(r||'').toLowerCase();
+  if(/starlight|quarter century|qcr|10000|ghost/.test(x))return 'full';
+  if(/ultimate|collector|god rare|signature/.test(x))return 'texture';
+  if(/secret|prismatic|parallel|starfoil|shatterfoil|mosaic|treasure/.test(x))return 'rainbow';
+  if(/ultra|gold|platinum/.test(x))return 'gold';
+  if(/super|holo|illustration|radiant|double rare|rare/.test(x))return 'holo';
+  return '';
+}
 function artHTML(d,i,big){
-  const c=d.cards[i],s=d.sets[c[1]];
+  const c=d.cards[i],s=d.sets[c[1]],fx=rarityFx(d.key,c[3]),fxAttr=fx?` data-fx="${fx}"`:'';
   const sp=d.spr&&d.spr.sets[c[1]];
   if(sp&&!sp.m.has(d.rk[i])){const r=d.rk[i],P=d.spr.per,C=d.spr.cols,k=Math.floor(r/P),p=r%P,inS=Math.min(P,sp.n-k*P),rows=Math.ceil(inS/C),col=p%C,row=Math.floor(p/C);
-    return `<div class="art"><div class="spr" style="background-image:url('data/${esc(sp.s[k])}');background-size:${C*100}% ${rows*100}%;background-position:${C>1?col/(C-1)*100:0}% ${rows>1?row/(rows-1)*100:0}%"></div></div>`}
+    return `<div class="art"${fxAttr}><div class="spr" style="background-image:url('data/${esc(sp.s[k])}');background-size:${C*100}% ${rows*100}%;background-position:${C>1?col/(C-1)*100:0}% ${rows>1?row/(rows-1)*100:0}%"></div></div>`}
   const img=imgOK===true&&c[5]?`<img src="${esc(IMG[d.key](String(c[5])))}" alt="" loading="lazy" onerror="this.remove()">`:'';
-  return `<div class="art"><div class="fb">${big?`<strong>${esc(c[0])}</strong>`:''}<span class="no">${esc(c[2])}</span></div>${img}</div>`;
+  return `<div class="art"${fxAttr}><div class="fb">${big?`<strong>${esc(c[0])}</strong>`:''}<span class="no">${esc(c[2])}</span></div>${img}</div>`;
 }
+document.addEventListener('pointermove',e=>{
+  const art=e.target.closest&&e.target.closest('.tile .art');if(!art)return;
+  const r=art.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
+  art.style.setProperty('--shine-x',(x*100).toFixed(1)+'%');art.style.setProperty('--shine-y',(y*100).toFixed(1)+'%');
+  art.style.setProperty('--tilt-x',((x-.5)*9).toFixed(2)+'deg');art.style.setProperty('--tilt-y',((.5-y)*9).toFixed(2)+'deg');
+});
+document.addEventListener('pointerout',e=>{
+  const art=e.target.closest&&e.target.closest('.tile .art');if(art&&(!e.relatedTarget||!art.contains(e.relatedTarget))){art.style.setProperty('--tilt-x','0deg');art.style.setProperty('--tilt-y','0deg')}
+});
 /* short rarity badge on the tile's picture: UC, SR, SCR… (low, mid and high tiers get their own colour) */
 const RAR={Common:'C',Uncommon:'UC',Rare:'R','Super Rare':'SR','Ultra Rare':'UR','Secret Rare':'SCR','Ultimate Rare':'UTR','Ghost Rare':'GR','Gold Rare':'GLR','Gold Secret Rare':'GSR','Ghost/Gold Rare':'GGR','Prismatic Secret Rare':'PSR','Platinum Secret Rare':'PLS','PLatinum Secret Rare':'PLS','Platinum Rare':'PLR','Starlight Rare':'STR',"Collector's Rare":'CR','Quarter Century Secret Rare':'QCR','Ultra Secret Rare':'USR','Extra Secret':'ESR','Extra Secret Rare':'ESR','10000 Secret Rare':'10K','Premium Gold Rare':'PGR',"Ultra Rare (Pharaoh's Rare)":'PHR','Short Print':'SP','Super Short Print':'SSP','Normal Parallel Rare':'NPR','Super Parallel Rare':'SPR','Ultra Parallel Rare':'UPR','Starfoil Rare':'SFR',Starfoil:'SFR','Shatterfoil Rare':'SHR','Mosaic Rare':'MSR','Grand Master Rare':'GMR',
   Mythic:'MR',Special:'SP',
@@ -2106,6 +2143,8 @@ function openParcel(sid,to,buys,pk){const xs=(buys||[]).filter(o=>o.seller_id===
   return {id:Math.min(...os.map(o=>o.id)),cards:os.reduce((a,o)=>a+o.quantity*(o.lot_cards||1),0),value:os.reduce((a,o)=>a+ +o.total,0),paid:os.reduce((a,o)=>a+ +(o.shipping||0),0),tracked:os.some(o=>o.ship_tracked)}}
 async function renderCart(){
   const box=$('#cartBody');paintCartN();
+  let cartView='list';try{cartView=localStorage.getItem('bh-cart-view')==='grid'?'grid':'list'}catch(e){}
+  box.classList.toggle('cart-grid',cartView==='grid');
   if(!CART.length){box.innerHTML=`<div class="empty"><h3>Your cart is empty</h3><p><a class="btn pri" href="#cards/popular">Browse cards</a></p><a href="#cart/deck">Buy a deck</a></div>`;return}
   const tok=++cartTok;if(!box.innerHTML)box.innerHTML='<p class="st">Loading…</p>';
   // check prices and stock again: listings change while they wait in a cart
@@ -2141,7 +2180,8 @@ async function renderCart(){
       +((COPT[sid]||{}).tr&&q.tracked?`<div class="cartop"><label class="chk"><input type="checkbox" data-ctr="${esc(sid)}" checked> Send tracked</label></div>`:'')
       +(must?`<div class="cartop warnbox"><b>Parcels worth more than ${eur(q.limit)} go tracked, but this seller has no tracked postage to your country.</b><label class="chk"><input type="checkbox" data-cun="${esc(sid)}" ${(COPT[sid]||{}).un?'checked':''}> Send untracked at my own risk</label><span class="st">If it gets lost, there is no tracking to prove it was sent.</span></div>`:'')+pkBox(sid)};
   const ok=CART.filter(x=>!x.gone),tot=ok.reduce((a,x)=>a+x.price*x.qty,0),n=ok.reduce((a,x)=>a+x.qty*(x.lot_cards||1),0),sel=new Set(ok.map(x=>x.seller_id)).size,all=tot+post;
-  box.innerHTML=(D?shipBar('shipTo','Ship to',D,'Choose your country to see the postage'):'')
+  box.innerHTML=`<div class="cart-viewbar"><span class="st">Cart display</span><div class="seg" role="group" aria-label="Cart display"><button type="button" data-cart-view="list" aria-pressed="${cartView==='list'}" class="${cartView==='list'?'on':''}">List</button><button type="button" data-cart-view="grid" aria-pressed="${cartView==='grid'}" class="${cartView==='grid'?'on':''}">Grid</button></div></div>`
+    +(D?shipBar('shipTo','Ship to',D,'Choose your country to see the postage'):'')
     +(notes.length?`<div class="changed" role="status"><b>Changed since you added them</b>${notes.slice(0,20).map(t=>`<div class="st">${esc(t)}</div>`).join('')}</div>`:'')
     +[...groups].map(([sid,xs])=>`<h3 class="sec"><button class="lk" data-seller="${esc(sid)}">${esc(xs[0].seller)}</button>${rateChip(st[sid])} <span class="st">· ${eur(xs.filter(x=>!x.gone).reduce((a,x)=>a+x.price*x.qty,0))}</span>${postTxt(sid,gq.get(sid))}</h3>
 <div class="scroll"><table class="stack"><thead><tr><th>Card</th><th>Version</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th><th></th></tr></thead><tbody>${xs.map(x=>`<tr data-ci="${x.id}"><td>${cardCell(x)}${x.gone?'<div><span class="dn">No longer for sale</span></div>':''}</td><td>${vers(x)}</td><td class="num">${x.gone?'—':x.offer?x.qty:`<input class="ed q" type="number" min="1" max="${x.avail}" value="${x.qty}" data-cq aria-label="Quantity">`}</td><td class="num">${eur(x.price)}${x.offer?'<div class="st up">Your offer</div>':''}</td><td class="num"><b>${x.gone?'—':eur(x.price*x.qty)}</b></td><td><button class="sm" data-crm="${x.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>`).join('')
@@ -2154,6 +2194,8 @@ $('#cartBody').addEventListener('change',e=>{const t=e.target;
   if(!t.matches('[data-cq]'))return;const x=CART.find(y=>y.id===+t.closest('[data-ci]').dataset.ci);if(!x)return;
   x.qty=Math.max(1,Math.min(x.avail||1,Math.round(+t.value)||1));saveCart();renderCart()});
 $('#cartBody').addEventListener('click',async e=>{
+  const view=e.target.closest('[data-cart-view]');
+  if(view){const v=view.dataset.cartView;try{localStorage.setItem('bh-cart-view',v)}catch(err){};const body=$('#cartBody');body.classList.toggle('cart-grid',v==='grid');body.querySelectorAll('[data-cart-view]').forEach(b=>{const on=b.dataset.cartView===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});return}
   const rm=e.target.closest('[data-crm]');if(rm){CART=CART.filter(x=>x.id!==+rm.dataset.crm);saveCart();renderCart();return}
   if(e.target.closest('#cartClean')){CART=CART.filter(x=>!x.gone);saveCart();renderCart();return}
   const em=e.target.closest('#cartEmpty');if(em){if(!em.dataset.c){em.dataset.c=1;em.textContent='Confirm: empty cart';return}CART=[];saveCart();renderCart();return}
