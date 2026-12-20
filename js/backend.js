@@ -217,7 +217,7 @@
         if (!api.providers.includes(provider)) fail('This sign-in option is not switched on');
         await load(); await q(sb.auth.signInWithOAuth({ provider, options: { redirectTo: here() } }));
       },
-      async resetPassword(email) { await load(); await q(sb.auth.resetPasswordForEmail(email, { redirectTo: here() })) },
+      async resetPassword(email) { await load(); await q(sb.auth.resetPasswordForEmail(email, { redirectTo: here() + '?auth=recovery' })) },
       async setPassword(password) { if ((password || '').length < 8) fail('Password: at least 8 characters'); await q(sb.auth.updateUser({ password })) },
       async profile() { return q(sb.from('profiles').select('*').eq('id', uid()).single()) },
       async saveProfile(p) {
