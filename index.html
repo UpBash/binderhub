@@ -569,7 +569,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <header class="top"><div class="row">
 <a class="logo" href="#cards" aria-label="Binderhub"><i></i><span>Binderhub</span></a>
 
-<nav id="nav"><a href="#cards">Cards</a><a href="#sell" class="sellb">Sell</a><a href="#stock" class="wide">Stock</a><a href="#orders" class="wide">Orders</a>
+<nav id="nav"><a href="#cards">Cards</a><a href="#sell" class="sellb">Sell</a>
 <details class="more" id="more2"><summary>More</summary><div><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><a href="#stores">Stores and events</a><label class="mlang"><span>Language</span><select id="langSel2" class="langsel" aria-label="Language"></select></label><span class="mlang mth"><span>Theme</span><span class="th3" role="group" aria-label="Theme"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">Light</button><button type="button" data-th="dark">Dark</button></span></span></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
 </div></header>
 <main>
@@ -578,7 +578,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <div class="fan" aria-hidden="true"><i style="--c:#8b3fd1;transform:rotate(-16deg)"></i><i style="--c:#c99700;transform:rotate(-5deg)"></i><i style="--c:#d9480f;transform:rotate(6deg)"></i><i style="--c:#1d5fd8;transform:rotate(17deg)"></i></div>
 <button class="x" id="heroX" aria-label="Hide this introduction">×</button></div>
 <div class="search"><input type="search" id="cq" placeholder="Search any card or number" aria-label="Search cards" role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false" autocomplete="off"><button type="button" class="scanb" id="scanBtn" aria-label="Scan a card" title="Scan a card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg></button><div class="sugg hide" id="sugg" role="listbox" aria-label="Suggestions"></div></div>
-<nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards/popular" data-cat="popular">Most popular</a><a href="#cards/rising" data-cat="rising">Rising this week</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/upcoming" data-cat="upcoming">Upcoming</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/listed" data-cat="listed">Just listed</a><a href="#cards/lots" data-cat="lots">Lots</a><a href="#cards/all" data-cat="">Full Cardlist</a></nav>
+<nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards/popular" data-cat="popular">Popular</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/all" data-cat="">All cards</a><details class="more" style="margin-left:auto"><summary>More views</summary><div><a href="#cards/rising">Rising this week</a><a href="#cards/upcoming">Upcoming</a><a href="#cards/listed">Just listed</a><a href="#cards/lots">Lots</a></div></details></nav>
 <h1 id="cT">Loading…</h1>
 <div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="deckBtn" class="hide">Decks</button><button id="stapleBtn" class="hide" aria-pressed="false">Staples</button><button id="bulkBtn">Sell several</button><button id="fBtn">Sort and more</button><button id="clrBtn" class="hide">Clear</button><button id="saveQ" class="hide" title="Get a note when new cards for this search go on sale">🔔 Save search</button></div>
 <div class="chips" id="chips" role="group" aria-label="Quick filters"></div>
@@ -1809,7 +1809,7 @@ function renderMe(){
   checkAdmin();renderOrders();renderKeys();if(curView()==='account')renderAccount();if(curView()==='cart'&&!location.hash.includes('/deck'))renderCart();if(dc){setWishBtn();loadOffers()}
 }
 BH.init((ev,u,changed)=>{ME=u;if(ev==='PASSWORD_RECOVERY')openAuth('newpass');if(changed)refreshMe();else renderMe()})
-  .then(u=>{ME=u;return refreshMe()}).then(afterOAuth).catch(e=>{console.warn(e);renderMe()});
+  .then(u=>{ME=u;return refreshMe()}).then(()=>{if(new URLSearchParams(location.search).get('auth')==='recovery'){if(ME)openAuth('newpass');else openAuth('signin','This reset link is invalid or has expired. Request a new password reset link.')}}).then(afterOAuth).catch(e=>{console.warn(e);renderMe()});
 
 /* notifications: wishlist matches and order news, checked every minute while the page is open */
 let NOTES=[],nT=0;
@@ -1923,7 +1923,7 @@ $('#authF').addEventListener('submit',async e=>{
   const email=$('#aEmail').value.trim(),password=$('#aPass').value,username=$('#aUser').value.trim();
   try{
     if(aMode==='reset'){await BH.resetPassword(email);okMsg(`If an account exists for ${email}, a reset link is on its way.`);return}
-    if(aMode==='newpass'){await BH.setPassword(password);closeAuth();toast('Password changed',false);return}
+    if(aMode==='newpass'){await BH.setPassword(password);history.replaceState(null,'',location.pathname+location.hash);closeAuth();toast('Password changed',false);return}
     if(aMode==='signup'){const r=await BH.signUp({email,password,username});if(r.needsConfirm){okMsg(`Almost done: open the link we sent to ${email} to confirm your account.`);return}}
     else await BH.signIn({email,password});
     const then=afterAuth;afterAuth=null;$('#authDlg').classList.add('hide');
