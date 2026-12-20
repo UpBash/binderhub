@@ -3,12 +3,11 @@ name: Rebuild Yu-Gi-Oh! TCG tournament index
 on:
   workflow_dispatch:
   push:
-    branches:
-      - feature/dev-work
     paths:
       - "data/yugioh/tournament-decks/**"
       - "tools/build_ygo_tops.py"
       - "data/yugioh/cat.json"
+      - "tests/test_ygo_tops.py"
 
 permissions:
   contents: write
