@@ -56,7 +56,7 @@
 - [ ] **Έλεγχος μεταφράσεων** από άτομα που μιλούν τη γλώσσα (DE, FR, IT, ES).
 
 ## Εφαρμογές Android και iPhone (για αργότερα)
-- [ ] **Δοκιμή στο Android:** από το κινητό άνοιξε https://github.com/UpBash/binderhub/releases/tag/app-latest → κατέβασε το `Binderhub-android.apk` → άνοιξέ το (επίτρεψε την εγκατάσταση από τον browser όταν ρωτήσει).
+- [ ] **Δοκιμή στο Android:** από το κινητό άνοιξε https://github.com/UpBash/binderhub/releases/tag/app-latest → κατέβασε το `Cardstoa-android.apk` → άνοιξέ το (επίτρεψε την εγκατάσταση από τον browser όταν ρωτήσει).
 - [ ] **Google Play:** λογαριασμός developer (25 $ μία φορά). Μετά φτιάχνω υπογεγραμμένη έκδοση για το Play.
 - [ ] **App Store:** Apple Developer (99 $/χρόνο). Χωρίς αυτόν η έκδοση iPhone τρέχει μόνο στον προσομοιωτή.
 - [ ] **Όνομα:** κλείσε το τελικό όνομα (Cardstoa;) πριν την πρώτη δημοσίευση στα stores.
