@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Binderhub uses the camera to scan your cards.</string>
+	<string>Cardstoa uses the camera to scan your cards.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Binderhub lets you choose a photo of a card to scan or to add to a listing.</string>
+	<string>Cardstoa lets you choose a photo of a card to scan or to add to a listing.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Binderhub</string>
+        <string>Cardstoa</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
