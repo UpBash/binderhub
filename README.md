@@ -1,4 +1,4 @@
-# Binderhub (prototype)
+# Cardstoa (prototype)
 
 The owner's to-do list (settings only the owner can make, in Greek) is in [`OWNER_TODO.md`](OWNER_TODO.md).
 
@@ -91,7 +91,7 @@ Without the secret the workflow only warns, and the SQL Editor works as before.
 
 ### Emails from binderhub.eu
 
-Supabase's built-in sender is for testing only: it sends from Supabase's address and only a few emails an hour. Connect your own SMTP service under Authentication → Emails → SMTP Settings (for example Resend: host `smtp.resend.com`, port 465, user `resend`, password = a Resend API key; sender `noreply@binderhub.eu`, name `Binderhub`), after verifying the domain with the DNS records the service gives you. Branded templates are in `supabase/email/`: paste each into Authentication → Emails → Templates (Confirm signup, Reset password, Change email address, Magic link).
+Supabase's built-in sender is for testing only: it sends from Supabase's address and only a few emails an hour. Connect your own SMTP service under Authentication → Emails → SMTP Settings (for example Resend: host `smtp.resend.com`, port 465, user `resend`, password = a Resend API key; sender `noreply@binderhub.eu`, name `Cardstoa`), after verifying the domain with the DNS records the service gives you. Branded templates are in `supabase/email/`: paste each into Authentication → Emails → Templates (Confirm signup, Reset password, Change email address, Magic link).
 
 ### Google and Facebook sign-in
 
@@ -135,7 +135,7 @@ supabase link --project-ref <your-project-ref>
 supabase functions deploy api --no-verify-jwt
 ```
 
-`--no-verify-jwt` is needed because callers send Binderhub API keys, not Supabase sign-in tokens.
+`--no-verify-jwt` is needed because callers send Cardstoa API keys, not Supabase sign-in tokens.
 The endpoint list and examples are on the Seller API page.
 
 ## Cart and “Buy a deck”
@@ -183,13 +183,13 @@ Some things to know:
 
 ## Prices on card tiles
 
-Every card shows two prices: on every tile (full card list and all browse tabs), on the card's page (and for each printing in its table) and in the wishlist. **Trend** is the market reference price (Magic: Cardmarket trend via Scryfall; Yu-Gi-Oh! and One Piece: TCGplayer, converted to euros at the rate in Settings; none for Pokémon). It is updated daily. **From** is the cheapest Binderhub offer, with the number of offers. With no listings the tile says "No offers yet". The offers come from `offer_summary(game, keys)` in `schema.sql`: up to 300 printings per call, for the tiles on screen. They are kept for a minute and refreshed as soon as you list, edit, remove or buy.
+Every card shows two prices: on every tile (full card list and all browse tabs), on the card's page (and for each printing in its table) and in the wishlist. **Trend** is the market reference price (Magic: Cardmarket trend via Scryfall; Yu-Gi-Oh! and One Piece: TCGplayer, converted to euros at the rate in Settings; none for Pokémon). It is updated daily. **From** is the cheapest Cardstoa offer, with the number of offers. With no listings the tile says "No offers yet". The offers come from `offer_summary(game, keys)` in `schema.sql`: up to 300 printings per call, for the tiles on screen. They are kept for a minute and refreshed as soon as you list, edit, remove or buy.
 
 ## Browse categories
 
 The Cards page has tabs (`#cards/popular`, `/rising`, `/new`, `/upcoming`, `/deals`, `/listed`, and last the full card list at `#cards`), per game:
 
-- **Most popular**: printings ranked by distinct buyers (×3), people who wishlisted them (×2) and sellers listing them (×1) on Binderhub in the last 30 days (`popular_cards` in `schema.sql`: counts only, never names). While there is little activity it is topped up with Commander staples by EDHREC rank (Magic), tournament staples (Yu-Gi-Oh!), or the highest-priced / rarest cards of the newest set (Pokémon, One Piece). Each part has its own heading.
+- **Most popular**: printings ranked by distinct buyers (×3), people who wishlisted them (×2) and sellers listing them (×1) on Cardstoa in the last 30 days (`popular_cards` in `schema.sql`: counts only, never names). While there is little activity it is topped up with Commander staples by EDHREC rank (Magic), tournament staples (Yu-Gi-Oh!), or the highest-priced / rarest cards of the newest set (Pokémon, One Piece). Each part has its own heading.
 - **Rising this week**: printings worth at least 1 (EUR or USD) whose reference price changed by 10% or more against the snapshot a week earlier; top 30 risers and fallers (`movers.json`). Shows a "collecting" message until a week of prices exists. Not for Pokémon.
 - **New releases** and **Upcoming**: sets released in the last four months, and sets dated after today. Release dates come from the card data, for One Piece from the official product list, which also adds announced products not in the card data yet (they link to the official page). Pokémon's source lists sets only once released.
 - Set tiles show the product: booster pack or box image (Yu-Gi-Oh! from YGOPRODeck, One Piece from the official site), the official set logo (Pokémon, whose source has no product images) or the set symbol (Magic, likewise). Without a cover (or when it cannot load), a grey tile shows the set name as a watermark.
@@ -253,7 +253,7 @@ Set up (once; until then the bell works as before and no emails go out):
    “Sending access”.
 3. Supabase → Edge Functions → Secrets: add `RESEND_API_KEY` (that key), `SITE_URL` (`https://www.binderhub.eu/`) and
    `CRON_SECRET` (a long random text; the same one as the payments service if it is set up). Optional: `MAIL_FROM`
-   (default `Binderhub <noreply@binderhub.eu>`) and `SITE_NAME`.
+   (default `Cardstoa <noreply@binderhub.eu>`) and `SITE_NAME`.
 4. Deploy the function: `supabase functions deploy mail --no-verify-jwt`. Without the command line: Edge Functions →
    Deploy a new function → Via Editor, name it `mail`, paste `index.ts` and `handler.ts`, and turn off “Verify JWT”.
 5. SQL editor, so it runs every 10 minutes:
@@ -338,7 +338,7 @@ year (`2026-00001`). The first time one is opened it is saved in `invoices` and 
 
 **Problem with an order.** In Purchases, a sent parcel has “Report a problem” (up to 60 days after it was sent):
 what went wrong, the refund asked (up to the parcel total with postage) and up to 4 photos. The seller has 3 days to
-agree or say no (with a reason). The buyer can then ask Binderhub to decide; the owner decides on the dashboard
+agree or say no (with a reason). The buyer can then ask Cardstoa to decide; the owner decides on the dashboard
 (“Problems with orders”), with any refund from €0 to the parcel total. Until it is settled the parcel is not
 marked received by itself. With Stripe payments, a refund comes from the money held for the seller; anything already
 paid out is marked to refund by hand in Stripe. Table `order_problems`; functions `report_problem`,
@@ -472,7 +472,7 @@ then opens that printing, or lists the likely printings when unsure. “Choose a
 
 ## Apps (Android and iPhone)
 
-There are two ways to get Binderhub on a phone, both built from this same site, so every change to the
+There are two ways to get Cardstoa on a phone, both built from this same site, so every change to the
 site reaches them without a new app release:
 
 - **Install from the browser.** The site is an installable web app (`manifest.webmanifest`, `sw.js`, `icons/`).
@@ -491,7 +491,7 @@ Google/Apple sign-in inside the app (email sign-in works) and returning from car
 
 ## Payments (Stripe Connect)
 
-Buyers pay by card at checkout. Binderhub holds the money until the buyer presses “I received it” (or 14 days after
+Buyers pay by card at checkout. Cardstoa holds the money until the buyer presses “I received it” (or 14 days after
 the order was marked shipped), then sends the seller's share to the seller's bank. Cancelling a paid order before it
 ships refunds the buyer. A playset from several sellers is paid in one checkout.
 
@@ -505,7 +505,7 @@ How it works (Stripe's “separate charges and transfers”):
 4. Sellers connect a Stripe Express account under Account → Payouts. Their listings can't be paid for until Stripe has
    switched on their payouts.
 
-Binderhub keeps `PLATFORM_FEE_PERCENT` of each sale (default 3). Stripe's own card fee is charged to Binderhub,
+Cardstoa keeps `PLATFORM_FEE_PERCENT` of each sale (default 3). Stripe's own card fee is charged to Cardstoa,
 so set the fee above it.
 
 Set up:
