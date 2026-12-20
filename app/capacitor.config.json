@@ -15,7 +15,7 @@
   },
   "ios": {
     "contentInset": "never",
-    "scheme": "Cardstoa"
+    "scheme": "Binderhub"
   },
   "plugins": {
     "SplashScreen": {
