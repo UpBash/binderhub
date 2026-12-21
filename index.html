@@ -579,7 +579,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <div class="hero hide" id="hero"><div><h2>Buy and sell trading cards across Europe</h2><div class="bar" style="margin-top:16px"><a class="btn pri" href="#sell">Start selling</a><a class="btn" href="#cards/popular" id="heroGo">Browse cards</a></div></div>
 <div class="fan" aria-hidden="true"><i style="--c:#8b3fd1;transform:rotate(-16deg)"></i><i style="--c:#c99700;transform:rotate(-5deg)"></i><i style="--c:#d9480f;transform:rotate(6deg)"></i><i style="--c:#1d5fd8;transform:rotate(17deg)"></i></div>
 <button class="x" id="heroX" aria-label="Hide this introduction">×</button></div>
-<div class="search"><input type="search" id="cq" placeholder="Search any card or number" aria-label="Search cards" role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false" autocomplete="off"><button type="button" class="scanb" id="scanBtn" aria-label="Scan a card" title="Scan a card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg></button><div class="sugg hide" id="sugg" role="listbox" aria-label="Suggestions"></div></div><div class="meta-panel hide" id="metaPanel" aria-live="polite"><div class="meta-head"><div><strong id="metaTitle">Tournament deck</strong><small id="metaSummary"></small></div><label>Format <select id="metaFormat" aria-label="Tournament format"></select></label></div><div class="meta-actions"><nav class="meta-zones" aria-label="Deck section"><button type="button" data-meta-zone="main" aria-pressed="true">Main</button><button type="button" data-meta-zone="extra" aria-pressed="false">Extra</button><button type="button" data-meta-zone="side" aria-pressed="false">Side</button></nav><button type="button" class="sm" id="metaCopy">Copy suggested list</button></div><div class="meta-table" id="metaRows"></div><small class="meta-foot">Aggregated from verified, imported TCG top-cut decklists. Inclusion = lists playing the card; average copies includes lists with zero copies. Select a format to compare metagames.</small></div>
+<div class="search"><input type="search" id="cq" placeholder="Search cards, numbers or decks" aria-label="Search cards" role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false" autocomplete="off"><button type="button" class="scanb" id="scanBtn" aria-label="Scan a card" title="Scan a card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg></button><div class="sugg hide" id="sugg" role="listbox" aria-label="Suggestions"></div></div><div class="meta-panel hide" id="metaPanel" aria-live="polite"><div class="meta-head"><div><strong id="metaTitle">Tournament deck</strong><small id="metaSummary"></small></div><label>Period <select id="metaFormat" aria-label="Tournament format"></select></label></div><div class="meta-actions"><nav class="meta-zones" aria-label="Deck section"><button type="button" data-meta-zone="main" aria-pressed="true">Main</button><button type="button" data-meta-zone="extra" aria-pressed="false">Extra</button><button type="button" data-meta-zone="side" aria-pressed="false">Side</button></nav><button type="button" class="sm" id="metaCopy">Copy full deck</button></div><div class="meta-table" id="metaRows"></div><small class="meta-foot">Aggregated from verified, imported TCG top-cut decklists. Inclusion = lists playing the card; average copies includes lists with zero copies. Select a format to compare metagames.</small></div>
 <nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards/popular" data-cat="popular">Popular</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/all" data-cat="">All cards</a><details class="more" style="margin-left:auto"><summary>More views</summary><div><a href="#cards/rising">Rising this week</a><a href="#cards/upcoming">Upcoming</a><a href="#cards/listed">Just listed</a><a href="#cards/lots">Lots</a></div></details></nav>
 <h1 id="cT">Loading…</h1>
 <div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="deckBtn" class="hide">Decks</button><button id="stapleBtn" class="hide" aria-pressed="false">Staples</button><button id="bulkBtn">Sell several</button><button id="fBtn">Sort and more</button><button id="clrBtn" class="hide">Clear</button><button id="saveQ" class="hide" title="Get a note when new cards for this search go on sale">🔔 Save search</button></div>
@@ -1303,51 +1303,122 @@ function renderGrid(append){
 const moreIO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&shown<results.length){shown+=PAGE;renderGrid(true)}},{rootMargin:'800px'});moreIO.observe($('#more'));
 /* intent-aware suggestions: deck/archetype first, then matching card printings */
 let SG=[],SGi=-1,sgT;
-let META_INDEX=null,META_FORMAT='',META_ZONE='main',META_MATCH=null;
-async function loadMetaIndex(){if(META_INDEX)return META_INDEX;try{const r=await fetch('data/yugioh/archetypes.json');if(!r.ok)throw Error('not available');META_INDEX=await r.json();if(document.activeElement===cq&&cq.value.trim().length>1)paintSugg();return META_INDEX}catch(e){META_INDEX={archetypes:{}};return META_INDEX}}
+let META_INDEX=null,META_FORMAT='',META_ZONE='main',META_MATCH=null,metaLoad;
+const metaBuckets=new Map();
+async function metaJSON(path){
+  const r=await fetch('data/yugioh/'+path+'.json');
+  if(!r.ok)throw Error('Missing tournament data');
+  return r.json();
+}
+function loadMetaIndex(){
+  if(!metaLoad)metaLoad=Promise.all([metaJSON('tops/index'),metaJSON('archetypes').catch(()=>({}))])
+    .then(([remote,local])=>{
+      META_INDEX={...remote,archetypes:{...local.archetypes,...remote.archetypes}};
+      if(G==='yugioh'&&document.activeElement===cq&&cq.value.trim().length>1)paintSugg();
+      return META_INDEX;
+    }).catch(()=>{metaLoad=null;return null});
+  return metaLoad;
+}
 function findMetaDeck(query){
   if(G!=='yugioh'||!META_INDEX)return null;
-  const q=query.trim().toLowerCase();if(q.length<2)return null;
-  const entries=Object.entries(META_INDEX.archetypes||{});
-  const ranked=entries.map(([name,a])=>{
-    const terms=[name,...(a.aliases||[])].map(x=>String(x).toLowerCase());
-    let score=99;
-    for(const term of terms){
-      if(term===q)score=Math.min(score,0);
-      else if(term.startsWith(q))score=Math.min(score,1+(term.length-q.length)/100);
-      else if(term.includes(q))score=Math.min(score,3+(term.length-q.length)/100);
-      else if(q.length>=4&&term.replace(/[^a-z0-9]/g,'').startsWith(q.replace(/[^a-z0-9]/g,'')))score=Math.min(score,2);
+  const normal=x=>x.toLowerCase().trim().replace(/\s+deck$/,'').replace(/[^a-z0-9]/g,'');
+  const q=normal(query);
+  if(q.length<2)return null;
+  let best=null;
+  for(const [name,arch] of Object.entries(META_INDEX.archetypes)){
+    for(const word of [name,...arch.aliases||[]]){
+      const term=normal(word);
+      const score=term===q?0:term.startsWith(q)?1+term.length/100:term.includes(q)?3+term.length/100:Infinity;
+      if(Number.isFinite(score)&&(!best||score<best.score||score===best.score&&arch.deck_count>best.arch.deck_count))
+        best={name,arch,score};
     }
-    return {name,arch:a,score};
-  }).filter(x=>x.score<99).sort((a,b)=>a.score-b.score||b.arch.deck_count-a.arch.deck_count||a.name.localeCompare(b.name));
-  return ranked[0]||null;
+  }
+  return best;
 }
-function renderMetaStats(){
-  const panel=$('#metaPanel'),q=cq.value.trim();
-  if(G!=='yugioh'||q.length<2){panel.classList.add('hide');META_MATCH=null;return}
-  loadMetaIndex().then(data=>{
-    if(G!=='yugioh'||cq.value.trim()!==q)return;
-    META_MATCH=findMetaDeck(q);
-    if(!META_MATCH){panel.classList.add('hide');return}
-    const {name,arch}=META_MATCH,formats=arch.formats||{},ids=Object.keys(formats).sort().reverse();
-    if(!ids.length){panel.classList.add('hide');return}
-    if(!ids.includes(META_FORMAT))META_FORMAT=ids[0];
-    const current=formats[META_FORMAT];
-    $('#metaTitle').textContent=name+' deck';
-    $('#metaSummary').textContent=arch.deck_count+' topping lists · latest '+(arch.latest_result||'')+' · '+(current.deck_count||0)+' in selected format';
-    $('#metaFormat').innerHTML=ids.map(id=>'<option value="'+esc(id)+'" '+(id===META_FORMAT?'selected':'')+'>'+esc(formats[id].label||id)+' ('+formats[id].deck_count+')</option>').join('');
-    const key=META_ZONE+'_deck_cards',cards=current[key]||[];
-    $('#metaRows').innerHTML='<div class="meta-row head"><b>Card</b><span>Lists</span><span>Avg. copies</span><span>Common</span></div>'+
-      cards.slice(0,40).map(c=>'<div class="meta-row"><b>'+esc(c.name)+'</b><span>'+c.inclusion_pct+'%</span><span>'+c.average_copies+'</span><span>'+c.most_common_ratio+' copies</span></div>').join('')||
-      '<p class="st">No card data in this section yet.</p>';
-    $$('[data-meta-zone]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.metaZone===META_ZONE)));
-    panel.classList.remove('hide');
-  });
+const metaZones=['main','extra','side'];
+function deckFormats(lists,names){
+  const formats=Object.create(null);
+  for(const row of lists){
+    const id=row.date.slice(0,7);
+    const f=formats[id]??={label:id,deck_count:0,example:row};
+    f.deck_count++;
+    for(const zone of metaZones){
+      const counts=new Map();
+      for(const code of row[zone]){
+        const name=names[code];
+        counts.set(name,(counts.get(name)||0)+1);
+      }
+      const totals=f[zone]??=new Map();
+      for(const [name,n] of counts){
+        if(!totals.has(name))totals.set(name,{name,lists:0,total:0,copies:row===f.example?n:0});
+        const card=totals.get(name);
+        card.lists++;card.total+=n;
+      }
+    }
+  }
+  for(const f of Object.values(formats))for(const zone of metaZones){
+    f[zone+'_deck_cards']=[...f[zone].values()].map(c=>({...c,
+      inclusion_pct:Math.round(100*c.lists/f.deck_count),average_copies:+(c.total/f.deck_count).toFixed(2)
+    })).sort((a,b)=>Number(!!b.copies)-Number(!!a.copies)||b.lists-a.lists||b.total-a.total||a.name.localeCompare(b.name));
+    delete f[zone];
+  }
+  return formats;
+}
+function metaText(f){
+  return metaZones.flatMap(z=>f[z+'_deck_cards'].filter(c=>c.copies).map(c=>c.copies+' '+c.name)).join('\n');
+}
+async function renderMetaStats(){
+  const panel=$('#metaPanel'),q=cq.value.trim(),match=findMetaDeck(q);
+  if(!match){panel.classList.add('hide');return}
+  const {name,arch}=match;
+  if(META_MATCH?.name!==name){META_ZONE='main';META_FORMAT=''}
+  META_MATCH=match;
+  if(!arch.formats){
+    const key=arch.bucket;
+    if(!metaBuckets.has(key))metaBuckets.set(key,metaJSON('tops/'+key));
+    try{
+      const data=await metaBuckets.get(key);
+      arch.formats=deckFormats(data[name],META_INDEX.cards);
+    }catch{
+      metaBuckets.delete(key);
+      if(META_MATCH===match)toast('Unable to load deck. Try again.',false);
+      return;
+    }
+  }
+  if(G!=='yugioh'||META_MATCH!==match||cq.value.trim()!==q)return;
+  const formats=arch.formats,ids=Object.keys(formats).sort().reverse();
+  if(!ids.length)return;
+  if(!ids.includes(META_FORMAT))META_FORMAT=ids[0];
+  const current=formats[META_FORMAT],example=current.example;
+  $('#metaTitle').textContent=name+' deck';
+  $('#metaSummary').textContent=arch.deck_count+' topping lists · '+current.deck_count+' in selection';
+  $('#metaFormat').innerHTML=ids.map(id=>'<option value="'+esc(id)+'" '+(id===META_FORMAT?'selected':'')+'>'+esc(formats[id].label||id)+' ('+formats[id].deck_count+')</option>').join('');
+  const cards=current[META_ZONE+'_deck_cards']||[];
+  $('#metaRows').innerHTML='<div class="meta-row head"><b>Card</b><span>Lists</span><span>Avg. copies</span><span>'+(example?'In deck':'Common')+'</span></div>'+
+    (cards.map(c=>'<div class="meta-row"><b>'+esc(c.name)+'</b><span>'+c.inclusion_pct+'%</span><span>'+c.average_copies+'</span><span>'+(example?c.copies||'–':c.most_common_ratio)+'</span></div>').join('')||'<p>No cards in this section.</p>');
+  $('#metaCopy').hidden=!example;
+  const foot=$('#metaPanel .meta-foot');
+  foot.textContent='Lists and averages include all results in this period. ';
+  if(example){
+    const link=document.createElement('a');
+    link.href=example.url;link.target='_blank';link.rel='noopener';
+    link.textContent=example.tournament+' · '+example.placement+' · '+example.date+' (YGOPRODeck)';
+    foot.prepend(link,' · ');
+  }
+  $$('[data-meta-zone]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.metaZone===META_ZONE)));
+  panel.classList.remove('hide');
+  panel.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 $('#metaFormat').addEventListener('change',()=>{META_FORMAT=$('#metaFormat').value;renderMetaStats()});
 $('#metaPanel').addEventListener('click',e=>{const b=e.target.closest('[data-meta-zone]');if(b){META_ZONE=b.dataset.metaZone;renderMetaStats()}});
-$('#metaCopy').addEventListener('click',async()=>{if(!META_MATCH)return;const f=META_MATCH.arch.formats[META_FORMAT],cards=f&&f[META_ZONE+'_deck_cards']||[];const text=cards.filter(c=>c.most_common_ratio>0).map(c=>c.most_common_ratio+' '+c.name).join('\\n');if(!text)return;try{await navigator.clipboard.writeText(text);$('#metaCopy').textContent='Copied';setTimeout(()=>$('#metaCopy').textContent='Copy suggested list',1400)}catch(e){$('#metaCopy').textContent='Copy unavailable'}});
-function sgPick(d,q){ensureIdx(d);const nm=q.toLowerCase(),tk=nm.split(/\\s+/),best=new Map(),today=localDate();
+$('#metaCopy').addEventListener('click',async()=>{
+  const f=META_MATCH?.arch.formats?.[META_FORMAT];
+  if(!f?.example)return;
+  try{await navigator.clipboard.writeText(metaText(f));toast('Main, Extra and Side copied')}
+  catch{toast('Clipboard unavailable',false)}
+});
+cq.addEventListener('focus',()=>{if(G==='yugioh')loadMetaIndex()});
+function sgPick(d,q){ensureIdx(d);const nm=q.toLowerCase(),tk=nm.split(/\s+/),best=new Map(),today=localDate();
   const art=i=>{const sp=d.spr&&d.spr.sets[d.cards[i][1]];return sp&&!sp.m.has(d.rk[i])||(imgOK===true&&d.cards[i][5])?'1':'0'};
   const sc=i=>{const c=d.cards[i],dt=d.sets[c[1]][2]||'';return art(i)+(c[4]?'0':'1')+(dt&&dt>today?'0':'1')+dt};
   const fx=foreignHits(d.key,q);
@@ -1358,7 +1429,7 @@ function hideSugg(){$('#sugg').classList.add('hide');cq.setAttribute('aria-expan
 function paintSugg(){const d=CAT[G],q=cq.value.trim();if(!d||q.length<2||document.activeElement!==cq){hideSugg();return}
   SG=sgPick(d,q);SGi=-1;const box=$('#sugg');const deck=findMetaDeck(q);
   const hl=n=>{const k=n.toLowerCase().indexOf(q.toLowerCase());return k<0?esc(n):esc(n.slice(0,k))+'<mark>'+esc(n.slice(k,k+q.length))+'</mark>'+esc(n.slice(k+q.length))};
-  const deckRow=deck?'<button type="button" role="option" class="sg sg-deck" data-sgdeck="'+esc(deck.name)+'"><span class="sga">▤</span><span class="sgt"><b>'+hl(deck.name)+' deck</b><small>Competitive deck · '+deck.arch.deck_count+' topping lists</small></span><span class="sgp">View deck</span></button>':'';
+  const deckRow=deck?'<button type="button" role="option" id="sg0" class="sg sg-deck" data-sgdeck="'+esc(deck.name)+'"><span class="sga">▤</span><span class="sgt"><b>'+hl(deck.name)+' deck</b><small>Competitive deck · '+deck.arch.deck_count+' topping lists</small></span><span class="sgp">View deck</span></button>':'';
   const cards=SG.map((i,j)=>{const c=d.cards[i],o=offerOf(G,d.lk?d.lk[i]:ck(d,i)),ref=d.currency?refEUR(d,c[6]):null;
     return '<button type="button" role="option" id="sg'+(j+1)+'" class="sg" data-sg="'+j+'"><span class="sga">'+artHTML(d,i)+'</span><span class="sgt"><b translate="no">'+hl(c[0])+'</b><small><span translate="no">'+esc(d.sets[c[1]][1])+'</span> · '+esc(c[2])+'</small></span><span class="sgp">'+(o?'<b class="from">'+fmt(o.min,'EUR')+'</b>':ref!=null?fmt(ref,'EUR'):'')+'</span></button>'}).join('');
   if(!deck&&!SG.length){hideSugg();return}
@@ -1373,7 +1444,7 @@ cq.addEventListener('keydown',e=>{const open=!$('#sugg').classList.contains('hid
 cq.addEventListener('focus',()=>{if(cq.value.trim().length>1)paintSugg()});cq.addEventListener('click',()=>{if($('#sugg').classList.contains('hide')&&cq.value.trim().length>1)paintSugg()});
 cq.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==cq)hideSugg()},150));
 $('#sugg').addEventListener('pointerdown',e=>e.preventDefault());
-$('#sugg').addEventListener('click',e=>{const deck=e.target.closest('[data-sgdeck]');if(deck){hideSugg();renderMetaStats();$('#metaPanel').scrollIntoView({behavior:'smooth',block:'nearest'});return}const b=e.target.closest('.sg');if(!b)return;hideSugg();
+$('#sugg').addEventListener('click',e=>{const deck=e.target.closest('[data-sgdeck]');if(deck){hideSugg();renderMetaStats();return}const b=e.target.closest('.sg');if(!b)return;hideSugg();
   if(b.hasAttribute('data-sgall')){cq.blur();location.hash='cards/all';$('#grid').scrollIntoView({block:'start'});return}openCard(G,SG[+b.dataset.sg])});
 /* theme: follow the device, or always light, or always dark */
 function paintTheme(){const t=document.documentElement.dataset.theme||'auto';$$('[data-th]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===t))}
@@ -1381,7 +1452,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(!
   if(t==='auto'){delete document.documentElement.dataset.theme;try{localStorage.removeItem('bh-theme')}catch(x){}}else{document.documentElement.dataset.theme=t;try{localStorage.setItem('bh-theme',t)}catch(x){}}
   paintTheme();if(dc)drawChart()});
 paintTheme();
-let qt;cq.addEventListener('input',()=>{clearTimeout(sgT);sgT=setTimeout(paintSugg,60);renderMetaStats();if(CATG)location.hash='cards/all';clearTimeout(qt);qt=setTimeout(()=>{shown=PAGE;if(!$('#setsDlg').classList.contains('hide'))renderSets();runQuery()},120)});
+let qt;cq.addEventListener('input',()=>{clearTimeout(sgT);sgT=setTimeout(paintSugg,60);META_MATCH=null;$('#metaPanel').classList.add('hide');if(G==='yugioh')loadMetaIndex();if(CATG)location.hash='cards/all';clearTimeout(qt);qt=setTimeout(()=>{shown=PAGE;if(!$('#setsDlg').classList.contains('hide'))renderSets();runQuery()},120)});
 ['#cRar','#cVar','#cSort'].forEach(s=>$(s).addEventListener('input',()=>{shown=PAGE;runQuery()}));
 $('#more').onclick=()=>{shown+=PAGE;renderGrid(true)};
 $('#grid').addEventListener('click',e=>{const b=e.target.closest('.tile');if(!b)return;if(BULK){pickTile(b);return}const g=G,i=+b.dataset.i;if(CAT[g])openCard(g,i);else{b.style.opacity=.5;loadGame(g).then(()=>{b.style.opacity='';if(g===G)openCard(g,i)})}});

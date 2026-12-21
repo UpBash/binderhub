@@ -46,10 +46,10 @@ class YgoTopStatsTests(unittest.TestCase):
 
     def test_format_windows_are_separate(self):
         decks = [
-            {"name": "Invoked", "format_id": "2026-10", "format_label": "Oct 2026",
+            {"id":"oct","name": "Invoked", "format_id": "2026-10", "format_label": "Oct 2026",
              "date": "2026-10-10", "all_cards": {"Aleister": 3},
              "main": {"Aleister": 3}, "extra": {}, "side": {}},
-            {"name": "Invoked", "format_id": "2026-12", "format_label": "Dec 2026",
+            {"id":"dec","name": "Invoked", "format_id": "2026-12", "format_label": "Dec 2026",
              "date": "2026-12-10", "all_cards": {"Aleister": 2},
              "main": {"Aleister": 2}, "extra": {}, "side": {}}
         ]
