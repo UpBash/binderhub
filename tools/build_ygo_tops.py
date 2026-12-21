@@ -193,7 +193,7 @@ def build_outputs(decks, unmapped):
             "latest_result": max(r["date"] for r in rows),
             "cards": make_stats(rows),
             "formats": format_data,
-            "deck_ids": [r["id"] for r in rows]
+            "deck_ids": [r["id"] for r in rows if "id" in r]
         }
     generated = datetime.now(timezone.utc).isoformat()
     return ({
