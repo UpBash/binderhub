@@ -261,6 +261,7 @@
       async addLot(r) { const row = { ...cleanLot(r), seller_id: uid() }; try { return await q(sb.from('listings').insert(row).select().single()) } catch (e) { if (noCol(e)) fail('Lots start with the next site update'); throw e } },
       /* browse categories */
       /* owner dashboard: only accounts in the admins table (the database refuses everyone else) */
+      async relay(action,p) { uid(); return q(sb.rpc('relay',{p_action:action,p})) },
       async isAdmin() { if (!uid()) return false; try { return !!(await q(sb.rpc('is_admin'))) } catch (e) { return false } },
       async adminStats(days) { return q(sb.rpc('admin_stats', { p_days: days })) },
       async adminSupport(status) { return q(sb.rpc('admin_support', { p_status: status || null })) },

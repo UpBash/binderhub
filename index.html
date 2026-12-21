@@ -566,20 +566,42 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 .meta-panel{margin:-10px 0 20px;padding:14px;border:1px solid var(--ln);border-radius:14px;background:var(--bg)}.meta-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}.meta-head>div{display:grid;gap:3px}.meta-head small,.meta-foot{color:var(--mut);font-size:12px}.meta-head label{display:flex;align-items:center;gap:7px;color:var(--mut);font-size:12px}.meta-head select{max-width:170px}.meta-row{display:grid;grid-template-columns:minmax(0,1fr) 70px 90px 90px;gap:8px;align-items:center;padding:8px 2px;border-top:1px solid var(--ln);font-size:13px}.meta-row b{font-weight:600}.meta-row span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.meta-row.head{color:var(--mut);font-size:11px;font-weight:600}.meta-foot{display:block;margin-top:10px}.meta-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}.meta-zones{display:flex;gap:6px;margin:8px 0}.meta-zones button{min-height:32px;padding:5px 12px;border:1px solid var(--ln);border-radius:8px;background:var(--soft);color:var(--ink);font-size:12px}.meta-zones button[aria-pressed=true]{background:var(--ink);color:var(--bg)}@media(max-width:520px){.meta-row{grid-template-columns:minmax(0,1fr) 56px 66px 68px;font-size:12px}.meta-head{align-items:flex-start}.meta-head label{display:grid;gap:3px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-</head>
+<style>#v-relay{max-width:980px;margin:auto;padding-block:16px 70px}
+#v-relay [hidden]{display:none!important}
+.relayHero{background:linear-gradient(115deg,#231944,#47277d);color:white;border-radius:20px;padding:clamp(20px,4vw,42px)}
+.relayHero h1{font-size:clamp(32px,5vw,54px);line-height:1.1;letter-spacing:-.04em;margin:12px 0}
+.relayHero p{max-width:52ch;margin:12px 0 22px;line-height:1.5;color:#eee8ff}
+.relayHero button{background:transparent;color:white;border:1px solid #ffffff70}
+.relayHero button[aria-pressed=true]{background:white;color:#35215c}
+.relayHero small,.relayTop small{font-weight:750;letter-spacing:.08em}
+#v-relay .bar,.relayTop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+#relayForm,.relayCard{padding:20px;border:1px solid var(--ln);border-radius:16px;min-width:0;overflow-wrap:anywhere}
+#relayForm{max-width:650px;margin:18px auto}
+#v-relay label,#v-relay label span{display:block;margin:10px 0}
+#v-relay textarea,#v-relay label input:not([type=checkbox]){width:100%;margin-top:7px;display:block;padding:10px;border:1px solid var(--ln);background:var(--soft);border-radius:9px;color:var(--ink);font:inherit}
+#v-relay pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;max-height:300px;overflow:auto}
+.relayGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:14px;align-items:start}
+.relayTop{justify-content:space-between;color:var(--ok)}
+.relayCard summary{cursor:pointer;padding:10px 0;font-weight:600}
+.relayCard h3{margin:8px 0}
+.relayCard p{color:var(--mut);font-size:14px}
+.rq,.relayOffer{border-top:1px solid var(--ln);padding-top:12px;margin-top:8px}
+.rq input{max-width:115px}
+@media(max-width:760px){#nav>a.relayLink{display:none}}
+</style></head>
 <body>
 <header class="top"><div class="row">
 <a class="logo" href="#cards" aria-label="Cardstoa"><i></i><span>Cardstoa</span></a>
 
-<nav id="nav"><a href="#cards">Cards</a><a href="#sell" class="sellb">Sell</a>
-<details class="more" id="more2"><summary>More</summary><div><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><a href="#stores">Stores and events</a><label class="mlang"><span>Language</span><select id="langSel2" class="langsel" aria-label="Language"></select></label><span class="mlang mth"><span>Theme</span><span class="th3" role="group" aria-label="Theme"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">Light</button><button type="button" data-th="dark">Dark</button></span></span></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
+<nav id="nav"><a href="#relay" class="relayLink">Card Relay</a><a href="#cards">Cards</a><a href="#sell" class="sellb">Sell</a>
+<details class="more" id="more2"><summary>More</summary><div><a href="#relay">Card Relay</a><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><a href="#stores">Stores and events</a><label class="mlang"><span>Language</span><select id="langSel2" class="langsel" aria-label="Language"></select></label><span class="mlang mth"><span>Theme</span><span class="th3" role="group" aria-label="Theme"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">Light</button><button type="button" data-th="dark">Dark</button></span></span></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
 </div></header>
 <main>
 <section id="v-cards">
 <div class="hero hide" id="hero"><div><h2>Buy and sell trading cards across Europe</h2><div class="bar" style="margin-top:16px"><a class="btn pri" href="#sell">Start selling</a><a class="btn" href="#cards/popular" id="heroGo">Browse cards</a></div></div>
 <div class="fan" aria-hidden="true"><i style="--c:#8b3fd1;transform:rotate(-16deg)"></i><i style="--c:#c99700;transform:rotate(-5deg)"></i><i style="--c:#d9480f;transform:rotate(6deg)"></i><i style="--c:#1d5fd8;transform:rotate(17deg)"></i></div>
 <button class="x" id="heroX" aria-label="Hide this introduction">×</button></div>
-<div class="search"><input type="search" id="cq" placeholder="Search cards, numbers or decks" aria-label="Search cards" role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false" autocomplete="off"><button type="button" class="scanb" id="scanBtn" aria-label="Scan a card" title="Scan a card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg></button><div class="sugg hide" id="sugg" role="listbox" aria-label="Suggestions"></div></div><div class="meta-panel hide" id="metaPanel" aria-live="polite"><div class="meta-head"><div><strong id="metaTitle">Tournament deck</strong><small id="metaSummary"></small></div><label>Period <select id="metaFormat" aria-label="Tournament format"></select></label></div><div class="meta-actions"><nav class="meta-zones" aria-label="Deck section"><button type="button" data-meta-zone="main" aria-pressed="true">Main</button><button type="button" data-meta-zone="extra" aria-pressed="false">Extra</button><button type="button" data-meta-zone="side" aria-pressed="false">Side</button></nav><button type="button" class="sm" id="metaCopy">Copy full deck</button></div><div class="meta-table" id="metaRows"></div><small class="meta-foot">Aggregated from verified, imported TCG top-cut decklists. Inclusion = lists playing the card; average copies includes lists with zero copies. Select a format to compare metagames.</small></div>
+<div class="search"><input type="search" id="cq" placeholder="Search cards, numbers or decks" aria-label="Search cards" role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false" autocomplete="off"><button type="button" class="scanb" id="scanBtn" aria-label="Scan a card" title="Scan a card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg></button><div class="sugg hide" id="sugg" role="listbox" aria-label="Suggestions"></div></div><div class="meta-panel hide" id="metaPanel" aria-live="polite"><div class="meta-head"><div><strong id="metaTitle">Tournament deck</strong><small id="metaSummary"></small></div><label>Period <select id="metaFormat" aria-label="Tournament format"></select></label></div><div class="meta-actions"><nav class="meta-zones" aria-label="Deck section"><button type="button" data-meta-zone="main" aria-pressed="true">Main</button><button type="button" data-meta-zone="extra" aria-pressed="false">Extra</button><button type="button" data-meta-zone="side" aria-pressed="false">Side</button></nav><button type="button" class="sm" id="metaCopy">Copy full deck</button><button class="sm pri" type="button" id="relayFromMeta">Request deck</button></div><div class="meta-table" id="metaRows"></div><small class="meta-foot">Aggregated from verified, imported TCG top-cut decklists. Inclusion = lists playing the card; average copies includes lists with zero copies. Select a format to compare metagames.</small></div>
 <nav class="tabs cats" id="cats" aria-label="Browse cards"><a href="#cards/popular" data-cat="popular">Popular</a><a href="#cards/new" data-cat="new">New releases</a><a href="#cards/deals" data-cat="deals">Best deals</a><a href="#cards/all" data-cat="">All cards</a><details class="more" style="margin-left:auto"><summary>More views</summary><div><a href="#cards/rising">Rising this week</a><a href="#cards/upcoming">Upcoming</a><a href="#cards/listed">Just listed</a><a href="#cards/lots">Lots</a></div></details></nav>
 <h1 id="cT">Loading…</h1>
 <div class="ctl"><span id="cN"></span><button id="setBtn">Change set</button><button id="deckBtn" class="hide">Decks</button><button id="stapleBtn" class="hide" aria-pressed="false">Staples</button><button id="bulkBtn">Sell several</button><button id="fBtn">Sort and more</button><button id="clrBtn" class="hide">Clear</button><button id="saveQ" class="hide" title="Get a note when new cards for this search go on sale">🔔 Save search</button></div>
@@ -597,6 +619,24 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <div id="catBody"><h1 id="catT"></h1><p class="st" id="catN"></p><div class="grid" id="catGrid"></div><p class="note" id="catNote"></p></div>
 </section>
 
+<section id="v-relay" class="hide">
+<div class="relayHero"><small>YU-GI-OH! &nbsp; / &nbsp; COMMUNITY MARKET</small>
+<h1>Card Relay</h1><p>Request one card or a whole deck. Sellers can offer what they have, even before they list it.</p>
+<div class="bar"><button data-tab="request" class="pri">Request cards</button><button data-tab="stock">I have cards</button><button data-tab="board">Browse requests</button></div></div>
+<p id="relayStatus" role="status"></p><button id="relayLogin" data-act="login">Sign in</button>
+<form id="relayForm" hidden>
+<label><strong id="relayLabel"></strong><span id="relayHint" class="st"></span>
+<textarea rows="7" id="relayList" maxlength="80000" placeholder="3 Salamangreat Gazelle&#10;2 Salamangreat Spinny" spellcheck="false"></textarea></label>
+<div id="relayBuy"><label>Budget for the full list, before shipping (€)<input type="number" step=".01" min=".02" max="100000" id="relayBudget" required></label>
+<label><input type="checkbox" id="relayWhole"> Only accept offers for the whole list</label>
+<label id="relayShare" hidden><input type="checkbox" id="relayBroadcast"> Share a public summary and budget on Discord</label>
+<p class="st">Members can see your request for 14 days. Matching sellers get a notification. Offers are private.</p></div>
+<div class="bar"><button type="button" data-act="preview">Check cards</button><button class="pri" id="relaySubmit">Post request</button></div>
+<pre id="relayCheck" aria-live="polite"></pre></form>
+<div id="relayBoard"><div class="bar"><select id="relayFilter" aria-label="Filter this page"><option value="all">All requests</option><option value="matches">Matches on this page</option><option value="mine">My activity on this page</option></select><button class="sm" data-act="refresh">Refresh</button></div>
+<p class="st">An agreement updates the wanted list. It doesn’t reserve stock or charge anyone. Sellers list the agreed cards in their shop for checkout.</p>
+<div id="relayFeed"></div></div>
+</section>
 <section id="v-stock" class="hide">
 <h1 id="stT">Stock</h1>
 <div class="kpis" id="kpis"></div>
@@ -641,7 +681,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <div class="addf" style="max-width:420px"><div><label for="dkG">Game</label><select id="dkG"></select></div><div><label for="dkC">Condition at least</label><select id="dkC"><option value="6">Any</option><option value="4">LP</option><option value="2">EX</option><option value="1">NM</option></select></div></div>
 <label for="dkT">Decklist</label><textarea id="dkT" class="plain" spellcheck="false" style="width:100%;min-height:220px" placeholder="3 Ash Blossom &amp; Joyous Spring&#10;3 Maxx &quot;C&quot;&#10;2 Called by the Grave"></textarea>
 <p class="msg" id="dkMsg" role="status"></p>
-<div class="bar" style="margin-top:10px"><button class="pri" type="submit" id="dkGo">Find the cards</button><button type="button" id="dkShare">Share this list</button></div>
+<div class="bar" style="margin-top:10px"><button class="pri" type="submit" id="dkGo">Find the cards</button><button type="button" id="dkShare">Share this list</button><button type="button" id="relayFromDeck">Request on Card Relay</button></div>
 </form>
 <div id="dkOut"></div>
 </div>
@@ -749,7 +789,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <li><h3>Or sell them as a lot</h3><div class="bar"><button type="button" id="lotNew" class="btn">Sell a lot</button></div></li>
 <li><h3>Ship and get paid</h3><div class="bar"><a class="btn" href="#fees">What you keep</a></div></li>
 </ol>
-<p class="note" id="sellMine" style="margin-top:0"></p><p class="note hide" id="stackNote"></p>
+<p><a href="#relay/stock">Paste your cards into Card Relay and get buyer alerts</a></p><p class="note" id="sellMine" style="margin-top:0"></p><p class="note hide" id="stackNote"></p>
 </section>
 
 <div class="bulkbar hide" id="bulkBar" role="region" aria-label="Sell several"><div class="in">
@@ -996,7 +1036,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 
 <script src="config.js"></script>
 <script src="js/shipping.js"></script>
-<script src="js/backend.js"></script>
+<script src="js/backend.js"></script><script src="js/relay.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -1396,7 +1436,7 @@ async function renderMetaStats(){
   const cards=current[META_ZONE+'_deck_cards']||[];
   $('#metaRows').innerHTML='<div class="meta-row head"><b>Card</b><span>Lists</span><span>Avg. copies</span><span>'+(example?'In deck':'Common')+'</span></div>'+
     (cards.map(c=>'<div class="meta-row"><b>'+esc(c.name)+'</b><span>'+c.inclusion_pct+'%</span><span>'+c.average_copies+'</span><span>'+(example?c.copies||'–':c.most_common_ratio)+'</span></div>').join('')||'<p>No cards in this section.</p>');
-  $('#metaCopy').hidden=!example;
+  $('#metaCopy').hidden=$('#relayFromMeta').hidden=!example;
   const foot=$('#metaPanel .meta-foot');
   foot.textContent='Lists and averages include all results in this period. ';
   if(example){
@@ -1920,6 +1960,7 @@ function refreshMe(){return rP||(rP=(async()=>{
   catch(e){toast(e.message,false)}
 })().finally(()=>{rP=null;renderMe()}))}
 function renderMe(){
+  queueMicrotask(()=>relay.session());
   ME=BH.user();const a=$('#acct');a.textContent=ME?(PROFILE?PROFILE.username:'Account'):'Sign in';$('#bAcct').textContent=ME?'Account':'Sign in';$('#hero').classList.toggle('hide',!heroOn()||curView()!=='cards'||CATG!=='popular');if(curView()==='sell')renderSell();
   $('#bellw').classList.toggle('hide',!ME);$('#payTab').classList.toggle('hide',!BH.payments);if(ME)pollNotes();else{clearTimeout(nT);NOTES=[];paintBell();closeNotes()}
   if(PENDMSG&&ME){const id=PENDMSG;PENDMSG=0;openMsg(id,true)}
@@ -3284,7 +3325,7 @@ async function openShared(g,c){
   catch(e){toast('This list link is broken or incomplete',false)}}
 
 /* ---------- routing ---------- */
-const VIEWS=['cards','stock','orders','account','cart','import','pricing','api','fees','admin','sell','info','seller','stats','stores'];
+const VIEWS=['cards','relay','stock','orders','account','cart','import','pricing','api','fees','admin','sell','info','seller','stats','stores'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
 /* ---------- round 9: blocks, reports, saved searches, buyer ratings, two-step sign-in, condition guide ---------- */
 let BLOCKED=new Set(),PENDFIND=0,REP=null,BSTATS={},BREV=new Map(),REPST='open',MFAU=null;
@@ -3419,7 +3460,7 @@ function route(){const lm=location.hash.match(/^#list\/([a-z]+)\/([zt][A-Za-z0-9
   if(v==='stores')renderStores(sub==='events');
   if(PENDMSG&&ME){const id=PENDMSG;PENDMSG=0;openMsg(id,true)}
   if(BULK&&(v!=='cards'||CATG))endBulk();
-  if(v==='sell')renderSell();
+  if(v==='sell')renderSell();if(v==='relay'){relay.enter();scrollTo(0,0)}
   if(v==='info'){renderInfo(sub);if(sub==='conditions')paintGuide()}
   if(v==='seller'){let n=sub||'';try{n=decodeURIComponent(n)}catch(e){}SHOP=null;renderShop(n)}
   if(['sell','info','seller'].includes(v))scrollTo(0,0);
@@ -3561,6 +3602,18 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!typing){e.preventDefault();undo()}
 });
 function renderAll(){renderGames();renderStock();renderOrders();renderKeys();renderRule();renderFees()}
+const relay=createRelay({$,esc,eur,needAuth,openLotForm,parseDeck,toast,catalogue:async()=>{
+  const d=await loadGame('yugioh'),index=await loadMetaIndex();
+  return new Map([...d.names,...Object.values(index?.cards||{})].map(name=>[name.toLowerCase(),name]));
+}});
+$('#relayFromDeck').onclick=()=>{
+  if($('#dkG').value!=='yugioh')return toast('Card Relay currently supports Yu-Gi-Oh!',false);
+  relay.request($('#dkT').value);
+};
+$('#relayFromMeta').onclick=()=>{
+  const f=META_MATCH?.arch.formats?.[META_FORMAT];
+  if(f?.example)relay.request(metaText(f));
+};
 renderAll();route();openGame();
 (window.requestIdleCallback||setTimeout)(()=>GAMES.forEach(([g])=>{getFirst(g);getSpr(g)}),{timeout:3000});
 }
