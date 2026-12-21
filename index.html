@@ -1304,7 +1304,7 @@ const moreIO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&show
 /* intent-aware suggestions: deck/archetype first, then matching card printings */
 let SG=[],SGi=-1,sgT;
 let META_INDEX=null,META_FORMAT='',META_ZONE='main',META_MATCH=null;
-async function loadMetaIndex(){if(META_INDEX)return META_INDEX;try{const r=await fetch('data/yugioh/archetypes.json');if(!r.ok)throw Error('not available');META_INDEX=await r.json();return META_INDEX}catch(e){META_INDEX={archetypes:{}};return META_INDEX}}
+async function loadMetaIndex(){if(META_INDEX)return META_INDEX;try{const r=await fetch('data/yugioh/archetypes.json');if(!r.ok)throw Error('not available');META_INDEX=await r.json();if(document.activeElement===cq&&cq.value.trim().length>1)paintSugg();return META_INDEX}catch(e){META_INDEX={archetypes:{}};return META_INDEX}}
 function findMetaDeck(query){
   if(G!=='yugioh'||!META_INDEX)return null;
   const q=query.trim().toLowerCase();if(q.length<2)return null;
