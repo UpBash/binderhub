@@ -92,7 +92,7 @@
       }
       field.placeholder=opts.length?'Type your choice or select above…':next==='price'?'Enter amount in euros…':'Type a WTB or WTS command…';
     }
-    function clearDraft(){draft=null;step='command';choices=[];actions.replaceChildren();field.placeholder='wtb 3x impulse';}
+    function clearDraft(){draft=null;step='command';choices=[];delete root.dataset.intent;actions.replaceChildren();field.placeholder='wtb 3x impulse';}
     function welcome(){say('Tell me what you want to buy or sell. I’ll find the card, ask for the missing details and show a draft before anything is published.');}
     function reset(){generation++;clearDraft();log.replaceChildren();field.value='';welcome();field.focus();}
     function printing(){
@@ -157,7 +157,7 @@
         if(/^cancel$/i.test(text.trim())){clearDraft();say('Draft cancelled. Nothing was published.');return}
         if(step==='confirm'){if(/^confirm$/i.test(text.trim()))await publish();else say('Use Confirm or Cancel. To change details, start another command.');return}
         if(step==='command'||/^(wtb|wts)\s/i.test(text)){
-          const command=parseCommand(text);clearDraft();draft=command;
+          const command=parseCommand(text);clearDraft();draft=command;root.dataset.intent=command.type;
           const token=generation;setBusy(true);
           try{catalogue=await getCatalogue()}finally{setBusy(false)}
           if(token!==generation)return;
