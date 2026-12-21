@@ -9,7 +9,8 @@ builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
 
 
-class YgoTopStatsTests(unittest.TestCase):\n    """Regression coverage for YDK ingestion and format-level ratios."""
+class YgoTopStatsTests(unittest.TestCase):
+    """Regression coverage for YDK ingestion and format-level ratios."""
     def test_parse_ydk_sections(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sample.ydk"
