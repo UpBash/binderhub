@@ -129,7 +129,7 @@ def build_index(catalogue, card_db, deck_dir):
         format_id = str(meta.get("format_id") or date[:7]).strip()
         format_label = str(meta.get("format_label") or format_id).strip()
         decks.append({
-            "id": ydk.stem, "name": name, "tournament": str(meta.get("tournament") or ""),
+            "id": ydk.stem, "name": name, "aliases": [str(x).strip() for x in (meta.get("aliases") or []) if str(x).strip()], "tournament": str(meta.get("tournament") or ""),
             "date": date, "placement": str(meta.get("placement") or ""),
             "players": meta.get("players"), "player": str(meta.get("player") or ""),
             "format": "TCG", "format_id": format_id, "format_label": format_label,
@@ -188,7 +188,7 @@ def build_outputs(decks, unmapped):
                 "side_deck_cards": make_stats(fmt_rows, "side")
             }
         archetypes[name] = {
-            "aliases": sorted({name.lower(), name.lower().replace("-", " ")}),
+            "aliases": sorted({name.lower(), name.lower().replace("-", " ")} | {alias.lower() for row in rows for alias in row.get("aliases", [])}),
             "format": "TCG", "deck_count": len(rows),
             "latest_result": max(r["date"] for r in rows),
             "cards": make_stats(rows),
