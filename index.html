@@ -699,12 +699,14 @@ input[type=checkbox],input[type=radio] { accent-color:var(--accent-fill); }
 table { background:var(--bg); }
 th { background:var(--soft);color:var(--mut);font-weight:650; }
 tr.sel td { background:var(--accent-soft); }
+/* Artwork is the card surface. Leave the metadata on the page canvas. */
 .tile {
-  background:var(--bg);border:1px solid var(--ln);border-radius:13px;
-  padding:8px;box-shadow:var(--shadow);
+  background:transparent;border:0;border-radius:10px;padding:0;box-shadow:none;
 }
-.tile:hover { border-color:var(--field-line); }
-.tile .nm { font-weight:650; }
+.tile:hover { background:transparent; }
+.tile .nm { font-weight:650;line-height:1.35; }
+.tile .sub { flex-wrap:wrap;gap:2px 6px; }
+.tile .sub>span+span { white-space:nowrap; }
 .tile .sub b { color:var(--ink);font-weight:700; }
 .tile .of .from,.sg .sgp .from { color:var(--buy);font-weight:700; }
 .tile .of .none { color:var(--mut); }
@@ -741,8 +743,7 @@ tr.sel td { background:var(--accent-soft); }
 #traidForm { background:var(--bg); }
 #traidDemo:not(:empty) { background:var(--bg);border:1px solid var(--ln);border-radius:13px;padding:12px 16px; }
 @media(max-width:600px) {
-  .grid { gap:14px 10px; }
-  .tile { padding:6px; }
+  .grid { gap:22px 12px; }
   #traidLog { padding:12px; }
   .traidBubble { max-width:94%;padding:10px 12px; }
   #traidActions select { flex-basis:100%; }
