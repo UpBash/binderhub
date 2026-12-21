@@ -12,6 +12,7 @@ create table if not exists public.relay_requests (
  whole boolean not null, broadcast boolean not null, closed boolean default false,
  created timestamptz not null default now(), expires timestamptz not null default now()+interval '14 days'
 );
+alter table public.relay_requests add column if not exists preferences text not null default '' check(length(preferences)<=500);
 create table if not exists public.relay_quotes (
  id bigint generated always as identity primary key,
  request bigint not null references public.relay_requests(id) on delete cascade,
@@ -32,9 +33,19 @@ create or replace function public.relay(p_action text,p jsonb default '{}') retu
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare
  me uuid:=auth.uid(); cards jsonb:=p->'items'; r relay_requests; q relay_quotes;
- target uuid; cents int:=(p->>'price')::int; stock jsonb; msg text; rid bigint:=(p->>'id')::bigint;
+ target uuid; prefs text:=''; cents int:=(p->>'price')::int; stock jsonb; msg text; rid bigint:=(p->>'id')::bigint;
 begin
  if me is null then raise exception 'Sign in first'; end if;
+ if p_action='traid_request' then
+   -- Separate action: old deployments must fail rather than silently discard preferences.
+   if not public.aal_ok() then raise exception 'Complete two-step sign-in first'; end if;
+   if jsonb_typeof(cards) is distinct from 'object' then raise exception 'Invalid card list'; end if;
+   if (select count(*) from jsonb_each(cards))<>1 then raise exception 'TrAId expects one card'; end if;
+   prefs:=trim(coalesce(p->>'preferences',''));
+   if length(prefs) not between 1 and 500 then raise exception 'Invalid preferences'; end if;
+   p_action:='request';
+   p:=p||'{"whole":false,"broadcast":false}'::jsonb;
+ end if;
  if p_action='board' then
    select coalesce(jsonb_object_agg(card,qty),'{}') into stock from relay_stock where owner=me;
    return jsonb_build_object('discord',exists(select 1 from pg_trigger where tgrelid='public.relay_requests'::regclass and tgname='relay_share' and tgenabled<>'D'),'stock',stock,'available',(
@@ -47,7 +58,7 @@ begin
    ),'requests',(
     select coalesce(jsonb_agg(entry order by priority desc, created desc),'[]') from (
       select a.created,a.id=rid as priority,jsonb_build_object('id',a.id,'mine',a.buyer=me,'items',a.items,
-       'remaining',a.remaining,'budget',a.budget,'whole',a.whole,'expires',a.expires,
+       'remaining',a.remaining,'budget',a.budget,'preferences',a.preferences,'whole',a.whole,'expires',a.expires,
        'closed',a.closed or a.expires<=now(),'quotes',(
         select coalesce(jsonb_agg(jsonb_build_object('id',b.id,'mine',me=b.seller,'turn',me=b.turn,'price',b.price,
          'state',b.state,'revision',b.revision,'items',b.items,'details',b.details,'seller',pr.username) order by b.updated desc),'[]')
@@ -75,8 +86,8 @@ begin
  end if;
  if p_action='request' then
    if (select count(*) from relay_requests where buyer=me and created>now()-interval '1 day')>=5 then raise exception 'Daily request limit reached'; end if;
-   insert into relay_requests(buyer,items,remaining,budget,whole,broadcast)
-   values(me,cards,cards,cents,coalesce((p->>'whole')::boolean,false),coalesce((p->>'broadcast')::boolean,false)) returning * into r;
+   insert into relay_requests(buyer,items,remaining,budget,whole,broadcast,preferences)
+   values(me,cards,cards,cents,coalesce((p->>'whole')::boolean,false),coalesce((p->>'broadcast')::boolean,false),prefs) returning * into r;
    insert into notifications(user_id,kind,ref,title,body,link)
     select owner,'relay',r.id,'Card Relay · Buyer looking for your cards',
      left(string_agg(card,' · ' order by card),120)||' · Full request €'||(cents/100.0)::numeric(10,2),'#relay/'||r.id
@@ -128,4 +139,39 @@ begin
 end $$;
 revoke all on function public.relay(text,jsonb) from public,anon;
 grant execute on function public.relay(text,jsonb) to authenticated;
+
+create index if not exists relay_open_cards on public.relay_requests using gin(remaining)
+ where not closed;
+create or replace function public.traid_match_listing() returns trigger
+language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if new.game<>'yugioh' or new.status<>'active' or new.quantity<=0 or seller_away(new.seller_id)
+ then return new; end if;
+ -- Notify buyers of newly listed matching cards. Seller offers remain opt-in.
+ insert into notifications(user_id,kind,ref,title,body,link)
+ select r.buyer,'relay',r.id,'TrAId · New matching listing',
+   left(new.card_name,200)||' · '||new.quantity||' copies listed. Review the printing and price.',
+   '#relay/'||r.id
+ from relay_requests r
+ where not r.closed and r.expires>now() and r.remaining ? new.card_name
+   and r.buyer<>new.seller_id and not blocked_between(r.buyer,new.seller_id)
+   and not exists(select 1 from notifications n where n.user_id=r.buyer and n.kind='relay'
+      and n.ref=r.id and n.title='TrAId · New matching listing' and n.created_at>now()-interval '1 day')
+ order by r.created desc limit 100;
+ insert into notifications(user_id,kind,ref,title,body,link)
+ select new.seller_id,'relay',r.id,'Card Relay · Buyer looking for your cards',
+   left(new.card_name,200)||' · '||(r.remaining->>new.card_name)||' wanted. Make an offer if you can supply them.',
+   '#relay/'||r.id
+ from relay_requests r
+ where not r.closed and r.expires>now() and r.remaining ? new.card_name
+   and r.buyer<>new.seller_id and not blocked_between(r.buyer,new.seller_id)
+   and not exists(select 1 from notifications n where n.user_id=new.seller_id and n.kind='relay'
+      and n.ref=r.id and n.title='Card Relay · Buyer looking for your cards' and n.created_at>now()-interval '1 day')
+ order by r.created desc limit 100;
+ return new;
+end $$;
+revoke all on function public.traid_match_listing() from public,anon,authenticated;
+drop trigger if exists traid_match_listing on public.listings;
+create trigger traid_match_listing after insert on public.listings
+ for each row execute function public.traid_match_listing();
 commit;

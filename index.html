@@ -205,7 +205,7 @@ nav a.sellb.on,nav a.sellb:hover{color:var(--bg);filter:brightness(1.15)}
 /* bottom bar on phones */
 .bnav{display:none}
 @media(max-width:600px){
-  .bnav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:1px solid var(--ln);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .bnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:1px solid var(--ln);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
   .bnav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;color:var(--mut);text-decoration:none;font-size:12px;font-weight:600;position:relative;min-height:48px}
   .bnav a.on{color:var(--ink)}
   .bnav svg{width:22px;height:22px}
@@ -566,7 +566,23 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 .meta-panel{margin:-10px 0 20px;padding:14px;border:1px solid var(--ln);border-radius:14px;background:var(--bg)}.meta-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}.meta-head>div{display:grid;gap:3px}.meta-head small,.meta-foot{color:var(--mut);font-size:12px}.meta-head label{display:flex;align-items:center;gap:7px;color:var(--mut);font-size:12px}.meta-head select{max-width:170px}.meta-row{display:grid;grid-template-columns:minmax(0,1fr) 70px 90px 90px;gap:8px;align-items:center;padding:8px 2px;border-top:1px solid var(--ln);font-size:13px}.meta-row b{font-weight:600}.meta-row span:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.meta-row.head{color:var(--mut);font-size:11px;font-weight:600}.meta-foot{display:block;margin-top:10px}.meta-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}.meta-zones{display:flex;gap:6px;margin:8px 0}.meta-zones button{min-height:32px;padding:5px 12px;border:1px solid var(--ln);border-radius:8px;background:var(--soft);color:var(--ink);font-size:12px}.meta-zones button[aria-pressed=true]{background:var(--ink);color:var(--bg)}@media(max-width:520px){.meta-row{grid-template-columns:minmax(0,1fr) 56px 66px 68px;font-size:12px}.meta-head{align-items:flex-start}.meta-head label{display:grid;gap:3px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<style>#v-relay{max-width:980px;margin:auto;padding-block:16px 70px}
+<style>
+#v-traid{max-width:760px;margin:auto;padding-block:12px 30px}
+.traidHead,.traidLinks{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.traidHead p{margin:8px 0}.traidLinks{justify-content:flex-start;margin:8px 0 18px;font-size:14px;color:var(--mut)}
+.traidChat{border:1px solid var(--ln);border-radius:18px;overflow:hidden;background:var(--bg)}
+#traidLog{display:flex;flex-direction:column;gap:12px;height:clamp(240px,45vh,500px);overflow-y:auto;padding:16px;scrollbar-width:thin}
+.traidBubble{max-width:min(90%,560px);border-radius:16px;padding:12px 15px;white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start;background:var(--soft)}
+.traidBubble.user{align-self:flex-end;background:var(--ink);color:var(--bg)}
+.traidSpeaker{font-size:12px;font-weight:700;display:block;margin-bottom:4px;opacity:.72}
+#traidActions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 12px}
+#traidActions:empty{display:none}#traidActions select{flex:1 1 280px;max-width:100%}
+.traidFlag{display:flex;align-items:center;gap:5px;font-size:14px}.traidFlag input{min-height:0}
+.traidExamples{display:flex;gap:8px;flex-wrap:wrap;padding:12px 12px 0}.traidExamples button{font-weight:500}
+#traidForm{display:flex;gap:8px;padding:12px}#traidInput{flex:1;min-width:0}
+#traidMode{margin:10px 0}.traidRecord{border-top:1px solid var(--ln);padding:10px 0;display:grid;grid-template-columns:1fr auto;gap:4px 8px}.traidRecord small{grid-column:1}.traidRecord button{grid-column:2;grid-row:1/3;align-self:center}
+@media(max-width:760px){#nav>a.traidLink{display:none}}
+#v-relay{max-width:980px;margin:auto;padding-block:16px 70px}
 #v-relay [hidden]{display:none!important}
 .relayHero{background:linear-gradient(115deg,#231944,#47277d);color:white;border-radius:20px;padding:clamp(20px,4vw,42px)}
 .relayHero h1{font-size:clamp(32px,5vw,54px);line-height:1.1;letter-spacing:-.04em;margin:12px 0}
@@ -593,8 +609,8 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <header class="top"><div class="row">
 <a class="logo" href="#cards" aria-label="Cardstoa"><i></i><span>Cardstoa</span></a>
 
-<nav id="nav"><a href="#relay" class="relayLink">Card Relay</a><a href="#cards">Cards</a><a href="#sell" class="sellb">Sell</a>
-<details class="more" id="more2"><summary>More</summary><div><a href="#relay">Card Relay</a><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><a href="#stores">Stores and events</a><label class="mlang"><span>Language</span><select id="langSel2" class="langsel" aria-label="Language"></select></label><span class="mlang mth"><span>Theme</span><span class="th3" role="group" aria-label="Theme"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">Light</button><button type="button" data-th="dark">Dark</button></span></span></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
+<nav id="nav"><a href="#traid" class="traidLink">TrAId</a><a href="#relay" class="relayLink">Card Relay</a><a href="#cards">Cards</a><a href="#sell" class="sellb">Sell</a>
+<details class="more" id="more2"><summary>More</summary><div><a href="#traid">TrAId</a><a href="#relay">Card Relay</a><a href="#stock" class="narrow">Stock</a><a href="#orders" class="narrow">Orders</a><a href="#cart">Cart</a><a href="#cart/deck">Buy a deck</a><a href="#stores">Stores and events</a><label class="mlang"><span>Language</span><select id="langSel2" class="langsel" aria-label="Language"></select></label><span class="mlang mth"><span>Theme</span><span class="th3" role="group" aria-label="Theme"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">Light</button><button type="button" data-th="dark">Dark</button></span></span></div></details><a href="#cart" class="cartl hide" id="cartL" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg><b id="cartN"></b></a><div class="bellw hide" id="bellw"><button class="bell" id="bell" aria-label="Notifications" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" class="hide"></b></button><div class="notes hide" id="notes" role="region" aria-label="Notifications"></div></div><a href="#account" class="acct" id="acct">Sign in</a></nav>
 </div></header>
 <main>
 <section id="v-cards">
@@ -619,6 +635,18 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <div id="catBody"><h1 id="catT"></h1><p class="st" id="catN"></p><div class="grid" id="catGrid"></div><p class="note" id="catNote"></p></div>
 </section>
 
+<section id="v-traid" class="hide">
+  <div class="traidHead"><div><h1>TrAId</h1><p class="st">Buy or sell Yu-Gi-Oh! cards in a private chat.</p></div><button id="traidReset" class="sm" type="button">New chat</button></div>
+  <div class="traidLinks"><a href="#relay">Buy requests &amp; offers</a><a href="#account/listings">My listings</a></div>
+  <div class="traidChat">
+    <div id="traidLog" role="log" aria-live="polite" aria-label="TrAId conversation" tabindex="0"></div>
+    <div id="traidActions" aria-label="Draft options"></div>
+    <div class="traidExamples"><button type="button" class="sm" data-traid-example="wtb 3x impulse">wtb 3x impulse</button><button type="button" class="sm" data-traid-example="wts 3x bandit">wts 3x bandit</button></div>
+    <form id="traidForm"><input id="traidInput" aria-label="Message to TrAId" placeholder="wtb 3x impulse" autocomplete="off" maxlength="250" required><button id="traidSend" class="pri" type="submit">Send</button></form>
+  </div>
+  <p class="st" id="traidMode"></p>
+  <div id="traidDemo"></div>
+</section>
 <section id="v-relay" class="hide">
 <div class="relayHero"><small>YU-GI-OH! &nbsp; / &nbsp; COMMUNITY MARKET</small>
 <h1>Card Relay</h1><p>Request one card or a whole deck. Sellers can offer what they have, even before they list it.</p>
@@ -926,6 +954,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 <p class="fine">Card names and pictures belong to their publishers. Cardstoa is not affiliated with Konami, Nintendo, The Pokémon Company, Wizards of the Coast or Bandai.</p>
 </div></footer>
 <nav class="bnav" id="bnav" aria-label="Main">
+<a href="#traid" data-v="traid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.5-3.5A8 8 0 1 1 20 11.5Z"/><path d="M9 10h6M9 14h4"/></svg>TrAId</a>
 <a href="#cards" data-v="cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>Browse</a>
 <a href="#sell" data-v="sell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/></svg>Sell</a>
 <a href="#cart" data-v="cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></svg>Cart<b id="bCartN" class="hide"></b></a>
@@ -1036,7 +1065,7 @@ form .chips,.chips.wrap{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;
 
 <script src="config.js"></script>
 <script src="js/shipping.js"></script>
-<script src="js/backend.js"></script><script src="js/relay.js"></script>
+<script src="js/backend.js"></script><script src="js/relay.js"></script><script src="js/traid.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -1960,7 +1989,7 @@ function refreshMe(){return rP||(rP=(async()=>{
   catch(e){toast(e.message,false)}
 })().finally(()=>{rP=null;renderMe()}))}
 function renderMe(){
-  queueMicrotask(()=>relay.session());
+  queueMicrotask(()=>{relay.session();traid.session()});
   ME=BH.user();const a=$('#acct');a.textContent=ME?(PROFILE?PROFILE.username:'Account'):'Sign in';$('#bAcct').textContent=ME?'Account':'Sign in';$('#hero').classList.toggle('hide',!heroOn()||curView()!=='cards'||CATG!=='popular');if(curView()==='sell')renderSell();
   $('#bellw').classList.toggle('hide',!ME);$('#payTab').classList.toggle('hide',!BH.payments);if(ME)pollNotes();else{clearTimeout(nT);NOTES=[];paintBell();closeNotes()}
   if(PENDMSG&&ME){const id=PENDMSG;PENDMSG=0;openMsg(id,true)}
@@ -3325,7 +3354,7 @@ async function openShared(g,c){
   catch(e){toast('This list link is broken or incomplete',false)}}
 
 /* ---------- routing ---------- */
-const VIEWS=['cards','relay','stock','orders','account','cart','import','pricing','api','fees','admin','sell','info','seller','stats','stores'];
+const VIEWS=['cards','traid','relay','stock','orders','account','cart','import','pricing','api','fees','admin','sell','info','seller','stats','stores'];
 function curView(){const h=location.hash.slice(1).split('/')[0];return VIEWS.includes(h)?h:'cards'}
 /* ---------- round 9: blocks, reports, saved searches, buyer ratings, two-step sign-in, condition guide ---------- */
 let BLOCKED=new Set(),PENDFIND=0,REP=null,BSTATS={},BREV=new Map(),REPST='open',MFAU=null;
@@ -3460,7 +3489,7 @@ function route(){const lm=location.hash.match(/^#list\/([a-z]+)\/([zt][A-Za-z0-9
   if(v==='stores')renderStores(sub==='events');
   if(PENDMSG&&ME){const id=PENDMSG;PENDMSG=0;openMsg(id,true)}
   if(BULK&&(v!=='cards'||CATG))endBulk();
-  if(v==='sell')renderSell();if(v==='relay'){relay.enter();scrollTo(0,0)}
+  if(v==='sell')renderSell();if(v==='relay'){relay.enter();scrollTo(0,0)}if(v==='traid'){traid.enter();scrollTo(0,0)}
   if(v==='info'){renderInfo(sub);if(sub==='conditions')paintGuide()}
   if(v==='seller'){let n=sub||'';try{n=decodeURIComponent(n)}catch(e){}SHOP=null;renderShop(n)}
   if(['sell','info','seller'].includes(v))scrollTo(0,0);
@@ -3602,6 +3631,10 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!typing){e.preventDefault();undo()}
 });
 function renderAll(){renderGames();renderStock();renderOrders();renderKeys();renderRule();renderFees()}
+const traid=TrAId.create({root:$('#v-traid'),backend:BH,needAuth,eur,
+  getCatalogue:async()=>ensureIdx(await loadGame('yugioh')),
+  cardRow:(d,i)=>cardRow('yugioh',d,i)});
+$('#traidMode').textContent=BH.mode==='demo'?'Demo mode · your listings and requests stay on this browser.':'Buy requests are posted to Card Relay after confirmation. No chat messages are sent to Discord.';
 const relay=createRelay({$,esc,eur,needAuth,openLotForm,parseDeck,toast,catalogue:async()=>{
   const d=await loadGame('yugioh'),index=await loadMetaIndex();
   return new Map([...d.names,...Object.values(index?.cards||{})].map(name=>[name.toLowerCase(),name]));

@@ -23,3 +23,5 @@ for(const [,tag,body] of page.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi))
   else if(!tag.includes('application/')) new vm.Script(body,{filename:'index.html'});
 }
 console.log('Environment isolation and app scripts passed');
+
+require("../tests/traid.cjs");

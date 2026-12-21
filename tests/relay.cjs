@@ -5,9 +5,10 @@ const {PGlite}=require('@electric-sql/pglite'), fs=require('node:fs'),assert=req
  create function auth.uid() returns uuid language sql as $$select current_setting('app.uid')::uuid$$;
  create table profiles(id uuid primary key,username text);
  create table listings(seller_id uuid,game text,card_name text,status text,quantity int);
- create table notifications(user_id uuid,kind text,ref bigint,title text,body text,link text);
+ create table notifications(user_id uuid,kind text,ref bigint,title text,body text,link text,created_at timestamptz not null default now());
  create function blocked_between(uuid,uuid) returns boolean language sql as $$select false$$;
- create function seller_away(uuid) returns boolean language sql as $$select false$$;`)
+ create function seller_away(uuid) returns boolean language sql as $$select false$$;
+ create function aal_ok() returns boolean language sql as $$select current_setting('app.aal',true) is distinct from 'blocked'$$;`)
  await db.exec(fs.readFileSync('supabase/relay.sql','utf8'))
  await db.exec(`create schema net; create schema vault;
  create table vault.decrypted_secrets(name text,decrypted_secret text);
@@ -50,6 +51,23 @@ const {PGlite}=require('@electric-sql/pglite'), fs=require('node:fs'),assert=req
  assert.equal(messages.length,1)
  assert.deepEqual(messages[0].payload.allowed_mentions.parse,[])
  assert.match(messages[0].payload.content,/#relay\/2/)
+ await db.exec('set role authenticated')
+ await db.exec("set app.aal='blocked'")
+ await assert.rejects(call(1,'traid_request',{items:{Gazelle:3},price:300,preferences:'Any printing · NM · EN'}),/two-step/)
+ await db.exec("set app.aal='allowed'")
+ await assert.rejects(call(1,'traid_request',{items:{Gazelle:1,Spinny:1},price:300,preferences:'Any printing'}))
+ await assert.rejects(call(1,'traid_request',{items:{Gazelle:1},price:300}))
+ const tr=await call(1,'traid_request',{items:{Gazelle:3},price:300,preferences:'Any printing · NM · EN',broadcast:true})
+ const rr=(await call(2,'board')).requests.find(r=>r.id===tr.id)
+ assert.deepEqual(rr.items,{Gazelle:3})
+ assert.equal(rr.preferences,'Any printing · NM · EN')
+ await db.exec('reset role')
+ assert.equal((await db.query('select * from queued')).rows.length,1)
+ await db.query("insert into listings values($1,'yugioh','Gazelle','active',1),($1,'yugioh','Gazelle','active',2)",[id(3)])
+ assert.equal((await db.query("select * from notifications where title='TrAId · New matching listing' and ref=$1",[tr.id])).rows.length,1)
+ await db.query("insert into profiles values($1,'user4')",[id(4)])
+ await db.query("insert into listings values($1,'yugioh','Gazelle','active',1),($1,'yugioh','Gazelle','active',2)",[id(4)])
+ assert.equal((await db.query("select * from notifications where title='Card Relay · Buyer looking for your cards' and ref=$1 and user_id=$2",[tr.id,id(4)])).rows.length,1)
  await db.close()
  console.log('Relay SQL checks passed')
 })().catch(e=>{console.error(e.message,e.position,e.where,e.query?.slice(+e.position-60,+e.position+80));process.exit(1)})

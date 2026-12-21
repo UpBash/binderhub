@@ -262,6 +262,7 @@
       /* browse categories */
       /* owner dashboard: only accounts in the admins table (the database refuses everyone else) */
       async relay(action,p) { uid(); return q(sb.rpc('relay',{p_action:action,p})) },
+      async traidRequest(p) { uid(); return q(sb.rpc('relay',{p_action:'traid_request',p})) },
       async isAdmin() { if (!uid()) return false; try { return !!(await q(sb.rpc('is_admin'))) } catch (e) { return false } },
       async adminStats(days) { return q(sb.rpc('admin_stats', { p_days: days })) },
       async adminSupport(status) { return q(sb.rpc('admin_support', { p_status: status || null })) },
@@ -610,6 +611,25 @@
     const fresh = () => { db = read() || db };
     const api = {
       mode: 'demo', LANGS, providers: cfg.providers || [], apiBase: API_BASE,
+      // Local-only preview; never pretends to notify shared marketplace sellers.
+      async traidRequest(p) {
+        const owner=uid(); fresh();
+        const entries=Object.entries(p.items||{});
+        if(entries.length!==1||entries.some(([name,n])=>!name||name.length>200||!Number.isInteger(n)||n<1||n>999)||
+           !Number.isInteger(p.price)||p.price<2||p.price>10000000||
+           typeof p.preferences!=='string'||p.preferences.length>500) fail('Invalid buy request');
+        db.traidRequests=db.traidRequests||[];
+        if(db.traidRequests.filter(r=>r.owner===owner&&Date.parse(r.created)>Date.now()-864e5).length>=5)fail('Daily request limit reached');
+        const record={id:db.seq++,owner,items:p.items,price:p.price,preferences:p.preferences,created:now(),closed:false};
+        db.traidRequests.push(record);save();return {id:record.id};
+      },
+      async traidDemoRequests() {
+        const owner=uid();fresh();return (db.traidRequests||[]).filter(r=>r.owner===owner&&!r.closed&&Date.parse(r.created)>Date.now()-14*864e5);
+      },
+      async closeTraIDemoRequest(id) {
+        const owner=uid();fresh();const r=(db.traidRequests||[]).find(r=>r.id===id&&r.owner===owner);
+        if(!r)fail('Request not found');r.closed=true;save();
+      },
       async init(onChange) {
         cb = onChange; let id = null; try { id = localStorage.getItem(SES) } catch (e) { }
         const u = db.users.find(x => x.id === id); set(u || null); return me;
