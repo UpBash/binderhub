@@ -1,0 +1,63 @@
+name: Cardstoa
+on:
+  pull_request:
+    branches: [dev, test, main]
+  push:
+    branches: [dev, test, main, 'feature/**', 'fix/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cardstoa-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+  promotion:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate promotion source
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD: ${{ github.head_ref }}
+          BASE: ${{ github.base_ref }}
+          SOURCE: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [[ "$BASE" == main || "$BASE" == test ]]; then
+            [[ "$SOURCE" == "$GITHUB_REPOSITORY" ]] || exit 1
+            [[ "$BASE:$HEAD" == main:test || "$BASE:$HEAD" == test:dev ]] || exit 1
+          fi
+  deploy:
+    needs: [checks, promotion]
+    if: >-
+      github.event_name != 'pull_request' &&
+      ((vars.CLOUDFLARE_PREVIEWS == 'true' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/test')) ||
+       (github.ref == 'refs/heads/main' && vars.CLOUDFLARE_PROD == 'true'))
+    environment:
+      name: ${{ github.ref_name == 'main' && 'prod' || github.ref_name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix ci --ignore-scripts --no-audit
+      - name: Build isolated site
+        env:
+          DEV_PROJECT: ${{ vars.DEV_PROJECT }}
+          TEST_PROJECT: ${{ vars.TEST_PROJECT }}
+          PROJECT_REF: ${{ vars.PROJECT_REF }}
+          PUBLISHABLE_KEY: ${{ vars.PUBLISHABLE_KEY }}
+          STAGE: ${{ github.ref_name == 'main' && 'prod' || github.ref_name }}
+        run: node ci/site.cjs "$STAGE"
+      - name: Publish to Cloudflare Pages
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROJECT: ${{ vars.PAGES_PROJECT }}
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?}" "${CLOUDFLARE_API_TOKEN:?}" "${PROJECT:?}"
+          ci/node_modules/.bin/wrangler pages deploy _site --project-name "$PROJECT" --branch "$GITHUB_REF_NAME" --commit-hash "$GITHUB_SHA"

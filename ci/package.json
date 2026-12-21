@@ -1,0 +1,9 @@
+{
+  "name": "ci",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "wrangler": "4.176.0"
+  }
+}

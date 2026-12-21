@@ -15,7 +15,14 @@ concurrency:
   group: database
   cancel-in-progress: false
 jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+    permissions:
+      contents: read
   migrate:
+    needs: checks
+    if: github.ref == 'refs/heads/main'
+    environment: prod
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -1,0 +1,23 @@
+name: Cardstoa checks
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ci/package-lock.json
+      - run: npm ci --prefix ci --ignore-scripts --no-audit
+      - run: node ci/check.cjs
+      - run: python3 -m unittest discover -s tests -p test_ygo_tops.py
+      - run: node tests/test_deck_search.js
+      - run: NODE_PATH="$PWD/ci/node_modules" node tests/relay.cjs

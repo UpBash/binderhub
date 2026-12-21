@@ -25,3 +25,11 @@ window.BH_CONFIG = {
   // Shown on the Contact and Imprint pages. All public: only fill in what you want everyone to see.
   site: { operator: '', address: '', email: '', vat: '' }
 };
+
+// Raw previews and local checkouts must never default to the live database.
+if (!['www.binderhub.eu','binderhub.eu','binderhub.pages.dev','upbash.github.io'].includes(window.location.hostname)) {
+  Object.assign(window.BH_CONFIG, {
+    supabaseUrl:'', supabaseAnonKey:'', providers:[], apiUrl:'', payUrl:'',
+    payments:false, emails:false, cfAnalyticsToken:'', environment:'demo'
+  });
+}
